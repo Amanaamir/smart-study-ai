@@ -202,8 +202,7 @@ nav_groups = [
         ("📚", "AI Notes Generator"), ("📄", "PDF Notes Reader"),
         ("🗺️", "AI Mind Maps"), ("🎬", "Video Recommendations")]),
     ("🧪 Practice & Exams", [
-        ("❔", "Question Bank"), ("❓", "Quiz Generator"),
-        ("✅", "Quiz Checker"), ("📑", "Exam Paper Generator")]),
+        ("📝", "Question & Exam Builder"), ("✅", "Quiz Checker")]),
     ("🧠 Revision", [("🧠", "Smart Revision Mode"), ("🃏", "Smart Flashcards")]),
     ("📅 Study Planner", [("📅", "Study Planner"), ("⏱️", "Focus Mode")]),
 ]
@@ -246,7 +245,7 @@ if page=='Dashboard':
     quick_actions=[
         ('🤖','Ask AI','Get help with a question.','AI Study Assistant'),
         ('📝','Create notes','Turn a topic into clear study notes.','AI Notes Generator'),
-        ('❓','Practise','Generate questions and test yourself.','Quiz Generator'),
+        ('❓','Practise','Generate questions and test yourself.','Question & Exam Builder'),
     ]
     action_cols=st.columns(3)
     for col,(icon,title,description,destination) in zip(action_cols,quick_actions):
@@ -400,88 +399,77 @@ elif page=='Smart Revision Mode':
             st.session_state.revision_output=out;st.session_state.revision_demo=demo;record_activity()
     if st.session_state.get('revision_output'):status(st.session_state.revision_demo);st.markdown(st.session_state.revision_output)
 
-# -------------------- Quiz Generator --------------------
-elif page=='Quiz Generator':
-    page_header('Quiz Generator','Create university-level MCQs, answer them, and learn from every mistake.','❓')
-    with st.form('quiz_generate_form'):
-        topic=st.text_input('Topic',placeholder='Enter one topic or chapter');level=st.selectbox('Level',['Easy','Medium','Hard']);count=st.slider('Number of questions',3,15,5);go=st.form_submit_button('Generate quiz',use_container_width=True)
-    if go:
-        if not topic.strip():st.warning('Enter a topic first.')
-        else:
-            with st.spinner('Generating and validating your questions...'):
-                qs,demo=make_quiz(topic,level,count)
-            st.session_state.quiz={'topic':topic,'level':level,'questions':qs,'demo':demo};st.session_state.quiz_result=None;st.session_state.quiz_answers={};record_activity();st.rerun()
-    if st.session_state.quiz:
-        quiz=st.session_state.quiz;status(quiz['demo'])
-        st.markdown(f"### {quiz['topic']} · {quiz['level']} · {len(quiz['questions'])} questions")
-        with st.form('answer_quiz_form'):
-            answers={}
-            for i,q in enumerate(quiz['questions']):
-                st.markdown(f"**{i+1}. {q['question']}**")
-                answers[i]=st.radio('Choose one answer',q['options'],key=f"q_{i}_{quiz['topic']}_{len(quiz['questions'])}",index=None,label_visibility='collapsed')
-                st.markdown('')
-            checked=st.form_submit_button('Check My Quiz',use_container_width=True)
-        if checked:
-            if any(v is None for v in answers.values()):st.warning('Answer every question before checking.')
+# -------------------- Question & Exam Builder --------------------
+elif page=='Question & Exam Builder':
+    page_header('Question & Exam Builder','One place for practice quizzes, question banks, and full mock exams.','📝')
+    mode=st.selectbox('What would you like to create?',[
+        'Practice Quiz','Question Bank','Exam Paper'],key='question_exam_mode')
+
+    if mode=='Practice Quiz':
+        st.caption('Generate MCQs, answer them, and review explanations for every question.')
+        with st.form('quiz_generate_form'):
+            topic=st.text_input('Topic',placeholder='Enter one topic or chapter');level=st.selectbox('Level',['Easy','Medium','Hard']);count=st.slider('Number of questions',3,15,5);go=st.form_submit_button('Generate quiz',use_container_width=True)
+        if go:
+            if not topic.strip():st.warning('Enter a topic first.')
             else:
-                selected={i:quiz['questions'][i]['options'].index(v) for i,v in answers.items()};score=sum(selected[i]==q['answer'] for i,q in enumerate(quiz['questions']))
-                st.session_state.quiz_answers=selected;st.session_state.quiz_result=score
-                st.session_state.quiz_history.append({'topic':quiz['topic'],'score':score,'total':len(quiz['questions']),'date':date.today().isoformat()});record_activity();st.rerun()
-        if st.session_state.quiz_result is not None:
-            score=st.session_state.quiz_result;total=len(quiz['questions']);st.markdown(f'### Your score: {score}/{total} · {round(score/total*100)}%');st.progress(score/total)
-            for i,q in enumerate(quiz['questions']):
-                chosen=st.session_state.quiz_answers.get(i,-1);correct=q['answer'];letter='ABCD'
-                if chosen==correct:
-                    st.success(f"Q{i+1} · Correct! You chose {letter[chosen]} — {q['options'][chosen]}")
-                    st.markdown(f"**Why it is correct:** {q.get('explanation','This option matches the key concept.')}")
+                with st.spinner('Generating and validating your questions...'):
+                    qs,demo=make_quiz(topic,level,count)
+                st.session_state.quiz={'topic':topic,'level':level,'questions':qs,'demo':demo};st.session_state.quiz_result=None;st.session_state.quiz_answers={};record_activity();st.rerun()
+        if st.session_state.quiz:
+            quiz=st.session_state.quiz;status(quiz['demo'])
+            st.markdown(f"### {quiz['topic']} · {quiz['level']} · {len(quiz['questions'])} questions")
+            with st.form('answer_quiz_form'):
+                answers={}
+                for i,q in enumerate(quiz['questions']):
+                    st.markdown(f"**{i+1}. {q['question']}**")
+                    answers[i]=st.radio('Choose one answer',q['options'],key=f"q_{i}_{quiz['topic']}_{len(quiz['questions'])}",index=None,label_visibility='collapsed')
+                    st.markdown('')
+                checked=st.form_submit_button('Check My Quiz',use_container_width=True)
+            if checked:
+                if any(v is None for v in answers.values()):st.warning('Answer every question before checking.')
                 else:
-                    chosen_text=q['options'][chosen] if chosen>=0 else 'No answer';correct_text=q['options'][correct]
-                    st.error(f"Q{i+1} · Wrong — You chose {letter[chosen] if chosen>=0 else '—'}: {chosen_text}")
-                    st.markdown(f"**✅ Correct answer:** {letter[correct]}: {correct_text}")
-                    st.markdown(f"**🧠 Why your answer was incorrect:** {q.get('why_wrong','This option does not fully match the concept being tested.')}")
-                    st.markdown(f"**💡 Why the correct answer is right:** {q.get('explanation','It best matches the concept being tested.')}")
-                    st.markdown(f"**📚 Revise this concept:** {q.get('revise_topic',q.get('correct_concept',quiz['topic']))}")
-                    st.markdown(f"**🎯 Remember:** {q.get('correct_concept',quiz['topic'])}")
-                st.divider()
-            if st.button('Generate New Quiz',use_container_width=True):st.session_state.quiz=None;st.session_state.quiz_result=None;st.rerun()
+                    selected={i:quiz['questions'][i]['options'].index(v) for i,v in answers.items()};score=sum(selected[i]==q['answer'] for i,q in enumerate(quiz['questions']))
+                    st.session_state.quiz_answers=selected;st.session_state.quiz_result=score
+                    st.session_state.quiz_history.append({'topic':quiz['topic'],'score':score,'total':len(quiz['questions']),'date':date.today().isoformat()});record_activity();st.rerun()
+            if st.session_state.quiz_result is not None:
+                score=st.session_state.quiz_result;total=len(quiz['questions']);st.markdown(f'### Your score: {score}/{total} · {round(score/total*100)}%');st.progress(score/total)
+                for i,q in enumerate(quiz['questions']):
+                    chosen=st.session_state.quiz_answers.get(i,-1);correct=q['answer'];letter='ABCD'
+                    if chosen==correct:
+                        st.success(f"Q{i+1} · Correct! You chose {letter[chosen]} — {q['options'][chosen]}")
+                        st.markdown(f"**Why it is correct:** {q.get('explanation','This option matches the key concept.')}")
+                    else:
+                        chosen_text=q['options'][chosen] if chosen>=0 else 'No answer';correct_text=q['options'][correct]
+                        st.error(f"Q{i+1} · Wrong — You chose {letter[chosen] if chosen>=0 else '—'}: {chosen_text}")
+                        st.markdown(f"**✅ Correct answer:** {letter[correct]}: {correct_text}")
+                        st.markdown(f"**🧠 Why your answer was incorrect:** {q.get('why_wrong','This option does not fully match the concept being tested.')}")
+                        st.markdown(f"**💡 Why the correct answer is right:** {q.get('explanation','It best matches the concept being tested.')}")
+                        st.markdown(f"**📚 Revise this concept:** {q.get('revise_topic',q.get('correct_concept',quiz['topic']))}")
+                        st.markdown(f"**🎯 Remember:** {q.get('correct_concept',quiz['topic'])}")
+                    st.divider()
+                if st.button('Generate New Quiz',use_container_width=True):st.session_state.quiz=None;st.session_state.quiz_result=None;st.rerun()
 
-# -------------------- Quiz Checker --------------------
-elif page=='Quiz Checker':
-    page_header('Quiz Checker','Check your own MCQ quiz: paste questions with options and the answer key, then get marking and explanations.','✅')
-    with st.form('manual_checker'):
-        rawq=st.text_area('Paste quiz questions and options',height=220,placeholder='1. Question?\nA. Option one\nB. Option two\nC. Option three\nD. Option four')
-        key=st.text_input('Answer key',placeholder='Example: 1-B, 2-D, 3-A');my=st.text_input('Your answers',placeholder='Example: 1-A, 2-D, 3-C')
-        go=st.form_submit_button('Check my answers',use_container_width=True)
-    if go:
-        if not rawq.strip() or not key.strip() or not my.strip():st.warning('Provide the questions, correct answer key, and your answers.')
-        else:
-            with st.spinner('Checking your work...'):
-                out,demo=ai_or_demo(f'Check this student quiz. Questions and options:\n{rawq}\nCorrect answer key: {key}\nStudent answers: {my}\nMark each question, calculate score if possible, identify each incorrect answer, explain why the student answer is wrong, explain the correct concept, and recommend what to revise. If formatting is ambiguous, state assumptions.','Please check the answer key and compare it with your responses manually. Make sure every question number matches before calculating your score.')
-            status(demo);st.markdown(out)
+    elif mode=='Question Bank':
+        st.caption('Create mixed-format practice questions for assignments, class tests, and revision.')
+        with st.form('question_bank_form'):
+            topic=st.text_input('Topic / chapter',key='bank_topic');level=st.selectbox('Difficulty',['Easy','Medium','Hard'],key='bank_level');types=st.multiselect('Question types',['Multiple-choice questions','Short-answer questions','Long-answer questions','True / False','Application and scenario questions'],default=['Short-answer questions','Long-answer questions','Multiple-choice questions']);number=st.slider('Number of questions',5,30,10);include=st.checkbox('Include suggested answers',value=True);go=st.form_submit_button('Generate question bank',use_container_width=True)
+        if go:
+            if not topic.strip() or not types:st.warning('Enter a topic and select at least one question type.')
+            else:
+                with st.spinner('Building your question bank...'):
+                    out,demo=ai_or_demo(f'Create {number} university-level practice questions on {topic}, difficulty {level}. Include these formats: {", ".join(types)}. Distribute questions across the formats. Include suggested answers: {include}. Use clear numbering, label each format, make questions unambiguous, and do not invent curriculum facts.','## Practice question bank\n\n### Short-answer questions\n1. Define the central concept and explain its purpose.\n2. Identify the main components and describe their roles.\n\n### Long-answer questions\n3. Explain the topic using a labelled example.\n4. Compare two important principles.\n\n### MCQs\n5. Which option best describes the main concept?\nA. Option A  B. Option B  C. Option C  D. Option D\n\n**Suggested answers:** Use your class notes and textbook to verify each response.')
+                status(demo);st.markdown(out);record_activity()
 
-# -------------------- Question bank --------------------
-elif page=='Question Bank':
-    page_header('Question Bank','Generate practice questions in different formats for assignments, class tests, and exam revision.','❔')
-    with st.form('question_bank_form'):
-        topic=st.text_input('Topic / chapter');level=st.selectbox('Difficulty',['Easy','Medium','Hard']);types=st.multiselect('Question types',['Multiple-choice questions','Short-answer questions','Long-answer questions','True / False','Application and scenario questions'],default=['Short-answer questions','Long-answer questions','Multiple-choice questions']);number=st.slider('Number of questions',5,30,10);include=st.checkbox('Include suggested answers',value=True);go=st.form_submit_button('Generate question bank',use_container_width=True)
-    if go:
-        if not topic.strip() or not types:st.warning('Enter a topic and select at least one question type.')
-        else:
-            with st.spinner('Building your question bank...'):
-                out,demo=ai_or_demo(f'Create {number} university-level practice questions on {topic}, difficulty {level}. Include these formats: {", ".join(types)}. Distribute questions across the formats. Include suggested answers: {include}. Use clear numbering, label each format, make questions unambiguous, and do not invent curriculum facts.','## Practice question bank\n\n### Short-answer questions\n1. Define the central concept and explain its purpose.\n2. Identify the main components and describe their roles.\n\n### Long-answer questions\n3. Explain the topic using a labelled example.\n4. Compare two important principles.\n\n### MCQs\n5. Which option best describes the main concept?\nA. Option A  B. Option B  C. Option C  D. Option D\n\n**Suggested answers:** Use your class notes and textbook to verify each response.')
-            status(demo);st.markdown(out);record_activity()
-
-# -------------------- Exam paper --------------------
-elif page=='Exam Paper Generator':
-    page_header('Exam Paper Generator','Create a structured practice examination with sections, marks, difficulty balance, and a separate answer key.','📑')
-    with st.form('exam_form'):
-        subject=st.text_input('Subject');topics=st.text_area('Topics / chapters to include',placeholder='List chapters or paste syllabus topics');duration=st.selectbox('Exam duration',['30 minutes','1 hour','1.5 hours','2 hours','3 hours']);marks=st.selectbox('Total marks',[20,30,50,60,75,100]);level=st.selectbox('Difficulty',['Easy','Balanced','Challenging']);go=st.form_submit_button('Generate exam paper',use_container_width=True)
-    if go:
-        if not subject.strip() or not topics.strip():st.warning('Enter the subject and topics.')
-        else:
-            with st.spinner('Designing your examination...'):
-                out,demo=ai_or_demo(f'Create a complete practice exam. Subject: {subject}. Topics: {topics}. Duration: {duration}. Total marks: {marks}. Difficulty: {level}. Include clear instructions, sections, question numbering, mark allocation adding to exactly {marks}, a sensible mix of MCQs, short and long questions, then a separate answer key/marking guide. Do not invent curriculum requirements.','## Practice Examination\n\n**Instructions:** Attempt all questions.\n\n### Section A — Short questions\nAnswer briefly. Allocate marks according to the selected total.\n\n### Section B — Extended response\nExplain key concepts and apply them to examples.\n\n### Answer guide\nUse your textbook and class notes to check the key concepts.')
-            status(demo);st.markdown(out);record_activity()
+    else:
+        st.caption('Build a complete mock examination with sections, marks, timing, and a separate answer key.')
+        with st.form('exam_form'):
+            subject=st.text_input('Subject',key='exam_subject');topics=st.text_area('Topics / chapters to include',placeholder='List chapters or paste syllabus topics');duration=st.selectbox('Exam duration',['30 minutes','1 hour','1.5 hours','2 hours','3 hours']);marks=st.selectbox('Total marks',[20,30,50,60,75,100]);level=st.selectbox('Difficulty',['Easy','Balanced','Challenging'],key='exam_level');go=st.form_submit_button('Generate exam paper',use_container_width=True)
+        if go:
+            if not subject.strip() or not topics.strip():st.warning('Enter the subject and topics.')
+            else:
+                with st.spinner('Designing your examination...'):
+                    out,demo=ai_or_demo(f'Create a complete practice exam. Subject: {subject}. Topics: {topics}. Duration: {duration}. Total marks: {marks}. Difficulty: {level}. Include clear instructions, sections, question numbering, mark allocation adding to exactly {marks}, a sensible mix of MCQs, short and long questions, then a separate answer key/marking guide. Do not invent curriculum requirements.','## Practice Examination\n\n**Instructions:** Attempt all questions.\n\n### Section A — Short questions\nAnswer briefly. Allocate marks according to the selected total.\n\n### Section B — Extended response\nExplain key concepts and apply them to examples.\n\n### Answer guide\nUse your textbook and class notes to check the key concepts.')
+                status(demo);st.markdown(out);record_activity()
 
 # -------------------- Flashcards --------------------
 elif page=='Smart Flashcards':
