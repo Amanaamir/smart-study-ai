@@ -7,34 +7,55 @@ from io import BytesIO
 from collections import defaultdict
 from dotenv import load_dotenv
 load_dotenv()
-st.set_page_config(page_title='SmartStudy AI', page_icon='🎓', layout='wide', initial_sidebar_state='expanded')
+st.set_page_config(page_title='SmartStudy AI', page_icon='🎓', layout='wide', initial_sidebar_state='collapsed')
 
 # -------------------- Visual system --------------------
 st.markdown(r'''<style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
-:root{color-scheme:dark}.stApp{background:linear-gradient(135deg,#0F0C29 0%,#302B63 58%,#24243E 100%);color:#fff;font-family:'DM Sans',sans-serif}
-.block-container{max-width:1440px;padding-top:1.25rem;padding-bottom:3rem}h1,h2,h3{font-family:'Space Grotesk',sans-serif!important;color:#fff!important}
-p,li,label,.stMarkdown{color:#CBD5E1}.stCaption{color:#AEBBD0}[data-testid="stHeader"]{background:transparent}
-[data-testid="stSidebar"]{background:#14112E;border-right:1px solid #ffffff20}[data-testid="stSidebar"]>div{padding-top:1.2rem}
-.brand{font:700 1.35rem 'Space Grotesk';color:#fff}.brand span{color:#22D3EE}.profile-chip{background:#ffffff10;border:1px solid #ffffff20;border-radius:15px;padding:12px;margin:14px 0}
-.sidebar-label{font-size:.68rem;letter-spacing:1.8px;font-weight:800;color:#9CA3AF;margin:1rem 0 .45rem}
-[data-testid="stSidebar"] .stButton>button{width:100%;text-align:left;justify-content:flex-start;border-radius:12px!important;min-height:2.7rem;background:#ffffff09!important;border:1px solid #ffffff12!important;color:#E5E7EB!important;font-weight:650!important;transition:all .25s ease}
-[data-testid="stSidebar"] .stButton>button:hover{background:linear-gradient(105deg,#A855F7,#EC4899)!important;color:white!important;transform:translateX(3px);box-shadow:0 8px 22px #A855F744!important}
-[data-testid="stSidebar"] .stButton>button[kind="primary"]{background:linear-gradient(105deg,#A855F7,#EC4899)!important;color:#fff!important;border-color:#E879F9!important;box-shadow:0 8px 24px #A855F744!important}
-.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{border-radius:12px!important;background:linear-gradient(110deg,#4F46E5,#7C3AED)!important;color:white!important;border:1px solid #ffffff26!important;font-weight:700!important;transition:all .25s ease!important}
-.stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{background:linear-gradient(110deg,#A855F7,#EC4899)!important;transform:translateY(-2px);box-shadow:0 10px 25px #7C3AED55!important}
-.stTextInput input,.stTextArea textarea{border-radius:12px!important;background:#171431!important;color:white!important;border:1px solid #ffffff28!important}
-div[data-baseweb="select"]>div{background:#171431;border-color:#ffffff30;border-radius:12px} [data-testid="stRadio"] label{color:#E5E7EB}
-[data-testid="stExpander"]{background:#ffffff0b;border:1px solid #ffffff20;border-radius:15px}
-.glass{background:linear-gradient(120deg,#4F46E5aa,#7C3AED88,#06B6D455);border:1px solid #ffffff2a;border-radius:20px;padding:1.25rem 1.4rem;box-shadow:0 15px 45px #09051f55}
-.panel{background:#FFFFFF14;border:1px solid #FFFFFF20;border-radius:18px;padding:1.1rem 1.2rem;box-shadow:0 12px 34px #07051b35;transition:all .3s ease}.panel:hover{border-color:#22D3EE88;box-shadow:0 12px 34px #22D3EE18}
-.tool-tile{background:#FFFFFF12;border:1px solid #FFFFFF20;border-radius:17px;padding:1rem;min-height:132px;transition:all .3s ease}.tool-tile:hover{transform:translateY(-4px);border-color:#22D3EE;box-shadow:0 12px 30px #22D3EE22}
-.eyebrow{font-size:.72rem;letter-spacing:1.8px;color:#22D3EE;font-weight:800}.muted{color:#CBD5E1}.successbox{background:#064E3B55;border:1px solid #34D39977;border-radius:13px;padding:12px}.warnbox{background:#78350F55;border:1px solid #FBBF2477;border-radius:13px;padding:12px}
-[data-testid="stProgressBar"]>div>div{background:linear-gradient(90deg,#22D3EE,#A855F7)}.footer{text-align:center;color:#94A3B8;border-top:1px solid #ffffff20;padding:1.5rem;margin-top:3rem;font-size:.82rem}
-/* Fixed floating tutor — top-right */ div[data-testid="stPopover"]{position:fixed!important;right:22px!important;top:68px!important;bottom:auto!important;z-index:99999!important;width:54px!important;pointer-events:auto!important}
-div[data-testid="stPopover"] button{position:relative!important;z-index:100000!important;pointer-events:auto!important;width:54px!important;height:54px!important;min-width:54px!important;border-radius:50%!important;padding:0!important;font-size:23px!important;background:linear-gradient(135deg,#7C3AED,#EC4899)!important;color:#fff!important;border:1px solid #ffffff66!important;box-shadow:0 0 0 0 #A855F766,0 8px 28px #0007!important;animation:botpulse 3s ease-in-out infinite}
-@keyframes botpulse{0%,100%{transform:translateY(0);box-shadow:0 0 0 0 #A855F766,0 8px 28px #0007}50%{transform:translateY(-4px);box-shadow:0 0 0 9px #A855F722,0 8px 32px #A855F755}}
-@media(max-width:700px){.block-container{padding-left:1rem;padding-right:1rem}div[data-testid="stPopover"]{right:12px!important;top:58px!important;bottom:auto!important}}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+:root{--bg:#F7F6F2;--bg2:#EFECE6;--card:#FFFFFF;--inp:#F2EFE9;--border:rgba(31,41,55,.13);--text:#1F2937;--muted:#5B6573;--accent:#2D6A6A;--accent2:#4A6FA5;--accent-soft:rgba(45,106,106,.12);--shadow:0 6px 22px rgba(31,41,55,.06)}
+html,body,.stApp,[class*="css"]{font-family:Inter,system-ui,sans-serif}.stApp{background:var(--bg);color:var(--text)}
+.block-container{max-width:1440px;padding-top:1.15rem;padding-bottom:3rem}h1,h2,h3,h4,h5,h6{color:var(--text)!important;letter-spacing:-.02em}
+p,li,label,.stMarkdown,[data-testid="stMarkdownContainer"]{color:var(--text)}[data-testid="stCaptionContainer"],.stCaption{color:var(--muted)!important}
+[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!important}[data-testid="stHeader"]{background:transparent}
+.brand{font-weight:800;color:var(--text)}.brand span{color:var(--accent)}
+.top-ai-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:11px 15px;box-shadow:var(--shadow);margin-bottom:14px}
+.right-menu-box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:13px 11px;box-shadow:var(--shadow)}
+.right-menu-hdr{font-size:.7rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:4px 7px 9px}
+.glass,.hero{border-radius:18px;padding:22px 25px;margin-bottom:16px;background:linear-gradient(125deg,var(--accent),var(--accent2));box-shadow:var(--shadow);color:#fff}
+.glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b,.hero h1,.hero p{color:#fff!important}.eyebrow{font-size:.72rem;letter-spacing:1.5px;color:#fff;font-weight:800}
+.panel,.tool-tile{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow);transition:all .2s ease}.panel:hover,.tool-tile:hover{border-color:var(--accent);transform:translateY(-2px)}
+.dash-stat{display:flex;align-items:center;gap:13px;min-height:104px;padding:14px 13px;margin:0 0 12px;background:var(--card);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow)}
+.dash-stat-icon{width:54px;height:54px;min-width:54px;display:flex;align-items:center;justify-content:center;border-radius:15px;background:linear-gradient(135deg,var(--accent),var(--accent2));font-size:1.55rem;box-shadow:0 5px 15px rgba(45,106,106,.2)}
+.dash-stat-copy{min-width:0}.dash-stat-label{font-size:.68rem;font-weight:800;letter-spacing:.045em;color:var(--muted);line-height:1.25}.dash-stat-value{font-size:1.45rem;font-weight:800;line-height:1.35;color:var(--text);overflow-wrap:anywhere}.dash-stat-note{font-size:.76rem;color:var(--muted);line-height:1.25}
+.dash-section-title{font-size:1.2rem;font-weight:800;padding:9px 12px;margin:2px 0 12px;border-left:5px solid var(--accent2);background:var(--card);border-radius:0 12px 12px 0;color:var(--text)}
+@media(max-width:1100px){.dash-stat{min-height:95px;padding:10px;gap:9px}.dash-stat-icon{width:44px;height:44px;min-width:44px;font-size:1.25rem}.dash-stat-value{font-size:1.2rem}}
+
+.profile-chip{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:12px;margin:12px 0}
+/* Minimal, ChatGPT-inspired conversation workspace */
+.ai-chat-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 2px 14px;margin-bottom:10px;border-bottom:1px solid var(--border)}
+.ai-chat-title{font-size:1.35rem;font-weight:750;letter-spacing:-.035em;color:var(--text)}
+.ai-chat-subtitle{font-size:.82rem;color:var(--muted);margin-top:3px}
+.ai-chat-empty{max-width:720px;margin:9vh auto 2rem;text-align:center;padding:0 14px}
+.ai-chat-empty .emoji{font-size:2.2rem;margin-bottom:12px}
+.ai-chat-empty h2{font-size:1.8rem;font-weight:750;letter-spacing:-.04em;margin:0 0 8px}
+.ai-chat-empty p{color:var(--muted);font-size:.95rem}
+[data-testid="stChatMessage"]{max-width:860px;margin-left:auto;margin-right:auto;border-radius:16px!important;padding:13px 16px!important}
+[data-testid="stChatInput"]{max-width:860px;margin:14px auto 0!important}
+[data-testid="stChatInput"] textarea{border-radius:18px!important}
+.ai-prompt-hint{max-width:860px;margin:0 auto;color:var(--muted);font-size:.78rem;text-align:center}
+@media(max-width:850px){.ai-chat-empty{margin:4vh auto 1.5rem}.ai-chat-empty h2{font-size:1.45rem}}
+.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{border-radius:10px!important;background:var(--accent)!important;color:#fff!important;border:1px solid var(--accent)!important;font-weight:650!important;transition:all .18s ease}
+.stButton>button[kind="secondary"]{background:var(--bg2)!important;color:var(--text)!important;border-color:var(--border)!important}.stButton>button[kind="secondary"]:hover{background:var(--accent-soft)!important;border-color:var(--accent)!important;color:var(--text)!important}.stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{background:var(--accent2)!important;border-color:var(--accent2)!important;transform:translateY(-1px);box-shadow:0 7px 18px rgba(45,106,106,.18)}
+.stTextInput input,.stTextArea textarea,.stNumberInput input,.stDateInput input,.stTimeInput input{background:var(--inp)!important;color:var(--text)!important;border:1px solid var(--border)!important;border-radius:10px!important}
+div[data-baseweb="select"]>div{background:var(--inp)!important;border:1px solid var(--border)!important;border-radius:10px!important}
+[data-testid="stExpander"],[data-testid="stForm"],[data-testid="stVerticalBlockBorderWrapper"]>div{background:var(--card);border:1px solid var(--border);border-radius:13px}
+[data-testid="stMetric"]{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:11px 13px;box-shadow:var(--shadow)}
+[data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:var(--text)!important}
+[data-testid="stProgressBar"]>div>div{background:var(--accent)!important}.successbox{background:#E8F4EE;border:1px solid #B8DCCB;border-radius:13px;padding:12px;color:#1F6E54}.warnbox{background:#FFF5DF;border:1px solid #EBD49A;border-radius:13px;padding:12px;color:#8B6500}
+.footer{text-align:center;color:var(--muted);border-top:1px solid var(--border);padding:1.5rem;margin-top:3rem;font-size:.82rem}
+div[data-testid="stPopover"]{position:fixed!important;right:22px!important;top:15px!important;z-index:99999!important;width:50px!important}
+div[data-testid="stPopover"]>button{width:50px!important;height:50px!important;min-width:50px!important;border-radius:50%!important;padding:0!important;font-size:22px!important;background:linear-gradient(135deg,#2D6A6A,#4A6FA5)!important;color:#fff!important;border:1px solid #ffffff80!important;box-shadow:0 7px 24px #1F293744!important}
+@media(max-width:850px){.block-container{padding-left:1rem;padding-right:1rem}}
 </style>''', unsafe_allow_html=True)
 
 # -------------------- AI service --------------------
@@ -118,7 +139,7 @@ def login(u,p):
     with sqlite3.connect(DB) as c:r=c.execute('SELECT salt,password_hash,full_name FROM users WHERE username=?',(u.lower().strip(),)).fetchone()
     return r if r and secrets.compare_digest(digest(p,r[0]),r[1]) else None
 init_db()
-for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'floating_chat':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[],'study_sessions':[]}.items():
+for k,v in {'logged':False,'auth_mode':'Login','theme':'Light','page':'Dashboard','assignments':[], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'floating_chat':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[],'study_sessions':[],'uploaded_pdf_names':set()}.items():
     if k not in st.session_state:st.session_state[k]=v
 # Keep the selected appearance separate from the Settings radio widget.
 # Streamlit cleans up widget state when its page is not rendered, so the
@@ -132,90 +153,22 @@ def apply_theme_choice():
 _example_assignments=[{'subject':'Computer Science','title':'Data structures worksheet','due':'Tomorrow','done':False},{'subject':'Mathematics','title':'Calculus problem set','due':'Friday','done':False},{'subject':'English','title':'Research outline','due':'Next week','done':True}]
 if st.session_state.get('assignments') == _example_assignments:
     st.session_state.assignments=[]
-if st.session_state.theme=='Light':
+if st.session_state.theme=='Dark':
     st.markdown(r'''<style>
-    :root{color-scheme:light!important}
-    .stApp{background:linear-gradient(135deg,#F8FAFC 0%,#F3E8FF 58%,#EDE9FE 100%)!important;color:#1E293B!important}
-    h1,h2,h3,h4,h5,h6{color:#1E1B4B!important}
-    p,li,label,.stMarkdown,[data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"]{color:#334155!important}
-    [data-testid="stCaptionContainer"] p,.stCaption{color:#64748B!important}
-    .panel,.tool-tile{background:#FFFFFFE8!important;border-color:#C4B5FD!important;box-shadow:0 12px 32px #4C1D950D!important}
-    .glass{background:linear-gradient(120deg,#C7D2FE,#E9D5FF,#CFFAFE)!important;border-color:#A78BFA!important}
-    .eyebrow{color:#4338CA!important}.muted{color:#475569!important}
-    .profile-chip{background:#fff!important;border-color:#DDD6FE!important;color:#312E81!important}
-    [data-testid="stSidebar"]{background:#F5F3FF!important;border-right:1px solid #DDD6FE!important}
-    [data-testid="stSidebar"] :is(p,span,label,div){color:#312E81}
-    [data-testid="stSidebar"] .stButton>button{background:#FFFFFF!important;color:#312E81!important;border-color:#DDD6FE!important}
-    [data-testid="stSidebar"] .stButton>button[kind="primary"]{background:linear-gradient(105deg,#7C3AED,#C026D3)!important;color:#fff!important}
-    .stTextInput input,.stTextArea textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea{background:#fff!important;color:#1E293B!important;border-color:#C4B5FD!important}
-    div[data-baseweb="select"]>div{background:#fff!important;border-color:#C4B5FD!important}
-    div[data-baseweb="select"] span,div[data-baseweb="select"] input{color:#1E293B!important}
-    [data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stMultiSelect"] label{color:#334155!important}
-    [data-testid="stExpander"]{background:#FFFFFFD9!important;border:1px solid #DDD6FE!important}
-    [data-testid="stExpander"] summary,[data-testid="stExpander"] summary p{color:#312E81!important}
-    [data-testid="stMetric"]{background:#FFFFFFB8;border:1px solid #DDD6FE;border-radius:14px;padding:10px}
-    [data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:#1E293B!important}
-    [data-testid="stDataFrame"],[data-testid="stTable"]{background:#fff!important;color:#1E293B!important}
-    [data-testid="stPlotlyChart"] text,[data-testid="stVegaLiteChart"] text,[data-testid="stArrowVegaLiteChart"] text{fill:#334155!important;color:#334155!important}
-    [data-testid="stCodeBlock"]{background:#F1F5F9!important;color:#1E293B!important}
-    [data-testid="stAlert"] p{color:inherit!important}
-    .footer{color:#64748B!important;border-color:#DDD6FE!important}
-    div[data-testid="stPopover"] button{color:#fff!important}
-
-    /* Complete light palette: override Streamlit and BaseWeb dark surfaces */
-    :root{color-scheme:light!important;--ss-ink:#1E1B4B;--ss-text:#334155;--ss-muted:#64748B;--ss-border:#DDD6FE;--ss-surface:#FFFFFF;--ss-soft:#F5F3FF}
-    html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"],.main,.block-container{color:#334155!important}
-    [data-testid="stHeader"],[data-testid="stToolbar"]{background:rgba(248,250,252,.88)!important}
-    [data-testid="stSidebar"]>div{background:#F5F3FF!important}
-    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"], [data-testid="stSidebar"] .stCaption{color:#475569!important}
-    [data-testid="stSidebar"] .sidebar-label{color:#64748B!important}
-    [data-testid="stSidebar"] .brand{color:#1E1B4B!important}
-    [data-testid="stSidebar"] .profile-chip span{color:#64748B!important}
-    [data-testid="stSidebar"] .stButton>button:not([kind="primary"]){background:#FFFFFF!important;color:#312E81!important;border:1px solid #DDD6FE!important}
-    [data-testid="stSidebar"] .stButton>button:hover{background:#EDE9FE!important;color:#4C1D95!important;border-color:#C4B5FD!important}
-    .stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{background:linear-gradient(110deg,#6D28D9,#9333EA)!important;color:#fff!important;border:1px solid #7C3AED!important}
-    .stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{background:linear-gradient(110deg,#5B21B6,#7E22CE)!important;box-shadow:0 8px 22px #6D28D922!important}
-    input,textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea,[data-baseweb="select"] input{background:#FFFFFF!important;color:#1E293B!important;border-color:#C4B5FD!important;caret-color:#6D28D9!important}
-    input::placeholder,textarea::placeholder{color:#94A3B8!important;opacity:1!important}
-    div[data-baseweb="select"]>div,[data-baseweb="datepicker"]>div,[data-baseweb="timepicker"]>div{background:#FFFFFF!important;border-color:#C4B5FD!important;color:#1E293B!important}
-    [data-baseweb="popover"],[data-baseweb="menu"],[role="listbox"],[data-testid="stPopover"] [data-testid="stPopoverContent"], [data-testid="stDialog"]{background:#FFFFFF!important;color:#1E293B!important;border:1px solid #DDD6FE!important;box-shadow:0 14px 38px #312E811A!important}
-    [role="option"],[role="menuitem"],[data-baseweb="menu"] li{background:#FFFFFF!important;color:#334155!important}
-    [role="option"]:hover,[role="menuitem"]:hover,[data-baseweb="menu"] li:hover{background:#F3E8FF!important;color:#4C1D95!important}
-    [data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stToggle"] label,[data-testid="stMultiSelect"] label,[data-testid="stSelectbox"] label,[data-testid="stSlider"] label,[data-testid="stDateInput"] label,[data-testid="stTimeInput"] label{color:#334155!important}
-    [data-testid="stRadio"] [role="radiogroup"] label,[data-testid="stCheckbox"] label p{color:#334155!important}
-    [data-testid="stExpander"], [data-testid="stForm"], [data-testid="stVerticalBlockBorderWrapper"]>div{background:#FFFFFF!important;border-color:#E2D9F8!important}
-    [data-testid="stExpander"] summary,[data-testid="stExpander"] summary *,[data-testid="stExpander"] details{color:#312E81!important}
-    [data-testid="stMetric"],[data-testid="stMetric"]>div{background:#FFFFFF!important;border-color:#DDD6FE!important}
-    [data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:#1E293B!important}
-    [data-testid="stAlert"],[data-testid="stNotification"],[data-testid="stStatusWidget"]{background:#FFFFFF!important;color:#334155!important;border-color:#DDD6FE!important}
-    [data-testid="stAlert"] p,[data-testid="stAlert"] div{color:#334155!important}
-    [data-testid="stChatMessage"]{background:#FFFFFF!important;border:1px solid #E9D5FF!important;border-radius:14px!important}
-    [data-testid="stChatMessage"] p,[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"]{color:#334155!important}
-    [data-testid="stChatInput"] textarea{background:#FFFFFF!important;color:#1E293B!important}
-    [data-testid="stFileUploader"],[data-testid="stCameraInput"]{background:#FFFFFF!important;border:1px dashed #C4B5FD!important;border-radius:14px!important}
-    [data-testid="stFileUploader"] section,[data-testid="stFileUploader"] small,[data-testid="stFileUploader"] span{color:#475569!important}
-    [data-testid="stDataFrame"],[data-testid="stTable"],[data-testid="stDataEditor"]{background:#FFFFFF!important;color:#334155!important}
-    [data-testid="stDataFrame"] *,[data-testid="stDataEditor"] *{color:#334155!important}
-    [data-testid="stCodeBlock"],[data-testid="stCode"]{background:#F1F5F9!important;color:#1E293B!important;border:1px solid #E2E8F0!important}
-    pre,code{color:#334155!important}
-    a{color:#6D28D9!important}
-    hr{border-color:#E2D9F8!important}
-    [data-testid="stTabs"] button{color:#64748B!important}
-    [data-testid="stTabs"] button[aria-selected="true"]{color:#6D28D9!important;border-bottom-color:#7C3AED!important}
-    [data-testid="stProgressBar"]>div{background:#EDE9FE!important}
-    [data-testid="stProgressBar"]>div>div{background:linear-gradient(90deg,#7C3AED,#C026D3)!important}
-    .glass{color:#312E81!important;box-shadow:0 12px 30px #4C1D9512!important}
-    .glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b{color:#312E81!important}
-    .panel,.tool-tile{color:#334155!important}
-    .panel h1,.panel h2,.panel h3,.panel h4,.panel b,.tool-tile b{color:#1E1B4B!important}
-    .panel p,.tool-tile p{color:#475569!important}
-    .successbox{background:#ECFDF5!important;border:1px solid #A7F3D0!important;color:#065F46!important}
-    .warnbox{background:#FFFBEB!important;border:1px solid #FDE68A!important;color:#92400E!important}
-    .successbox *{color:#065F46!important}.warnbox *{color:#92400E!important}
-    .footer{color:#64748B!important}
-    /* Keep the floating AI tutor vivid and legible in either appearance */
-    div[data-testid="stPopover"] button{background:linear-gradient(135deg,#7C3AED,#EC4899)!important;color:#fff!important}
-    </style>''',unsafe_allow_html=True)
+    :root{color-scheme:dark;--bg:#181C22;--bg2:#2A313C;--card:#212730;--inp:#1B2028;--border:rgba(229,233,240,.13);--text:#E5E9F0;--muted:#9AA4B2;--accent:#5FA8A0;--accent2:#7A9CC6;--accent-soft:rgba(95,168,160,.16);--shadow:0 8px 26px rgba(0,0,0,.28)}
+    .stApp{background:var(--bg)!important;color:var(--text)!important}html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"]{color:var(--text)!important}
+    h1,h2,h3,h4,h5,h6,p,li,label,.stMarkdown,[data-testid="stMarkdownContainer"]{color:var(--text)!important}[data-testid="stCaptionContainer"],.stCaption{color:var(--muted)!important}
+    .glass,.hero{background:linear-gradient(125deg,#356F6A,#526F91)!important}
+    .panel,.tool-tile,.right-menu-box,.top-ai-card,[data-testid="stMetric"],[data-testid="stVerticalBlockBorderWrapper"]>div{background:var(--card)!important;border-color:var(--border)!important}
+    .profile-chip{background:var(--bg2)!important;border-color:var(--border)!important}
+    .stTextInput input,.stTextArea textarea,.stNumberInput input,.stDateInput input,.stTimeInput input,div[data-baseweb="select"]>div{background:var(--inp)!important;color:var(--text)!important;border-color:var(--border)!important}
+    [data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:var(--text)!important}
+    [data-testid="stExpander"],[data-testid="stForm"],[data-testid="stVerticalBlockBorderWrapper"]>div{background:var(--card)!important;border-color:var(--border)!important}
+    [data-testid="stChatMessage"]{background:var(--card)!important;border:1px solid var(--border)!important}[data-testid="stChatMessage"] p{color:var(--text)!important}
+    [data-testid="stFileUploader"],[data-testid="stCameraInput"]{background:var(--card)!important;border:1px dashed var(--border)!important}
+    .successbox{background:#193A31!important;color:#A8DCC3!important;border-color:#326B56!important}.warnbox{background:#3A3020!important;color:#F0D28B!important;border-color:#78602D!important}
+    .footer{color:var(--muted)!important;border-color:var(--border)!important}
+    </style>''', unsafe_allow_html=True)
 
 # -------------------- Authentication --------------------
 if not st.session_state.logged:
@@ -440,590 +393,709 @@ all_pages = [label for _, label in menu_items] + [
 if st.session_state.page not in all_pages:
     st.session_state.page = "Dashboard"
 
-with st.sidebar:
-    st.markdown('<div class="brand">🎓 SmartStudy <span>AI</span></div><div style="font-size:.78rem;color:#A5B4FC">Intelligent learning platform</div>',unsafe_allow_html=True)
-    st.markdown(f'<div class="profile-chip"><b>👩‍🎓 {st.session_state.full_name}</b><br><span style="font-size:.78rem;color:#A5B4FC">University Student</span></div>',unsafe_allow_html=True)
-    st.markdown('<div class="sidebar-label">YOUR WORKSPACE</div>',unsafe_allow_html=True)
-    for icon, label in menu_items:
-        if st.button(f"{icon}  {label}", key="nav_"+label, use_container_width=True,
-                     type="primary" if st.session_state.page==label else "secondary"):
-            st.session_state.page=label
-            st.rerun()
-    if st.button("📊  My Progress",key="nav_MyProgress",use_container_width=True,
-                 type="primary" if st.session_state.page=="My Performance & Analytics" else "secondary"):
-        st.session_state.page="My Performance & Analytics"
-        st.rerun()
-    if st.button("👤  Student Profile",key="nav_Profile",use_container_width=True,
-                 type="primary" if st.session_state.page=="Student Profile" else "secondary"):
-        st.session_state.page="Student Profile"
-        st.rerun()
-    st.markdown('---')
-    if st.button("⚙️  Settings",key="nav_Settings",use_container_width=True,
-                 type="primary" if st.session_state.page=="Settings" else "secondary"):
-        st.session_state.page="Settings"
-        st.rerun()
-    if st.button('↪ Log out',key='sidebar_logout',use_container_width=True):
-        st.session_state.logged=False
-        st.session_state.auth_mode='Login'
-        st.rerun()
-
-page=st.session_state.page
+# Right-side navigation inspired by the classmate's interface.
+page = st.session_state.page
 if page in ("Question Bank", "Quiz Generator", "Exam Paper Generator"):
     page = "Practice & Exams"
     st.session_state.page = page
 
-# -------------------- Dashboard --------------------
-if page=='Dashboard':
-    page_header(f'Welcome, {st.session_state.full_name.split()[0]}!','A simple space to learn, practise, and stay organised.','🎓')
-    st.markdown('### What would you like to do?')
-    quick_actions=[
-        ('🤖','Ask AI','Get help with a question.','AI Study Assistant'),
-        ('📝','Create notes','Turn a topic into clear study notes.','AI Notes Generator'),
-        ('❓','Practise','Generate questions and test yourself.','Practice & Exams'),
-    ]
-    action_cols=st.columns(3)
-    for col,(icon,title,description,destination) in zip(action_cols,quick_actions):
-        with col:
-            st.markdown(f'<div class="tool-tile"><div style="font-size:1.6rem">{icon}</div><b>{title}</b><p style="font-size:.83rem">{description}</p></div>',unsafe_allow_html=True)
-            if st.button(f'Open {title}',key=f'dashboard_{destination}',use_container_width=True):
-                st.session_state.page=destination
-                st.rerun()
+content_col, nav_col = st.columns([5.15, 1.45], gap="large")
+with nav_col:
+    st.markdown('<div style="height:54px"></div>', unsafe_allow_html=True)
+    st.markdown('<div class="right-menu-box"><div class="right-menu-hdr">SMARTSTUDY AI</div><div style="font-weight:800;font-size:1.05rem">🎓 SmartStudy</div><div style="font-size:.75rem;opacity:.75">Your learning space</div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="profile-chip"><b>👩‍🎓 {st.session_state.full_name}</b><br><span style="font-size:.76rem;color:var(--muted)">Student workspace</span></div>', unsafe_allow_html=True)
+    st.markdown('<div class="right-menu-hdr">YOUR MENU</div>', unsafe_allow_html=True)
+    for icon, label in menu_items:
+        if st.button(f"{icon} {label}", key="right_nav_"+label, use_container_width=True,
+                     type="primary" if st.session_state.page==label else "secondary"):
+            st.session_state.page=label
+            st.rerun()
+    for icon, label, key_name in [("📊", "My Progress", "My Performance & Analytics"), ("👤", "Student Profile", "Student Profile"), ("⚙️", "Settings", "Settings")]:
+        if st.button(f"{icon} {label}", key="right_nav_"+label, use_container_width=True,
+                     type="primary" if st.session_state.page==key_name else "secondary"):
+            st.session_state.page=key_name
+            st.rerun()
+    st.markdown('---')
+    if st.button('↪ Log out', key='right_menu_logout', use_container_width=True):
+        st.session_state.logged=False
+        st.session_state.auth_mode='Login'
+        st.rerun()
 
-    st.markdown('### Your activity')
-    dashboard_study,dashboard_quizzes=load_progress(st.session_state.username)
-    dashboard_minutes=sum(int(row[1]) for row in dashboard_study)
-    m1,m2,m3=st.columns(3)
-    m1.metric('Focus time',f"{dashboard_minutes} min")
-    m2.metric('Quiz attempts',len(dashboard_quizzes))
-    m3.metric('Assignments',len(st.session_state.assignments))
-    if not dashboard_minutes and not dashboard_quizzes and not st.session_state.assignments:
-        st.caption('Your dashboard starts at zero. Your real activity will appear here as you use the app.')
+with content_col:
+    page=st.session_state.page
+    if page != 'AI Study Assistant':
+        st.markdown('<div class="top-ai-card"><b>✨ Your personal learning companion</b><span style="float:right;font-size:.8rem;color:var(--muted)">Learn · Practise · Improve</span></div>', unsafe_allow_html=True)
+    if page in ("Question Bank", "Quiz Generator", "Exam Paper Generator"):
+        page = "Practice & Exams"
+        st.session_state.page = page
 
-    st.markdown('### Assignments')
-    if st.session_state.assignments:
-        for i,a in enumerate(st.session_state.assignments):
-            left,right=st.columns([5,1])
-            left.markdown(f"**{a['subject']}** · {a['title']}  \n<small>{a.get('due') or 'No due date'}</small>",unsafe_allow_html=True)
-            if a.get('done'):
-                right.caption('Completed')
-            elif right.button('Done',key=f'dashboard_done_{i}'):
-                st.session_state.assignments[i]['done']=True
-                record_activity()
-                st.rerun()
-    else:
-        st.caption('No assignments added yet.')
-    with st.expander('＋ Add an assignment'):
-        with st.form('add_assignment'):
-            sub=st.text_input('Subject')
-            title=st.text_input('Assignment title')
-            due=st.text_input('Due date (optional)',placeholder='e.g. 24 December')
-            ok=st.form_submit_button('Add assignment')
-        if ok:
-            if sub.strip() and title.strip():
-                st.session_state.assignments.append({'subject':sub.strip(),'title':title.strip(),'due':due.strip() or 'Not set','done':False})
-                st.success('Assignment added.')
-                st.rerun()
+    # -------------------- Dashboard --------------------
+    if page=='Dashboard':
+        first_name = st.session_state.full_name.split()[0]
+        page_header(f'Welcome back, {first_name}!', 'Here is your learning overview — every number updates from your recorded activity.', '🏠')
+
+        dashboard_study, dashboard_quizzes = load_progress(st.session_state.username)
+        total_minutes = sum(int(row[1]) for row in dashboard_study)
+        total_quiz_attempts = len(dashboard_quizzes)
+        valid_quizzes = [r for r in dashboard_quizzes if int(r[2]) > 0]
+        total_marks = sum(int(r[1]) for r in valid_quizzes)
+        total_possible = sum(int(r[2]) for r in valid_quizzes)
+        average_pct = (100 * total_marks / total_possible) if total_possible else None
+
+        # Use dates from saved study sessions and quiz records, not guessed activity.
+        active_dates = {str(r[0]) for r in dashboard_study}
+        active_dates.update(str(r[3]) for r in dashboard_quizzes)
+        today = date.today()
+        cursor_day = today if today.isoformat() in active_dates else today - timedelta(days=1)
+        active_streak = 0
+        while cursor_day.isoformat() in active_dates:
+            active_streak += 1
+            cursor_day -= timedelta(days=1)
+
+        subject_scores = defaultdict(list)
+        for topic_value, score_value, total_value, _ in valid_quizzes:
+            if total_value:
+                subject_scores[str(topic_value)].append(100 * int(score_value) / int(total_value))
+        subject_averages = {k: sum(v) / len(v) for k, v in subject_scores.items()}
+        strongest_subject = max(subject_averages, key=subject_averages.get) if subject_averages else '—'
+        weakest_subject = min(subject_averages, key=subject_averages.get) if subject_averages else '—'
+
+        notes_uploaded = st.session_state.get('uploaded_pdf_names', set())
+        notes_count = len(notes_uploaded)
+        # XP is awarded only for recorded activity: 5 per completed focus session and
+        # 10 per submitted quiz. It is intentionally transparent and deterministic.
+        xp = len(dashboard_study) * 5 + total_quiz_attempts * 10
+        level = xp // 60 + 1
+        xp_into_level = xp % 60
+        xp_to_next = 60 - xp_into_level
+
+        # Compact KPI cards inspired by the classmate's dashboard, using only
+        # values recorded by this app (no invented activity).
+        import html as _html
+        metric_items = [
+            ("📊", "OVERALL PERFORMANCE", f"{average_pct:.1f}%" if average_pct is not None else "—", "average quiz marks"),
+            ("📝", "QUIZZES ATTEMPTED", str(total_quiz_attempts), "total attempts"),
+            ("📄", "NOTES UPLOADED", str(notes_count), "PDFs in this session"),
+            ("⏱️", "STUDY HOURS", f"{total_minutes / 60:.1f}", "recorded focus time"),
+            ("🔥", "STUDY STREAK", f"{active_streak} days", "consecutive active days"),
+            ("💪", "STRONGEST SUBJECT", strongest_subject, "based on quiz averages"),
+            ("🎯", "WEAKEST SUBJECT", weakest_subject, "based on quiz averages"),
+            ("🏅", f"LEVEL {level}", f"{xp} XP", f"{xp_to_next} XP to next level"),
+        ]
+        metric_cols = st.columns(4)
+        for idx, (icon, label, value, note) in enumerate(metric_items):
+            with metric_cols[idx % 4]:
+                st.markdown(
+                    f'<div class="dash-stat"><div class="dash-stat-icon">{icon}</div>'
+                    f'<div class="dash-stat-copy"><div class="dash-stat-label">{_html.escape(label)}</div>'
+                    f'<div class="dash-stat-value">{_html.escape(value)}</div>'
+                    f'<div class="dash-stat-note">{_html.escape(note)}</div></div></div>',
+                    unsafe_allow_html=True
+                )
+
+        current_average = average_pct if average_pct is not None else 0.0
+        target_col, recommendation_col = st.columns(2, gap="large")
+        with target_col:
+            st.markdown('<div class="dash-section-title">🎯 Target progress</div>', unsafe_allow_html=True)
+            st.progress(min(current_average / 80, 1.0))
+            st.caption(f'Current average {current_average:.1f}% · target 80%')
+            st.caption(f'{max(0, 80-current_average):.1f} percentage points to your 80% target.' if current_average < 80 else 'You have reached your 80% target. Keep it up!')
+            st.markdown(f'**Progress to level {level + 1}**')
+            st.progress(xp_into_level / 60)
+
+        with recommendation_col:
+            st.markdown('<div class="dash-section-title">🤖 AI daily recommendation</div>', unsafe_allow_html=True)
+            if not dashboard_quizzes and not notes_count:
+                recommendation = 'Upload your notes in **PDF Notes Reader**, revise them, then use **Practice & Exams** to test your knowledge. Your results will help personalise future recommendations.'
+            elif weakest_subject != '—' and weakest_subject != strongest_subject:
+                recommendation = f'Give **{weakest_subject}** some extra attention today. Review one topic, then complete a short practice quiz and compare your result.'
+            elif average_pct is not None and average_pct < 80:
+                recommendation = 'Review the questions you missed, revise the underlying concepts, and try another short practice set.'
             else:
-                st.warning('Enter both a subject and assignment title.')
+                recommendation = 'Keep your momentum: revise one topic, practise active recall, and record a focus session so your progress stays up to date.'
+            st.info(recommendation)
+            st.caption('A useful daily goal is around 2 hours of focused study, adjusted to your schedule.')
 
-    st.markdown('### More study tools')
-    st.caption('All your existing tools are still available in the left menu.')
+        left_plan, right_recent = st.columns(2)
+        with left_plan:
+            st.markdown("### 📅 Today's study plan")
+            if st.session_state.assignments:
+                for item in st.session_state.assignments:
+                    marker = '✅' if item.get('done') else '⬜'
+                    st.write(f"{marker} **{item.get('subject','General')}** — {item.get('title','Assignment')}")
+            else:
+                st.caption('No tasks for today. Open Study Planner to build a timetable, or add an assignment below.')
+                if st.button('Open Study Planner', key='dashboard_open_planner', use_container_width=True):
+                    st.session_state.page = 'Study Planner'
+                    st.rerun()
+        with right_recent:
+            st.markdown('### 🕘 Recent quiz results')
+            if dashboard_quizzes:
+                for topic_value, score_value, total_value, result_date in reversed(dashboard_quizzes[-5:]):
+                    pct = round(100 * int(score_value) / int(total_value)) if int(total_value) else 0
+                    st.write(f'**{topic_value}** · {score_value}/{total_value} ({pct}%) · {result_date}')
+            else:
+                st.caption('No quizzes yet — take your first one in Practice & Exams.')
+                if st.button('Start practising', key='dashboard_start_practice', use_container_width=True):
+                    st.session_state.page = 'Practice & Exams'
+                    st.rerun()
 
-# -------------------- Student profile --------------------
-elif page=='Student Profile':
-    page_header('Student Profile','Manage your learning identity and study preferences.','👤')
-    with st.container(border=True):
-        st.text_input('Full name',value=st.session_state.full_name,disabled=True);st.text_input('Username',value=st.session_state.username,disabled=True)
-        st.info('Your account is stored in the app database. Passwords are stored as salted PBKDF2 hashes.')
-    st.markdown('### Learning snapshot')
-    profile_study,profile_quizzes=load_progress(st.session_state.username)
-    profile_minutes=sum(int(row[1]) for row in profile_study)
-    x,y,z=st.columns(3);x.metric('Activities',st.session_state.activities);y.metric('Quiz attempts',len(profile_quizzes));z.metric('Focus minutes',profile_minutes)
+        st.markdown('### 🏅 Achievement badges')
+        achievements = [
+            ('🎯', 'First Quiz', total_quiz_attempts >= 1),
+            ('💯', 'Perfect Score', any(int(r[1]) == int(r[2]) and int(r[2]) > 0 for r in valid_quizzes)),
+            ('🔥', '7-Day Streak', active_streak >= 7),
+            ('📚', 'Study Master', total_minutes >= 600),
+            ('🏆', 'Quiz Champion', total_quiz_attempts >= 10),
+            ('🧠', 'Revision Expert', notes_count >= 1 and total_quiz_attempts >= 1),
+            ('⭐', 'Top Performer', average_pct is not None and average_pct >= 90),
+            ('📅', 'Consistent Learner', active_streak >= 3),
+        ]
+        badge_cols = st.columns(8)
+        for idx, (badge_icon, badge_name, earned) in enumerate(achievements):
+            with badge_cols[idx]:
+                style = 'border:1px solid #8B7CFF;background:rgba(139,124,255,.13);' if earned else 'border:1px solid rgba(150,160,190,.22);opacity:.62;'
+                label = 'Unlocked' if earned else 'Locked'
+                st.markdown(
+                    f'<div style="border-radius:14px;padding:13px;text-align:center;min-height:104px;{style}">'
+                    f'<div style="font-size:1.65rem">{badge_icon}</div><b>{badge_name}</b>'
+                    f'<div style="font-size:.75rem;opacity:.75;margin-top:4px">{label}</div></div>',
+                    unsafe_allow_html=True
+                )
 
-# -------------------- Add Pictures --------------------
-elif page=='Add Pictures':
-    page_header('Add Pictures','Build your own study picture library with uploaded images and properly attributed educational pictures.','🖼️')
-    st.markdown('### 🔎 Find educational pictures')
-    st.caption('Search Wikimedia Commons. Each result shows its author, licence and original source before you add it to your library.')
-    picture_query = st.text_input('What picture are you looking for?', key='standalone_picture_query', placeholder='e.g. cell structure, photosynthesis, computer network topology')
-    if st.button('Search pictures', key='standalone_picture_search', use_container_width=True):
-        if not picture_query.strip():
-            st.warning('Enter a topic or picture description first.')
+        st.markdown('### 📝 Assignments')
+        if st.session_state.assignments:
+            for i, a in enumerate(st.session_state.assignments):
+                left, right = st.columns([5, 1])
+                left.markdown(f"**{a['subject']}** · {a['title']}  \n<small>{a.get('due') or 'No due date'}</small>", unsafe_allow_html=True)
+                if a.get('done'):
+                    right.caption('Completed')
+                elif right.button('Done', key=f'dashboard_done_{i}'):
+                    st.session_state.assignments[i]['done'] = True
+                    record_activity()
+                    st.rerun()
         else:
-            try:
-                with st.spinner('Searching for pictures…'):
-                    st.session_state.standalone_picture_results = search_commons_images(picture_query.strip(), limit=12)
-                    st.session_state.standalone_picture_term = picture_query.strip()
-                if not st.session_state.standalone_picture_results:
-                    st.info('No matching pictures were found. Try a different search phrase.')
-            except Exception as e:
-                st.warning('Picture search is temporarily unavailable. Please try again. Details: ' + str(e)[:180])
+            st.caption('No assignments added yet.')
+        with st.expander('＋ Add an assignment'):
+            with st.form('add_assignment'):
+                sub = st.text_input('Subject')
+                title = st.text_input('Assignment title')
+                due = st.text_input('Due date (optional)', placeholder='e.g. 24 December')
+                ok = st.form_submit_button('Add assignment')
+            if ok:
+                if sub.strip() and title.strip():
+                    st.session_state.assignments.append({'subject': sub.strip(), 'title': title.strip(), 'due': due.strip() or 'Not set', 'done': False})
+                    st.success('Assignment added.')
+                    st.rerun()
+                else:
+                    st.warning('Enter both a subject and assignment title.')
 
-    if st.session_state.get('standalone_picture_results'):
-        st.caption('Results for: ' + st.session_state.get('standalone_picture_term', ''))
-        picture_cols = st.columns(2)
-        for idx, item in enumerate(st.session_state.standalone_picture_results):
-            with picture_cols[idx % 2]:
-                with st.container(border=True):
-                    st.image(item['image'], use_container_width=True, caption=item['title'])
-                    st.caption('Author: ' + item['artist'] + ' · Licence: ' + item['license'])
-                    st.markdown('[Open original source and licence](' + item['page'] + ')')
-                    if st.button('＋ Add to my pictures', key=f'add_commons_picture_{idx}', use_container_width=True):
-                        try:
-                            added = save_user_picture(
-                                st.session_state.username, item['title'], 'image/remote',
-                                image_url=item['image'], source_url=item['page'],
-                                artist=item['artist'], license_name=item['license'])
-                            if added:
-                                st.success('Picture added to your study picture library.')
-                            else:
-                                st.info('This picture is already in your library.')
-                        except Exception as e:
-                            st.error('Could not add this picture. Please try again. ' + str(e)[:140])
+        st.markdown('### More study tools')
+        st.caption('All your study tools remain available in the right-hand menu.')
+    # -------------------- Student profile --------------------
+    elif page=='Student Profile':
+        page_header('Student Profile','Manage your learning identity and study preferences.','👤')
+        with st.container(border=True):
+            st.text_input('Full name',value=st.session_state.full_name,disabled=True);st.text_input('Username',value=st.session_state.username,disabled=True)
+            st.info('Your account is stored in the app database. Passwords are stored as salted PBKDF2 hashes.')
+        st.markdown('### Learning snapshot')
+        profile_study,profile_quizzes=load_progress(st.session_state.username)
+        profile_minutes=sum(int(row[1]) for row in profile_study)
+        x,y,z=st.columns(3);x.metric('Activities',st.session_state.activities);y.metric('Quiz attempts',len(profile_quizzes));z.metric('Focus minutes',profile_minutes)
 
-    st.markdown('---')
-    st.markdown('### ⬆️ Upload your own pictures')
-    st.caption('You can select several images at once. Uploaded files are saved to your account picture library in the app database.')
-    uploaded_pictures = st.file_uploader('Choose image files', type=['png', 'jpg', 'jpeg', 'webp'], accept_multiple_files=True, key='standalone_picture_upload')
-    if uploaded_pictures:
-        st.caption(f'{len(uploaded_pictures)} image file(s) selected.')
-        upload_cols = st.columns(3)
-        for idx, uploaded_picture in enumerate(uploaded_pictures):
-            with upload_cols[idx % 3]:
-                st.image(uploaded_picture, caption=uploaded_picture.name, use_container_width=True)
-        if st.button('Save selected pictures to my library', key='save_uploaded_pictures', use_container_width=True):
-            saved_count = 0
-            duplicate_count = 0
-            failed_count = 0
-            for uploaded_picture in uploaded_pictures:
+    # -------------------- Add Pictures --------------------
+    elif page=='Add Pictures':
+        page_header('Add Pictures','Build your own study picture library with uploaded images and properly attributed educational pictures.','🖼️')
+        st.markdown('### 🔎 Find educational pictures')
+        st.caption('Search Wikimedia Commons. Each result shows its author, licence and original source before you add it to your library.')
+        picture_query = st.text_input('What picture are you looking for?', key='standalone_picture_query', placeholder='e.g. cell structure, photosynthesis, computer network topology')
+        if st.button('Search pictures', key='standalone_picture_search', use_container_width=True):
+            if not picture_query.strip():
+                st.warning('Enter a topic or picture description first.')
+            else:
                 try:
-                    raw_image = uploaded_picture.getvalue()
-                    if not raw_image:
-                        failed_count += 1
-                        continue
-                    if len(raw_image) > 10 * 1024 * 1024:
-                        st.warning(f'{uploaded_picture.name} is larger than 10 MB and was skipped.')
-                        failed_count += 1
-                        continue
-                    mime_type = uploaded_picture.type or 'application/octet-stream'
-                    if not mime_type.startswith('image/'):
-                        failed_count += 1
-                        continue
-                    added = save_user_picture(
-                        st.session_state.username, uploaded_picture.name, mime_type,
-                        image_data=raw_image, artist='Uploaded by you',
-                        license_name='User-provided image')
-                    if added:
-                        saved_count += 1
-                    else:
-                        duplicate_count += 1
-                except Exception:
-                    failed_count += 1
-            if saved_count:
-                st.success(f'{saved_count} picture(s) saved to your library.')
-            if duplicate_count:
-                st.info(f'{duplicate_count} duplicate picture(s) were already saved.')
-            if failed_count:
-                st.warning(f'{failed_count} picture(s) could not be saved. Check file type and size, then try again.')
+                    with st.spinner('Searching for pictures…'):
+                        st.session_state.standalone_picture_results = search_commons_images(picture_query.strip(), limit=12)
+                        st.session_state.standalone_picture_term = picture_query.strip()
+                    if not st.session_state.standalone_picture_results:
+                        st.info('No matching pictures were found. Try a different search phrase.')
+                except Exception as e:
+                    st.warning('Picture search is temporarily unavailable. Please try again. Details: ' + str(e)[:180])
 
-    st.markdown('---')
-    st.markdown('### 🗂️ My study picture library')
-    saved_pictures = load_user_pictures(st.session_state.username)
-    if not saved_pictures:
-        st.info('Your picture library is empty. Search for an educational image above or upload your own pictures.')
-    else:
-        st.caption(f'{len(saved_pictures)} picture(s) saved to your account.')
-        library_cols = st.columns(2)
-        for idx, picture in enumerate(saved_pictures):
-            picture_id, filename, mime_type, image_data, image_url, source_url, artist, license_name, added_at = picture
-            with library_cols[idx % 2]:
-                with st.container(border=True):
+        if st.session_state.get('standalone_picture_results'):
+            st.caption('Results for: ' + st.session_state.get('standalone_picture_term', ''))
+            picture_cols = st.columns(2)
+            for idx, item in enumerate(st.session_state.standalone_picture_results):
+                with picture_cols[idx % 2]:
+                    with st.container(border=True):
+                        st.image(item['image'], use_container_width=True, caption=item['title'])
+                        st.caption('Author: ' + item['artist'] + ' · Licence: ' + item['license'])
+                        st.markdown('[Open original source and licence](' + item['page'] + ')')
+                        if st.button('＋ Add to my pictures', key=f'add_commons_picture_{idx}', use_container_width=True):
+                            try:
+                                added = save_user_picture(
+                                    st.session_state.username, item['title'], 'image/remote',
+                                    image_url=item['image'], source_url=item['page'],
+                                    artist=item['artist'], license_name=item['license'])
+                                if added:
+                                    st.success('Picture added to your study picture library.')
+                                else:
+                                    st.info('This picture is already in your library.')
+                            except Exception as e:
+                                st.error('Could not add this picture. Please try again. ' + str(e)[:140])
+
+        st.markdown('---')
+        st.markdown('### ⬆️ Upload your own pictures')
+        st.caption('You can select several images at once. Uploaded files are saved to your account picture library in the app database.')
+        uploaded_pictures = st.file_uploader('Choose image files', type=['png', 'jpg', 'jpeg', 'webp'], accept_multiple_files=True, key='standalone_picture_upload')
+        if uploaded_pictures:
+            st.caption(f'{len(uploaded_pictures)} image file(s) selected.')
+            upload_cols = st.columns(3)
+            for idx, uploaded_picture in enumerate(uploaded_pictures):
+                with upload_cols[idx % 3]:
+                    st.image(uploaded_picture, caption=uploaded_picture.name, use_container_width=True)
+            if st.button('Save selected pictures to my library', key='save_uploaded_pictures', use_container_width=True):
+                saved_count = 0
+                duplicate_count = 0
+                failed_count = 0
+                for uploaded_picture in uploaded_pictures:
                     try:
-                        if image_data:
-                            st.image(bytes(image_data), caption=filename, use_container_width=True)
-                        elif image_url:
-                            st.image(image_url, caption=filename, use_container_width=True)
+                        raw_image = uploaded_picture.getvalue()
+                        if not raw_image:
+                            failed_count += 1
+                            continue
+                        if len(raw_image) > 10 * 1024 * 1024:
+                            st.warning(f'{uploaded_picture.name} is larger than 10 MB and was skipped.')
+                            failed_count += 1
+                            continue
+                        mime_type = uploaded_picture.type or 'application/octet-stream'
+                        if not mime_type.startswith('image/'):
+                            failed_count += 1
+                            continue
+                        added = save_user_picture(
+                            st.session_state.username, uploaded_picture.name, mime_type,
+                            image_data=raw_image, artist='Uploaded by you',
+                            license_name='User-provided image')
+                        if added:
+                            saved_count += 1
                         else:
-                            st.warning('The image preview is unavailable.')
+                            duplicate_count += 1
                     except Exception:
-                        st.warning('This image preview could not be loaded. You can remove it and add it again.')
-                    st.caption(f'Author: {artist or "Not specified"} · Licence: {license_name or "Not specified"}')
-                    if source_url:
-                        st.markdown('[Open image source](' + source_url + ')')
-                    else:
-                        st.caption('Source: Uploaded by you')
-                    st.caption('Added: ' + (added_at or ''))
-                    if st.button('Remove from my pictures', key=f'remove_saved_picture_{picture_id}', use_container_width=True):
-                        if delete_user_picture(st.session_state.username, picture_id):
-                            st.success('Picture removed from your library.')
-                            st.rerun()
-                        else:
-                            st.error('This picture could not be removed. Refresh and try again.')
+                        failed_count += 1
+                if saved_count:
+                    st.success(f'{saved_count} picture(s) saved to your library.')
+                if duplicate_count:
+                    st.info(f'{duplicate_count} duplicate picture(s) were already saved.')
+                if failed_count:
+                    st.warning(f'{failed_count} picture(s) could not be saved. Check file type and size, then try again.')
 
-# -------------------- AI Study Assistant --------------------
-elif page=='AI Study Assistant':
-    page_header('AI Study Assistant','A simple chat space for study help, explanations, and everyday questions.','🤖')
-    top_left,top_right=st.columns([5,1])
-    with top_left:
-        st.caption('Ask anything. Your conversation stays available while this app session is active.')
-    with top_right:
-        if st.button('＋ New chat',key='new_main_chat',use_container_width=True):
-            st.session_state.chat_history=[]
+        st.markdown('---')
+        st.markdown('### 🗂️ My study picture library')
+        saved_pictures = load_user_pictures(st.session_state.username)
+        if not saved_pictures:
+            st.info('Your picture library is empty. Search for an educational image above or upload your own pictures.')
+        else:
+            st.caption(f'{len(saved_pictures)} picture(s) saved to your account.')
+            library_cols = st.columns(2)
+            for idx, picture in enumerate(saved_pictures):
+                picture_id, filename, mime_type, image_data, image_url, source_url, artist, license_name, added_at = picture
+                with library_cols[idx % 2]:
+                    with st.container(border=True):
+                        try:
+                            if image_data:
+                                st.image(bytes(image_data), caption=filename, use_container_width=True)
+                            elif image_url:
+                                st.image(image_url, caption=filename, use_container_width=True)
+                            else:
+                                st.warning('The image preview is unavailable.')
+                        except Exception:
+                            st.warning('This image preview could not be loaded. You can remove it and add it again.')
+                        st.caption(f'Author: {artist or "Not specified"} · Licence: {license_name or "Not specified"}')
+                        if source_url:
+                            st.markdown('[Open image source](' + source_url + ')')
+                        else:
+                            st.caption('Source: Uploaded by you')
+                        st.caption('Added: ' + (added_at or ''))
+                        if st.button('Remove from my pictures', key=f'remove_saved_picture_{picture_id}', use_container_width=True):
+                            if delete_user_picture(st.session_state.username, picture_id):
+                                st.success('Picture removed from your library.')
+                                st.rerun()
+                            else:
+                                st.error('This picture could not be removed. Refresh and try again.')
+
+    # -------------------- AI Study Assistant --------------------
+    elif page=='AI Study Assistant':
+        # Keep this workspace deliberately simple: conversation first, tools second.
+        st.markdown('''<div class="ai-chat-top"><div><div class="ai-chat-title">🤖 SmartStudy AI</div><div class="ai-chat-subtitle">Your study partner · Ask questions, explore ideas, and learn step by step</div></div></div>''', unsafe_allow_html=True)
+        head_left, head_right = st.columns([7, 1.35])
+        with head_right:
+            if st.button('＋ New chat', key='new_main_chat', use_container_width=True):
+                st.session_state.chat_history=[]
+                st.rerun()
+
+        suggested_prompt = None
+        if not st.session_state.chat_history:
+            st.markdown('''<div class="ai-chat-empty"><div class="emoji">✦</div><h2>What would you like to learn?</h2><p>Ask anything, upload or refer to your study material in the relevant tools, and I’ll help you understand it clearly.</p></div>''', unsafe_allow_html=True)
+            st.caption('TRY A STARTING POINT')
+            suggestions = [
+                'Explain a difficult topic in simple words',
+                'Give me a real-life example',
+                'Test me with 5 practice questions',
+                'Help me make a revision plan',
+            ]
+            prompt_cols = st.columns(2)
+            for idx, suggestion in enumerate(suggestions):
+                with prompt_cols[idx % 2]:
+                    if st.button(suggestion, key=f'ai_prompt_{idx}', use_container_width=True):
+                        suggested_prompt = suggestion
+
+        with st.container():
+            for who, msg in st.session_state.chat_history:
+                with st.chat_message(who, avatar='🧑‍🎓' if who=='user' else '🤖'):
+                    st.markdown(msg)
+
+        user_message = st.chat_input('Message SmartStudy AI…')
+        submitted_message = user_message or suggested_prompt
+        if submitted_message:
+            st.session_state.chat_history.append(('user', submitted_message.strip()))
+            with st.spinner('Thinking…'):
+                answer = ai_conversation(st.session_state.chat_history)
+            if answer:
+                st.session_state.chat_history.append(('assistant', answer))
+            else:
+                if not api_key():
+                    fallback = 'Live AI is not connected yet. Add GROQ_API_KEY in Streamlit Cloud → Manage app → Settings → Secrets, then restart the app. Your message is saved in this conversation; try again after connecting the key.'
+                else:
+                    fallback = 'I could not get a response from Groq. Please open Settings → Test AI connection to check the connection and model. Your message is still in this conversation.'
+                st.session_state.chat_history.append(('assistant', fallback))
+            st.rerun()
+        st.markdown('<div class="ai-prompt-hint">SmartStudy AI can make mistakes. Check important study details against your course material.</div>', unsafe_allow_html=True)
+    # -------------------- AI notes generator --------------------
+    elif page=='AI Notes Generator':
+        page_header('AI Notes Generator','Create organised, exam-ready notes from any topic or paste your lecture text for a structured rewrite.','📚')
+        mode=st.radio('Create notes from',['A topic','My pasted text'],horizontal=True)
+        if mode=='A topic':
+            topic,level=topic_controls('notes_topic')
+            style=st.selectbox('Notes format',['Detailed university notes','Concise revision notes','Exam-focused notes','Beginner-friendly notes'])
+            source=''
+        else:
+            topic='Pasted lecture material';level=st.selectbox('Explanation level',['Easy','Medium','Advanced'],key='pasted_notes_level');style=st.selectbox('Notes format',['Detailed university notes','Concise revision notes','Exam-focused notes','Beginner-friendly notes'],key='pasted_notes_style')
+            source=st.text_area('Paste your lecture notes, textbook extract, or class material',height=180)
+        if st.button('Generate proper study notes',use_container_width=True):
+            if mode=='A topic' and not topic.strip():st.warning('Enter a topic first.')
+            elif mode=='My pasted text' and not source.strip():st.warning('Paste your material first.')
+            else:
+                with st.spinner('Organising your study notes...'):
+                    prompt=f'Create {style} at {level} level. Topic: {topic}. Include a clear title, learning objectives, definitions, detailed headings and subheadings, step-by-step explanations, examples, important terms, common misconceptions, a quick recap, and 5 review questions. Do not invent citations. Source material if supplied: {source[:20000]}'
+                    out,demo=ai_or_demo(prompt,demo_summary(topic)+'\n\n### Important terms\n- Add the definitions from your course material.\n\n### Review questions\n1. What is the main idea?\n2. What are its key components?')
+                status(demo);st.markdown(out);record_activity()
+
+    # -------------------- PDF Notes Reader --------------------
+    elif page=='PDF Notes Reader':
+        page_header('PDF Notes Reader','Upload lecture material and turn it into summaries, detailed notes, key terms, questions, and revision guides.','📄')
+        uploaded=st.file_uploader('Upload a text-based PDF',type=['pdf'])
+        if uploaded:
+            st.session_state.uploaded_pdf_names.add(uploaded.name)
+            try:
+                from pypdf import PdfReader
+                reader=PdfReader(uploaded);pdf_text='\n'.join(pg.extract_text() or '' for pg in reader.pages)
+                if not pdf_text.strip():st.warning('No selectable text was found. This may be a scanned PDF; OCR is not included in this version.')
+                else:
+                    st.success(f'Read {len(reader.pages)} pages · {len(pdf_text):,} characters extracted.')
+                    with st.expander('Preview extracted text'):st.text(pdf_text[:7000])
+                    action=st.selectbox('What should AI create?',['Concise summary','Detailed structured notes','Important definitions and key points','Practice questions with answers','Revision sheet','Explain difficult sections'])
+                    if st.button('Create from my PDF',use_container_width=True):
+                        with st.spinner('Reading and preparing your material...'):
+                            out,demo=ai_or_demo(f'Use ONLY the source text below. Task: {action}. Create accurate, well-organised university study material. If the source does not contain an answer, say so.\n\nSOURCE:\n{pdf_text[:24000]}','## PDF study material\n\n'+demo_summary(uploaded.name))
+                        status(demo);st.markdown(out);record_activity()
+            except Exception as e:st.error(f'Could not read this PDF: {e}')
+        else:st.info('Choose a PDF to begin. Text-based PDFs work best; scanned-image OCR is not included.')
+
+    # -------------------- Assignment helper --------------------
+    elif page=='Assignment Helper':
+        page_header('Assignment Helper','Understand the task, build a strong outline, improve your writing, and learn how to develop your own answer.','📝')
+        with st.form('assignment_form'):
+            subject=st.text_input('Subject');prompt=st.text_area('Paste your assignment question or instructions',height=140,placeholder='Paste the full assignment brief here...')
+            task=st.selectbox('How should AI help?',['Explain what the question is asking','Create a detailed outline','Develop a step-by-step solution approach','Draft a sample response for me to learn from','Review and improve my own draft','Suggest research questions and key points'])
+            level=st.selectbox('Academic level',['Undergraduate','Advanced undergraduate','Postgraduate']);go=st.form_submit_button('Help me with this assignment',use_container_width=True)
+        if go:
+            if not prompt.strip():st.warning('Paste your assignment question first.')
+            else:
+                with st.spinner('Working through your assignment...'):
+                    out,demo=ai_or_demo(f'Subject: {subject}. Academic level: {level}. Student needs: {task}. Assignment instructions:\n{prompt}\nGive structured guidance, explain reasoning, flag where sources are needed, do not fabricate references. Encourage original work and course policy compliance.','## Assignment guidance\n\n1. Identify the task verb and expected output.\n2. Break the prompt into smaller requirements.\n3. Build an outline with an introduction, main sections, evidence, and conclusion.\n4. Use your own course sources and cite them accurately.')
+                status(demo);st.markdown(out);record_activity()
+
+    # -------------------- Smart revision --------------------
+    elif page=='Smart Revision Mode':
+        page_header('Smart Revision Mode','Turn a topic into a focused revision session with a recap, active-recall prompts, and a quick self-test.','🧠')
+        topic,level=topic_controls('revision_topic')
+        if st.button('Build my revision session',use_container_width=True):
+            if not topic.strip():st.warning('Enter a topic first.')
+            else:
+                with st.spinner('Preparing your revision session...'):
+                    out,demo=gen_text(topic,level,'Create a revision pack with a 150-word recap, 8 key facts, 5 active-recall questions, common misconceptions, and a 10-minute revision sequence.')
+                st.session_state.revision_output=out;st.session_state.revision_demo=demo;record_activity()
+        if st.session_state.get('revision_output'):status(st.session_state.revision_demo);st.markdown(st.session_state.revision_output)
+
+    # -------------------- Practice & Exams --------------------
+    elif page=='Practice & Exams':
+        page_header('Practice & Exams','Create one complete practice paper with a balanced mix of MCQs, short answers, and longer exam questions.','📝')
+        st.caption('Question Bank, Quiz Generator, and Exam Paper Generator are combined here. There are no separate sub-menus to choose from.')
+        with st.form('unified_practice_form'):
+            topic=st.text_input('Subject / topic / chapters',placeholder='e.g. Data Structures — Trees, Graphs and Traversals')
+            level=st.selectbox('Difficulty',['Easy','Balanced','Challenging'])
+            number=st.slider('Total questions',5,30,10)
+            marks=st.selectbox('Total marks',[20,30,50,60,75,100])
+            duration=st.selectbox('Suggested time',['30 minutes','1 hour','1.5 hours','2 hours','3 hours'])
+            include_answers=st.checkbox('Include answer key and explanations',value=True)
+            go=st.form_submit_button('Generate practice paper',use_container_width=True)
+        if go:
+            if not topic.strip():
+                st.warning('Enter a subject or topic first.')
+            else:
+                prompt=(
+                    f'Create a complete university practice paper on: {topic}. '
+                    f'Difficulty: {level}. Exactly {number} numbered questions. '
+                    f'Total marks must add up to exactly {marks}. Suggested duration: {duration}. '
+                    'Use a balanced mix of multiple-choice questions, short-answer questions, '
+                    'and longer application/essay questions. Include clear section headings, '
+                    'marks beside every question, plausible MCQ distractors, and no duplicate questions. '
+                    'Ensure the number of questions and marks are consistent. '
+                    f'Include a separate answer key with explanations: {include_answers}. '
+                    'Do not invent syllabus-specific facts; if context is insufficient, make the scope explicit.'
+                )
+                fallback=(
+                    '## Practice Paper\n\n'
+                    f'**Topic:** {topic}  |  **Difficulty:** {level}  |  **Time:** {duration}  |  **Total:** {marks} marks\n\n'
+                    '### Section A — Multiple choice\n1. Which statement best describes the central concept?\n'
+                    'A. A relevant definition  B. An unrelated process  C. An incorrect assumption  D. An incomplete description\n\n'
+                    '### Section B — Short answers\n2. Define the key concept and explain its purpose.\n'
+                    '3. Identify its main components and describe their roles.\n\n'
+                    '### Section C — Application\n4. Apply the concept to a suitable example and explain your reasoning.\n\n'
+                    '### Answer guide\nUse your lecture notes and prescribed textbook to verify answers.'
+                )
+                with st.spinner('Creating your practice paper...'):
+                    out,demo=ai_or_demo(prompt,fallback)
+                status(demo)
+                st.markdown(out)
+                record_activity()
+
+    # -------------------- Quiz answer checker --------------------
+    elif page=='Quiz Checker':
+        page_header('Quiz Checker','Check your multiple-choice answers against an answer key and see your score.','✅')
+        st.markdown('Paste answers in a simple format such as **1:A, 2:C, 3:B**.')
+        with st.form('quiz_checker_form'):
+            quiz_topic=st.text_input('Subject / quiz topic',placeholder='e.g. Biology - Cell Structure')
+            answer_key=st.text_area('Correct answer key',placeholder='1:A, 2:C, 3:B',height=90)
+            student_answers=st.text_area('Your answers',placeholder='1:B, 2:C, 3:B',height=90)
+            check=st.form_submit_button('Check my answers',use_container_width=True)
+        if check:
+            def read_answer_pairs(value):
+                pairs={}
+                for number,letter in re.findall(r'(?:Q)?\s*(\d+)\s*[:.)-]\s*([A-D])\b',value.upper()):
+                    pairs[int(number)]=letter
+                return pairs
+            correct=read_answer_pairs(answer_key)
+            submitted=read_answer_pairs(student_answers)
+            if not correct or not submitted:
+                st.warning('Please enter both sets using the format 1:A, 2:C, 3:B.')
+            else:
+                common=sorted(set(correct)&set(submitted))
+                score=sum(correct[q]==submitted[q] for q in common)
+                st.markdown(f'### Your result: {score} / {len(correct)}')
+                st.progress(score/len(correct))
+                st.caption(f'{round(score/len(correct)*100)}% · {len(correct)-len(common)} unanswered or unmatched question(s).')
+                for q in sorted(correct):
+                    if q not in submitted:st.markdown(f'- **Q{q}:** Not answered · Correct answer: **{correct[q]}**')
+                    elif correct[q]==submitted[q]:st.markdown(f'- **Q{q}:** <span style="color:#34D399">Correct</span> · {submitted[q]}',unsafe_allow_html=True)
+                    else:st.markdown(f'- **Q{q}:** Incorrect · Your answer: **{submitted[q]}** · Correct: **{correct[q]}**')
+                quiz_item={'topic':quiz_topic.strip() or 'Answer check','score':score,'total':len(correct),'date':date.today().isoformat()}
+                st.session_state.quiz_history.append(quiz_item)
+                save_quiz_result(st.session_state.username,quiz_item)
+                record_activity()
+
+    # -------------------- Flashcards --------------------
+    elif page=='Smart Flashcards':
+        page_header('Smart Flashcards','Generate active-recall cards for definitions, processes, formulas, and important concepts.','🃏')
+        topic,level=topic_controls('flash_topic');n=st.slider('Number of cards',5,20,8)
+        if st.button('Generate flashcards',use_container_width=True):
+            if not topic.strip():st.warning('Enter a topic first.')
+            else:
+                raw=ai(f'Return ONLY JSON {{"cards":[{{"front":"question or term","back":"accurate concise answer"}}]}} with exactly {n} useful university flashcards about {topic}, level {level}.')
+                data=safe_json(raw);cards=data.get('cards') if isinstance(data,dict) else None;demo=False
+                if not isinstance(cards,list) or len(cards)<n:cards=[{'front':f'What is a key idea in {topic}?','back':f'Define the central concept of {topic}, then give one example and explain its importance.'} for _ in range(n)];demo=True
+                st.session_state.flashcards=cards[:n];st.session_state.flash_topic=topic;st.session_state.flash_demo=demo;record_activity();st.rerun()
+        if st.session_state.flashcards:
+            status(st.session_state.get('flash_demo',True))
+            for i,card in enumerate(st.session_state.flashcards):
+                with st.expander(f"🃏 {i+1}. {card.get('front','Flashcard')}"):st.markdown(f"**Answer:** {card.get('back','Review this concept in your notes.')}")
+
+    # -------------------- Mind maps --------------------
+    elif page=='AI Mind Maps':
+        page_header('AI Mind Maps & Diagrams','Create visual mind maps, concept maps and step-by-step flowcharts from any study topic.','🗺️')
+        topic,level=topic_controls('mind_topic')
+        diagram_style=st.selectbox('Visual style',['Mind map','Flowchart','Concept map'],key='diagram_style')
+        if st.button('Generate visual diagram',use_container_width=True):
+            if not topic.strip():st.warning('Enter a topic first.')
+            else:
+                prompt=f'Create a university-level {diagram_style.lower()} outline about {topic}, difficulty {level}. Return a clean nested Markdown outline only. Use one top-level heading, 4-6 main branches, and 1-3 short subpoints under each. For a flowchart, order the steps from beginning to end. Keep labels concise and factually accurate.'
+                fallback='## '+topic+'\n- Definition and purpose\n  - Key terms\n  - Main principles\n- Components\n  - Structure\n  - Functions\n- Process\n  - Stages\n  - Inputs and outputs\n- Applications\n  - Real-world examples\n- Revision\n  - Common mistakes\n  - Practice questions'
+                out,demo=ai_or_demo(prompt,fallback)
+                st.session_state.mind_output=out;st.session_state.mind_demo=demo;st.session_state.mind_title=topic;st.session_state.mind_style='Flowchart' if diagram_style=='Flowchart' else 'Mind map';record_activity()
+        if st.session_state.get('mind_output'):
+            status(st.session_state.mind_demo)
+            st.markdown('### Diagram outline')
+            st.markdown(st.session_state.mind_output)
+            try:
+                diagram=render_topic_diagram(st.session_state.mind_output,st.session_state.get('mind_title',topic or 'Study topic'),st.session_state.get('mind_style','Mind map'))
+                st.markdown('### Visual diagram')
+                st.image(diagram,use_container_width=True)
+                st.download_button('⬇️ Download diagram as PNG',data=diagram.getvalue(),file_name='smartstudy_diagram.png',mime='image/png',use_container_width=True)
+            except Exception as e:
+                st.info('The text outline is ready, but the diagram renderer could not display this result. '+str(e)[:160])
+
+
+    # -------------------- Planner --------------------
+    elif page=='Study Planner':
+        page_header('Study Planner','Build a realistic study schedule around your subject, deadline, and available time.','📅')
+        with st.form('planner_form'):
+            subject=st.text_input('Subject or goal');topics=st.text_area('Topics to cover');days=st.slider('Days available',1,30,7);hours=st.slider('Study time per day (hours)',1,8,2);go=st.form_submit_button('Create my study plan',use_container_width=True)
+        if go:
+            if not subject.strip() or not topics.strip():st.warning('Enter your subject and topics.')
+            else:
+                out,demo=ai_or_demo(f'Create a practical {days}-day plan for {subject}. Topics: {topics}. Available: {hours} hours/day. Include day-by-day tasks, active recall, breaks, revision, and a final self-test.','## Study plan\n\n1. Divide the topic list into manageable sections.\n2. Study one section each day and write concise notes.\n3. Practise retrieval questions after each section.\n4. Reserve the final sessions for mixed practice and revision.')
+                status(demo);st.markdown(out);record_activity()
+
+    # -------------------- Focus --------------------
+    elif page=='Focus Mode':
+        page_header('Focus Mode','Choose a focus block, minimise distractions, and record completed study time.','⏱️')
+        focus_subject=st.text_input('Study subject (for your progress charts)',placeholder='e.g. Biology, Mathematics, Computer Science')
+        minutes=st.select_slider('Focus session length',options=[15,20,25,30,45,60],value=25,format_func=lambda x:f'{x} minutes')
+        st.markdown(f'<div class="glass" style="text-align:center"><div class="eyebrow">FOCUS BLOCK</div><div style="font-size:4rem;font-weight:800;color:#22D3EE">{minutes}:00</div><p>Keep this page open while you work. Use your device timer; then record the completed session.</p></div>',unsafe_allow_html=True)
+        if st.button('Record completed focus session',use_container_width=True):
+            st.session_state.study_minutes+=minutes
+            st.session_state.study_sessions.append({'date':date.today().isoformat(),'minutes':minutes,'subject':focus_subject.strip() or 'General'})
+            save_study_session(st.session_state.username,minutes,focus_subject.strip() or 'General')
+            record_activity();st.success(f'{minutes} minutes added to your study record.')
+        st.caption('This records completed sessions; it is not a background countdown timer.')
+
+    # -------------------- Videos --------------------
+    elif page=='Video Recommendations':
+        page_header('Video Recommendations','Find topic-specific learning videos on YouTube without using fabricated video links.','🎬')
+        topic=st.text_input('What topic do you want to learn?',value=st.session_state.last_topic)
+        kind=st.selectbox('Video style',['Beginner explanation','University lecture','Worked examples','Quick revision'])
+        if topic.strip():
+            q=urllib.parse.quote_plus(topic+' '+kind+' educational');st.link_button('Search learning videos on YouTube ↗',f'https://www.youtube.com/results?search_query={q}',use_container_width=True)
+            st.info('Choose reputable educators or university channels and check that the video matches your course syllabus.')
+        else:st.info('Enter a topic to create a YouTube search.')
+
+    # -------------------- Analytics --------------------
+    elif page=='My Performance & Analytics':
+        page_header('My Progress','Explore your real study time, quiz results, consistency and assignment completion.','📊')
+        study_rows,quiz_rows=load_progress(st.session_state.username)
+        today=date.today();last7=[(today-timedelta(days=i)).isoformat() for i in range(6,-1,-1)]
+        daily_minutes={d:0 for d in last7}
+        for day_value,mins,subject_value in study_rows:
+            if day_value in daily_minutes:daily_minutes[day_value]+=mins
+        total_minutes=sum(int(r[1]) for r in study_rows)
+        total_quizzes=len(quiz_rows)
+        avg_score=(sum((r[1]/r[2]) for r in quiz_rows if r[2]) / max(1,len([r for r in quiz_rows if r[2]]))) if quiz_rows else 0
+        assignments=st.session_state.assignments
+        done_count=sum(1 for a in assignments if a.get('done'))
+        a,b,c,d=st.columns(4)
+        a.metric('Study streak',f'{streak()} days');b.metric('Recorded study time',f'{total_minutes//60}h {total_minutes%60}m');c.metric('Quiz attempts',total_quizzes);d.metric('Average quiz score',f'{avg_score*100:.0f}%' if quiz_rows else '—')
+
+        st.markdown('### Weekly study activity')
+        if any(daily_minutes.values()):
+            fig,ax=plt.subplots(figsize=(10,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+            ax.bar([datetime.strptime(x,'%Y-%m-%d').strftime('%a') for x in last7],[daily_minutes[x] for x in last7],color='#8B5CF6',width=.62)
+            ax.set_ylabel('Minutes studied',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
+        else:st.info('No focus sessions recorded yet. Use Focus Mode and record a completed session to start this graph.')
+
+        left,right=st.columns(2)
+        with left:
+            st.markdown('### Quiz performance over time')
+            if quiz_rows:
+                dates=[r[3] for r in quiz_rows];values=[(r[1]/r[2])*100 for r in quiz_rows if r[2]]
+                labels=[datetime.strptime(x,'%Y-%m-%d').strftime('%d %b') if re.fullmatch(r'\d{4}-\d{2}-\d{2}',x) else x for x in dates[:len(values)]]
+                fig,ax=plt.subplots(figsize=(6,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+                ax.plot(labels,values,marker='o',linewidth=2.5,color='#8B5CF6');ax.set_ylim(0,100);ax.set_ylabel('Score (%)',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
+            else:st.caption('Quiz score trends will appear after you use Quiz Checker.')
+        with right:
+            st.markdown('### Assignment completion')
+            if assignments:
+                fig,ax=plt.subplots(figsize=(6,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+                ax.bar(['Completed','Pending'],[done_count,len(assignments)-done_count],color=['#10B981','#F59E0B'],width=.55)
+                ax.set_ylabel('Assignments',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
+                st.caption(f'{done_count} of {len(assignments)} assignments completed in this session.')
+            else:st.caption('Add assignments on the Dashboard to see completion progress.')
+
+        st.markdown('### Subject-wise study time')
+        subject_totals=defaultdict(int)
+        for _,mins,subject_value in study_rows:subject_totals[subject_value]+=int(mins)
+        if subject_totals:
+            ordered=sorted(subject_totals.items(),key=lambda x:x[1],reverse=True)[:8]
+            fig,ax=plt.subplots(figsize=(9,3.4));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+            ax.barh([x[0] for x in ordered][::-1],[x[1] for x in ordered][::-1],color='#06B6D4');ax.set_xlabel('Minutes studied',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
+        else:st.caption('Enter a subject when recording focus sessions to compare study time by subject.')
+
+        st.markdown('### Subject-wise quiz performance')
+        quiz_subjects=defaultdict(list)
+        for topic_value,score_value,total_value,date_value in quiz_rows:
+            if total_value and topic_value!='Answer check':quiz_subjects[topic_value].append((score_value/total_value)*100)
+        if quiz_subjects:
+            subject_scores=sorted(((name,sum(vals)/len(vals)) for name,vals in quiz_subjects.items()),key=lambda x:x[1],reverse=True)[:8]
+            fig,ax=plt.subplots(figsize=(9,3.4));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+            ax.barh([x[0] for x in subject_scores][::-1],[x[1] for x in subject_scores][::-1],color='#A78BFA')
+            ax.set_xlim(0,100);ax.set_xlabel('Average score (%)',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
+        else:st.caption('Enter a subject or topic when checking a quiz to build this comparison.')
+
+        with st.expander('View recorded quiz results'):
+            if quiz_rows:
+                for topic_value,score_value,total_value,date_value in reversed(quiz_rows[-30:]):
+                    st.write(f'**{topic_value}** — {score_value}/{total_value} ({round(score_value/total_value*100)}%) · {date_value}')
+            else:st.caption('No quiz results recorded yet.')
+        st.caption('Study sessions and quiz results are saved in this app’s local SQLite database. Assignment status is tracked for the active session. On Streamlit Cloud, local database files may reset after a rebuild or restart; durable cloud backup would require an external database.')
+
+    # -------------------- Settings --------------------
+    elif page=='Settings':
+        page_header('Settings','Adjust the appearance and check the AI connection status.','⚙️')
+        st.radio('Appearance',['Dark','Light'],key='theme_widget',horizontal=True,on_change=apply_theme_choice)
+        if api_key():
+            st.success('GROQ_API_KEY detected. Run a connection test below to confirm that Groq can answer.')
+        else:
+            st.warning('No GROQ_API_KEY detected. Live AI cannot work until the key is added in Streamlit Cloud → App settings → Secrets.')
+        if st.button('Test AI connection',key='test_ai_connection',use_container_width=True):
+            if not api_key():
+                st.error('No API key was found. Add GROQ_API_KEY in Streamlit Cloud Secrets, then restart the app.')
+            else:
+                with st.spinner('Testing the Groq connection...'):
+                    test_answer=ai('Reply with exactly: SmartStudy AI connection successful.')
+                if test_answer:
+                    st.success('AI connection works. Groq returned a live response.')
+                    st.caption(test_answer)
+                else:
+                    st.error('The API key was found, but Groq rejected or could not complete the request.')
+                    error_text=st.session_state.get('last_ai_error','No detailed error was returned.')
+                    if 'model_not_found' in error_text or 'does not exist' in error_text:
+                        st.info(f'The configured model ({MODEL}) is unavailable to this API key. Check the model ID in app.py and your Groq account access.')
+                    elif '401' in error_text or 'authentication' in error_text.lower():
+                        st.info('Groq rejected the API key. Check that GROQ_API_KEY in Streamlit Secrets is correct and active.')
+                    elif '429' in error_text or 'rate_limit' in error_text.lower():
+                        st.info('Groq rate limit reached. Wait briefly and try again, or review your Groq account limits.')
+                    st.code(error_text,language='text')
+        if st.session_state.get('last_ai_error'):
+            with st.expander('Last AI connection error'):
+                st.code(st.session_state.last_ai_error,language='text')
+        st.code('GROQ_API_KEY = "your_actual_key_here"',language='toml')
+        st.caption('Add the real key in Streamlit Cloud → Manage app → Settings → Secrets. Never paste it into app.py or GitHub.')
+
+    # -------------------- Floating AI shortcut --------------------
+    with st.popover('🤖',help='Open the full SmartStudy AI chat'):
+        st.markdown('### SmartStudy AI')
+        st.caption('Open the full chat assistant to ask questions and continue a conversation.')
+        if st.button('Open AI Study Assistant',key='open_full_ai_chat',use_container_width=True):
+            st.session_state.page='AI Study Assistant'
             st.rerun()
 
-    if not st.session_state.chat_history:
-        st.markdown('''<div class="glass" style="max-width:780px;margin:2rem auto 1.2rem;text-align:center;padding:2rem 1.5rem">
-        <div style="font-size:2.3rem">🤖</div><h2 style="margin:.5rem 0">What can I help you with?</h2>
-        <p style="margin:0">Ask a question, understand a difficult concept, work through a problem, or explore an idea.</p></div>''',unsafe_allow_html=True)
-        st.markdown('''<div style="max-width:780px;margin:auto"><div class="tool-tile" style="min-height:0;margin-bottom:.6rem">💡 <b>Try asking:</b> Explain a difficult topic in simple words · Help me understand this code · Give me an example · Help me plan my revision</div></div>''',unsafe_allow_html=True)
-
-    chat_area=st.container()
-    with chat_area:
-        for who,msg in st.session_state.chat_history:
-            with st.chat_message(who,avatar='🧑‍🎓' if who=='user' else '🤖'):
-                st.markdown(msg)
-
-    user_message=st.chat_input('Message SmartStudy AI...')
-    if user_message:
-        st.session_state.chat_history.append(('user',user_message.strip()))
-        with st.spinner('Thinking...'):
-            answer=ai_conversation(st.session_state.chat_history)
-        if answer:
-            st.session_state.chat_history.append(('assistant',answer))
-        else:
-            if not api_key():
-                fallback='Live AI is not connected yet. Add GROQ_API_KEY in Streamlit Cloud → Manage app → Settings → Secrets, then restart the app. Your message is saved in this conversation; try again after connecting the key.'
-            else:
-                fallback='I could not get a response from Groq. Please open Settings → Test AI connection to check the connection and model. Your message is still in this conversation.'
-            st.session_state.chat_history.append(('assistant',fallback))
-        st.rerun()
-    st.caption('SmartStudy AI · Powered by Groq when the API connection is active.')
-
-# -------------------- AI notes generator --------------------
-elif page=='AI Notes Generator':
-    page_header('AI Notes Generator','Create organised, exam-ready notes from any topic or paste your lecture text for a structured rewrite.','📚')
-    mode=st.radio('Create notes from',['A topic','My pasted text'],horizontal=True)
-    if mode=='A topic':
-        topic,level=topic_controls('notes_topic')
-        style=st.selectbox('Notes format',['Detailed university notes','Concise revision notes','Exam-focused notes','Beginner-friendly notes'])
-        source=''
-    else:
-        topic='Pasted lecture material';level=st.selectbox('Explanation level',['Easy','Medium','Advanced'],key='pasted_notes_level');style=st.selectbox('Notes format',['Detailed university notes','Concise revision notes','Exam-focused notes','Beginner-friendly notes'],key='pasted_notes_style')
-        source=st.text_area('Paste your lecture notes, textbook extract, or class material',height=180)
-    if st.button('Generate proper study notes',use_container_width=True):
-        if mode=='A topic' and not topic.strip():st.warning('Enter a topic first.')
-        elif mode=='My pasted text' and not source.strip():st.warning('Paste your material first.')
-        else:
-            with st.spinner('Organising your study notes...'):
-                prompt=f'Create {style} at {level} level. Topic: {topic}. Include a clear title, learning objectives, definitions, detailed headings and subheadings, step-by-step explanations, examples, important terms, common misconceptions, a quick recap, and 5 review questions. Do not invent citations. Source material if supplied: {source[:20000]}'
-                out,demo=ai_or_demo(prompt,demo_summary(topic)+'\n\n### Important terms\n- Add the definitions from your course material.\n\n### Review questions\n1. What is the main idea?\n2. What are its key components?')
-            status(demo);st.markdown(out);record_activity()
-
-# -------------------- PDF Notes Reader --------------------
-elif page=='PDF Notes Reader':
-    page_header('PDF Notes Reader','Upload lecture material and turn it into summaries, detailed notes, key terms, questions, and revision guides.','📄')
-    uploaded=st.file_uploader('Upload a text-based PDF',type=['pdf'])
-    if uploaded:
-        try:
-            from pypdf import PdfReader
-            reader=PdfReader(uploaded);pdf_text='\n'.join(pg.extract_text() or '' for pg in reader.pages)
-            if not pdf_text.strip():st.warning('No selectable text was found. This may be a scanned PDF; OCR is not included in this version.')
-            else:
-                st.success(f'Read {len(reader.pages)} pages · {len(pdf_text):,} characters extracted.')
-                with st.expander('Preview extracted text'):st.text(pdf_text[:7000])
-                action=st.selectbox('What should AI create?',['Concise summary','Detailed structured notes','Important definitions and key points','Practice questions with answers','Revision sheet','Explain difficult sections'])
-                if st.button('Create from my PDF',use_container_width=True):
-                    with st.spinner('Reading and preparing your material...'):
-                        out,demo=ai_or_demo(f'Use ONLY the source text below. Task: {action}. Create accurate, well-organised university study material. If the source does not contain an answer, say so.\n\nSOURCE:\n{pdf_text[:24000]}','## PDF study material\n\n'+demo_summary(uploaded.name))
-                    status(demo);st.markdown(out);record_activity()
-        except Exception as e:st.error(f'Could not read this PDF: {e}')
-    else:st.info('Choose a PDF to begin. Text-based PDFs work best; scanned-image OCR is not included.')
-
-# -------------------- Assignment helper --------------------
-elif page=='Assignment Helper':
-    page_header('Assignment Helper','Understand the task, build a strong outline, improve your writing, and learn how to develop your own answer.','📝')
-    with st.form('assignment_form'):
-        subject=st.text_input('Subject');prompt=st.text_area('Paste your assignment question or instructions',height=140,placeholder='Paste the full assignment brief here...')
-        task=st.selectbox('How should AI help?',['Explain what the question is asking','Create a detailed outline','Develop a step-by-step solution approach','Draft a sample response for me to learn from','Review and improve my own draft','Suggest research questions and key points'])
-        level=st.selectbox('Academic level',['Undergraduate','Advanced undergraduate','Postgraduate']);go=st.form_submit_button('Help me with this assignment',use_container_width=True)
-    if go:
-        if not prompt.strip():st.warning('Paste your assignment question first.')
-        else:
-            with st.spinner('Working through your assignment...'):
-                out,demo=ai_or_demo(f'Subject: {subject}. Academic level: {level}. Student needs: {task}. Assignment instructions:\n{prompt}\nGive structured guidance, explain reasoning, flag where sources are needed, do not fabricate references. Encourage original work and course policy compliance.','## Assignment guidance\n\n1. Identify the task verb and expected output.\n2. Break the prompt into smaller requirements.\n3. Build an outline with an introduction, main sections, evidence, and conclusion.\n4. Use your own course sources and cite them accurately.')
-            status(demo);st.markdown(out);record_activity()
-
-# -------------------- Smart revision --------------------
-elif page=='Smart Revision Mode':
-    page_header('Smart Revision Mode','Turn a topic into a focused revision session with a recap, active-recall prompts, and a quick self-test.','🧠')
-    topic,level=topic_controls('revision_topic')
-    if st.button('Build my revision session',use_container_width=True):
-        if not topic.strip():st.warning('Enter a topic first.')
-        else:
-            with st.spinner('Preparing your revision session...'):
-                out,demo=gen_text(topic,level,'Create a revision pack with a 150-word recap, 8 key facts, 5 active-recall questions, common misconceptions, and a 10-minute revision sequence.')
-            st.session_state.revision_output=out;st.session_state.revision_demo=demo;record_activity()
-    if st.session_state.get('revision_output'):status(st.session_state.revision_demo);st.markdown(st.session_state.revision_output)
-
-# -------------------- Practice & Exams --------------------
-elif page=='Practice & Exams':
-    page_header('Practice & Exams','Create one complete practice paper with a balanced mix of MCQs, short answers, and longer exam questions.','📝')
-    st.caption('Question Bank, Quiz Generator, and Exam Paper Generator are combined here. There are no separate sub-menus to choose from.')
-    with st.form('unified_practice_form'):
-        topic=st.text_input('Subject / topic / chapters',placeholder='e.g. Data Structures — Trees, Graphs and Traversals')
-        level=st.selectbox('Difficulty',['Easy','Balanced','Challenging'])
-        number=st.slider('Total questions',5,30,10)
-        marks=st.selectbox('Total marks',[20,30,50,60,75,100])
-        duration=st.selectbox('Suggested time',['30 minutes','1 hour','1.5 hours','2 hours','3 hours'])
-        include_answers=st.checkbox('Include answer key and explanations',value=True)
-        go=st.form_submit_button('Generate practice paper',use_container_width=True)
-    if go:
-        if not topic.strip():
-            st.warning('Enter a subject or topic first.')
-        else:
-            prompt=(
-                f'Create a complete university practice paper on: {topic}. '
-                f'Difficulty: {level}. Exactly {number} numbered questions. '
-                f'Total marks must add up to exactly {marks}. Suggested duration: {duration}. '
-                'Use a balanced mix of multiple-choice questions, short-answer questions, '
-                'and longer application/essay questions. Include clear section headings, '
-                'marks beside every question, plausible MCQ distractors, and no duplicate questions. '
-                'Ensure the number of questions and marks are consistent. '
-                f'Include a separate answer key with explanations: {include_answers}. '
-                'Do not invent syllabus-specific facts; if context is insufficient, make the scope explicit.'
-            )
-            fallback=(
-                '## Practice Paper\n\n'
-                f'**Topic:** {topic}  |  **Difficulty:** {level}  |  **Time:** {duration}  |  **Total:** {marks} marks\n\n'
-                '### Section A — Multiple choice\n1. Which statement best describes the central concept?\n'
-                'A. A relevant definition  B. An unrelated process  C. An incorrect assumption  D. An incomplete description\n\n'
-                '### Section B — Short answers\n2. Define the key concept and explain its purpose.\n'
-                '3. Identify its main components and describe their roles.\n\n'
-                '### Section C — Application\n4. Apply the concept to a suitable example and explain your reasoning.\n\n'
-                '### Answer guide\nUse your lecture notes and prescribed textbook to verify answers.'
-            )
-            with st.spinner('Creating your practice paper...'):
-                out,demo=ai_or_demo(prompt,fallback)
-            status(demo)
-            st.markdown(out)
-            record_activity()
-
-# -------------------- Quiz answer checker --------------------
-elif page=='Quiz Checker':
-    page_header('Quiz Checker','Check your multiple-choice answers against an answer key and see your score.','✅')
-    st.markdown('Paste answers in a simple format such as **1:A, 2:C, 3:B**.')
-    with st.form('quiz_checker_form'):
-        quiz_topic=st.text_input('Subject / quiz topic',placeholder='e.g. Biology - Cell Structure')
-        answer_key=st.text_area('Correct answer key',placeholder='1:A, 2:C, 3:B',height=90)
-        student_answers=st.text_area('Your answers',placeholder='1:B, 2:C, 3:B',height=90)
-        check=st.form_submit_button('Check my answers',use_container_width=True)
-    if check:
-        def read_answer_pairs(value):
-            pairs={}
-            for number,letter in re.findall(r'(?:Q)?\s*(\d+)\s*[:.)-]\s*([A-D])\b',value.upper()):
-                pairs[int(number)]=letter
-            return pairs
-        correct=read_answer_pairs(answer_key)
-        submitted=read_answer_pairs(student_answers)
-        if not correct or not submitted:
-            st.warning('Please enter both sets using the format 1:A, 2:C, 3:B.')
-        else:
-            common=sorted(set(correct)&set(submitted))
-            score=sum(correct[q]==submitted[q] for q in common)
-            st.markdown(f'### Your result: {score} / {len(correct)}')
-            st.progress(score/len(correct))
-            st.caption(f'{round(score/len(correct)*100)}% · {len(correct)-len(common)} unanswered or unmatched question(s).')
-            for q in sorted(correct):
-                if q not in submitted:st.markdown(f'- **Q{q}:** Not answered · Correct answer: **{correct[q]}**')
-                elif correct[q]==submitted[q]:st.markdown(f'- **Q{q}:** <span style="color:#34D399">Correct</span> · {submitted[q]}',unsafe_allow_html=True)
-                else:st.markdown(f'- **Q{q}:** Incorrect · Your answer: **{submitted[q]}** · Correct: **{correct[q]}**')
-            quiz_item={'topic':quiz_topic.strip() or 'Answer check','score':score,'total':len(correct),'date':date.today().isoformat()}
-            st.session_state.quiz_history.append(quiz_item)
-            save_quiz_result(st.session_state.username,quiz_item)
-            record_activity()
-
-# -------------------- Flashcards --------------------
-elif page=='Smart Flashcards':
-    page_header('Smart Flashcards','Generate active-recall cards for definitions, processes, formulas, and important concepts.','🃏')
-    topic,level=topic_controls('flash_topic');n=st.slider('Number of cards',5,20,8)
-    if st.button('Generate flashcards',use_container_width=True):
-        if not topic.strip():st.warning('Enter a topic first.')
-        else:
-            raw=ai(f'Return ONLY JSON {{"cards":[{{"front":"question or term","back":"accurate concise answer"}}]}} with exactly {n} useful university flashcards about {topic}, level {level}.')
-            data=safe_json(raw);cards=data.get('cards') if isinstance(data,dict) else None;demo=False
-            if not isinstance(cards,list) or len(cards)<n:cards=[{'front':f'What is a key idea in {topic}?','back':f'Define the central concept of {topic}, then give one example and explain its importance.'} for _ in range(n)];demo=True
-            st.session_state.flashcards=cards[:n];st.session_state.flash_topic=topic;st.session_state.flash_demo=demo;record_activity();st.rerun()
-    if st.session_state.flashcards:
-        status(st.session_state.get('flash_demo',True))
-        for i,card in enumerate(st.session_state.flashcards):
-            with st.expander(f"🃏 {i+1}. {card.get('front','Flashcard')}"):st.markdown(f"**Answer:** {card.get('back','Review this concept in your notes.')}")
-
-# -------------------- Mind maps --------------------
-elif page=='AI Mind Maps':
-    page_header('AI Mind Maps & Diagrams','Create visual mind maps, concept maps and step-by-step flowcharts from any study topic.','🗺️')
-    topic,level=topic_controls('mind_topic')
-    diagram_style=st.selectbox('Visual style',['Mind map','Flowchart','Concept map'],key='diagram_style')
-    if st.button('Generate visual diagram',use_container_width=True):
-        if not topic.strip():st.warning('Enter a topic first.')
-        else:
-            prompt=f'Create a university-level {diagram_style.lower()} outline about {topic}, difficulty {level}. Return a clean nested Markdown outline only. Use one top-level heading, 4-6 main branches, and 1-3 short subpoints under each. For a flowchart, order the steps from beginning to end. Keep labels concise and factually accurate.'
-            fallback='## '+topic+'\n- Definition and purpose\n  - Key terms\n  - Main principles\n- Components\n  - Structure\n  - Functions\n- Process\n  - Stages\n  - Inputs and outputs\n- Applications\n  - Real-world examples\n- Revision\n  - Common mistakes\n  - Practice questions'
-            out,demo=ai_or_demo(prompt,fallback)
-            st.session_state.mind_output=out;st.session_state.mind_demo=demo;st.session_state.mind_title=topic;st.session_state.mind_style='Flowchart' if diagram_style=='Flowchart' else 'Mind map';record_activity()
-    if st.session_state.get('mind_output'):
-        status(st.session_state.mind_demo)
-        st.markdown('### Diagram outline')
-        st.markdown(st.session_state.mind_output)
-        try:
-            diagram=render_topic_diagram(st.session_state.mind_output,st.session_state.get('mind_title',topic or 'Study topic'),st.session_state.get('mind_style','Mind map'))
-            st.markdown('### Visual diagram')
-            st.image(diagram,use_container_width=True)
-            st.download_button('⬇️ Download diagram as PNG',data=diagram.getvalue(),file_name='smartstudy_diagram.png',mime='image/png',use_container_width=True)
-        except Exception as e:
-            st.info('The text outline is ready, but the diagram renderer could not display this result. '+str(e)[:160])
-
-
-# -------------------- Planner --------------------
-elif page=='Study Planner':
-    page_header('Study Planner','Build a realistic study schedule around your subject, deadline, and available time.','📅')
-    with st.form('planner_form'):
-        subject=st.text_input('Subject or goal');topics=st.text_area('Topics to cover');days=st.slider('Days available',1,30,7);hours=st.slider('Study time per day (hours)',1,8,2);go=st.form_submit_button('Create my study plan',use_container_width=True)
-    if go:
-        if not subject.strip() or not topics.strip():st.warning('Enter your subject and topics.')
-        else:
-            out,demo=ai_or_demo(f'Create a practical {days}-day plan for {subject}. Topics: {topics}. Available: {hours} hours/day. Include day-by-day tasks, active recall, breaks, revision, and a final self-test.','## Study plan\n\n1. Divide the topic list into manageable sections.\n2. Study one section each day and write concise notes.\n3. Practise retrieval questions after each section.\n4. Reserve the final sessions for mixed practice and revision.')
-            status(demo);st.markdown(out);record_activity()
-
-# -------------------- Focus --------------------
-elif page=='Focus Mode':
-    page_header('Focus Mode','Choose a focus block, minimise distractions, and record completed study time.','⏱️')
-    focus_subject=st.text_input('Study subject (for your progress charts)',placeholder='e.g. Biology, Mathematics, Computer Science')
-    minutes=st.select_slider('Focus session length',options=[15,20,25,30,45,60],value=25,format_func=lambda x:f'{x} minutes')
-    st.markdown(f'<div class="glass" style="text-align:center"><div class="eyebrow">FOCUS BLOCK</div><div style="font-size:4rem;font-weight:800;color:#22D3EE">{minutes}:00</div><p>Keep this page open while you work. Use your device timer; then record the completed session.</p></div>',unsafe_allow_html=True)
-    if st.button('Record completed focus session',use_container_width=True):
-        st.session_state.study_minutes+=minutes
-        st.session_state.study_sessions.append({'date':date.today().isoformat(),'minutes':minutes,'subject':focus_subject.strip() or 'General'})
-        save_study_session(st.session_state.username,minutes,focus_subject.strip() or 'General')
-        record_activity();st.success(f'{minutes} minutes added to your study record.')
-    st.caption('This records completed sessions; it is not a background countdown timer.')
-
-# -------------------- Videos --------------------
-elif page=='Video Recommendations':
-    page_header('Video Recommendations','Find topic-specific learning videos on YouTube without using fabricated video links.','🎬')
-    topic=st.text_input('What topic do you want to learn?',value=st.session_state.last_topic)
-    kind=st.selectbox('Video style',['Beginner explanation','University lecture','Worked examples','Quick revision'])
-    if topic.strip():
-        q=urllib.parse.quote_plus(topic+' '+kind+' educational');st.link_button('Search learning videos on YouTube ↗',f'https://www.youtube.com/results?search_query={q}',use_container_width=True)
-        st.info('Choose reputable educators or university channels and check that the video matches your course syllabus.')
-    else:st.info('Enter a topic to create a YouTube search.')
-
-# -------------------- Analytics --------------------
-elif page=='My Performance & Analytics':
-    page_header('My Progress','Explore your real study time, quiz results, consistency and assignment completion.','📊')
-    study_rows,quiz_rows=load_progress(st.session_state.username)
-    today=date.today();last7=[(today-timedelta(days=i)).isoformat() for i in range(6,-1,-1)]
-    daily_minutes={d:0 for d in last7}
-    for day_value,mins,subject_value in study_rows:
-        if day_value in daily_minutes:daily_minutes[day_value]+=mins
-    total_minutes=sum(int(r[1]) for r in study_rows)
-    total_quizzes=len(quiz_rows)
-    avg_score=(sum((r[1]/r[2]) for r in quiz_rows if r[2]) / max(1,len([r for r in quiz_rows if r[2]]))) if quiz_rows else 0
-    assignments=st.session_state.assignments
-    done_count=sum(1 for a in assignments if a.get('done'))
-    a,b,c,d=st.columns(4)
-    a.metric('Study streak',f'{streak()} days');b.metric('Recorded study time',f'{total_minutes//60}h {total_minutes%60}m');c.metric('Quiz attempts',total_quizzes);d.metric('Average quiz score',f'{avg_score*100:.0f}%' if quiz_rows else '—')
-
-    st.markdown('### Weekly study activity')
-    if any(daily_minutes.values()):
-        fig,ax=plt.subplots(figsize=(10,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-        ax.bar([datetime.strptime(x,'%Y-%m-%d').strftime('%a') for x in last7],[daily_minutes[x] for x in last7],color='#8B5CF6',width=.62)
-        ax.set_ylabel('Minutes studied',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
-    else:st.info('No focus sessions recorded yet. Use Focus Mode and record a completed session to start this graph.')
-
-    left,right=st.columns(2)
-    with left:
-        st.markdown('### Quiz performance over time')
-        if quiz_rows:
-            dates=[r[3] for r in quiz_rows];values=[(r[1]/r[2])*100 for r in quiz_rows if r[2]]
-            labels=[datetime.strptime(x,'%Y-%m-%d').strftime('%d %b') if re.fullmatch(r'\d{4}-\d{2}-\d{2}',x) else x for x in dates[:len(values)]]
-            fig,ax=plt.subplots(figsize=(6,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-            ax.plot(labels,values,marker='o',linewidth=2.5,color='#8B5CF6');ax.set_ylim(0,100);ax.set_ylabel('Score (%)',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
-        else:st.caption('Quiz score trends will appear after you use Quiz Checker.')
-    with right:
-        st.markdown('### Assignment completion')
-        if assignments:
-            fig,ax=plt.subplots(figsize=(6,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-            ax.bar(['Completed','Pending'],[done_count,len(assignments)-done_count],color=['#10B981','#F59E0B'],width=.55)
-            ax.set_ylabel('Assignments',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
-            st.caption(f'{done_count} of {len(assignments)} assignments completed in this session.')
-        else:st.caption('Add assignments on the Dashboard to see completion progress.')
-
-    st.markdown('### Subject-wise study time')
-    subject_totals=defaultdict(int)
-    for _,mins,subject_value in study_rows:subject_totals[subject_value]+=int(mins)
-    if subject_totals:
-        ordered=sorted(subject_totals.items(),key=lambda x:x[1],reverse=True)[:8]
-        fig,ax=plt.subplots(figsize=(9,3.4));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-        ax.barh([x[0] for x in ordered][::-1],[x[1] for x in ordered][::-1],color='#06B6D4');ax.set_xlabel('Minutes studied',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
-    else:st.caption('Enter a subject when recording focus sessions to compare study time by subject.')
-
-    st.markdown('### Subject-wise quiz performance')
-    quiz_subjects=defaultdict(list)
-    for topic_value,score_value,total_value,date_value in quiz_rows:
-        if total_value and topic_value!='Answer check':quiz_subjects[topic_value].append((score_value/total_value)*100)
-    if quiz_subjects:
-        subject_scores=sorted(((name,sum(vals)/len(vals)) for name,vals in quiz_subjects.items()),key=lambda x:x[1],reverse=True)[:8]
-        fig,ax=plt.subplots(figsize=(9,3.4));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-        ax.barh([x[0] for x in subject_scores][::-1],[x[1] for x in subject_scores][::-1],color='#A78BFA')
-        ax.set_xlim(0,100);ax.set_xlabel('Average score (%)',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
-    else:st.caption('Enter a subject or topic when checking a quiz to build this comparison.')
-
-    with st.expander('View recorded quiz results'):
-        if quiz_rows:
-            for topic_value,score_value,total_value,date_value in reversed(quiz_rows[-30:]):
-                st.write(f'**{topic_value}** — {score_value}/{total_value} ({round(score_value/total_value*100)}%) · {date_value}')
-        else:st.caption('No quiz results recorded yet.')
-    st.caption('Study sessions and quiz results are saved in this app’s local SQLite database. Assignment status is tracked for the active session. On Streamlit Cloud, local database files may reset after a rebuild or restart; durable cloud backup would require an external database.')
-
-# -------------------- Settings --------------------
-elif page=='Settings':
-    page_header('Settings','Adjust the appearance and check the AI connection status.','⚙️')
-    st.radio('Appearance',['Dark','Light'],key='theme_widget',horizontal=True,on_change=apply_theme_choice)
-    if api_key():
-        st.success('GROQ_API_KEY detected. Run a connection test below to confirm that Groq can answer.')
-    else:
-        st.warning('No GROQ_API_KEY detected. Live AI cannot work until the key is added in Streamlit Cloud → App settings → Secrets.')
-    if st.button('Test AI connection',key='test_ai_connection',use_container_width=True):
-        if not api_key():
-            st.error('No API key was found. Add GROQ_API_KEY in Streamlit Cloud Secrets, then restart the app.')
-        else:
-            with st.spinner('Testing the Groq connection...'):
-                test_answer=ai('Reply with exactly: SmartStudy AI connection successful.')
-            if test_answer:
-                st.success('AI connection works. Groq returned a live response.')
-                st.caption(test_answer)
-            else:
-                st.error('The API key was found, but Groq rejected or could not complete the request.')
-                error_text=st.session_state.get('last_ai_error','No detailed error was returned.')
-                if 'model_not_found' in error_text or 'does not exist' in error_text:
-                    st.info(f'The configured model ({MODEL}) is unavailable to this API key. Check the model ID in app.py and your Groq account access.')
-                elif '401' in error_text or 'authentication' in error_text.lower():
-                    st.info('Groq rejected the API key. Check that GROQ_API_KEY in Streamlit Secrets is correct and active.')
-                elif '429' in error_text or 'rate_limit' in error_text.lower():
-                    st.info('Groq rate limit reached. Wait briefly and try again, or review your Groq account limits.')
-                st.code(error_text,language='text')
-    if st.session_state.get('last_ai_error'):
-        with st.expander('Last AI connection error'):
-            st.code(st.session_state.last_ai_error,language='text')
-    st.code('GROQ_API_KEY = "your_actual_key_here"',language='toml')
-    st.caption('Add the real key in Streamlit Cloud → Manage app → Settings → Secrets. Never paste it into app.py or GitHub.')
-
-# -------------------- Floating AI shortcut --------------------
-with st.popover('🤖',help='Open the full SmartStudy AI chat'):
-    st.markdown('### SmartStudy AI')
-    st.caption('Open the full chat assistant to ask questions and continue a conversation.')
-    if st.button('Open AI Study Assistant',key='open_full_ai_chat',use_container_width=True):
-        st.session_state.page='AI Study Assistant'
-        st.rerun()
-
-st.markdown('<div class="footer">Built with Streamlit + AI · Verify important academic facts with your course material.</div>',unsafe_allow_html=True)
+    st.markdown('<div class="footer">Built with Streamlit + AI · Verify important academic facts with your course material.</div>',unsafe_allow_html=True)

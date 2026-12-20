@@ -1,7 +1,7 @@
 streamlit>=1.36.0
 python-dotenv>=1.0.0
 groq>=0.11.0
-pypdf>=5.0.0
 matplotlib>=3.8.0
 networkx>=3.2
+pypdf>=5.0.0
 Pillow>=10.0.0
