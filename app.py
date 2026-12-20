@@ -145,47 +145,47 @@ div[data-testid="stMetric"] {{ background:var(--surface);border:1px solid var(--
  color:var(--muted);font-size:.82rem; }}
 footer {{visibility:hidden;}}
 /* Strong theme overrides: Streamlit widgets and nested labels must follow the active theme. */
-.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], section[data-testid="stMain"] {
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], section[data-testid="stMain"] {{
     background:var(--bg) !important; color:var(--text) !important;
-}
+}}
 .stApp [data-testid="stMarkdownContainer"],
 .stApp [data-testid="stMarkdownContainer"] :is(p,li,strong,em),
 .stApp [data-testid="stWidgetLabel"] :is(p,span,label),
 .stApp [data-testid="stCaptionContainer"],
-.stApp [data-testid="stCaptionContainer"] p {
+.stApp [data-testid="stCaptionContainer"] p {{
     color:var(--text) !important;
-}
+}}
 .stApp [data-testid="stCaptionContainer"] p,
-.stApp .stCaption, .stApp small { color:var(--muted) !important; }
+.stApp .stCaption, .stApp small {{ color:var(--muted) !important; }}
 .stApp input, .stApp textarea, .stApp [data-baseweb="select"] *,
-.stApp [data-baseweb="input"] *, .stApp [data-baseweb="textarea"] * {
+.stApp [data-baseweb="input"] *, .stApp [data-baseweb="textarea"] * {{
     color:var(--text) !important; -webkit-text-fill-color:var(--text) !important;
-}
-.stApp input::placeholder, .stApp textarea::placeholder {
+}}
+.stApp input::placeholder, .stApp textarea::placeholder {{
     color:var(--muted) !important; -webkit-text-fill-color:var(--muted) !important; opacity:.85;
-}
+}}
 .stApp [data-baseweb="select"] > div,
 .stApp [data-baseweb="popover"], .stApp [data-baseweb="menu"],
-.stApp [role="listbox"], .stApp [role="option"] {
+.stApp [role="listbox"], .stApp [role="option"] {{
     background:var(--surface) !important; color:var(--text) !important;
-}
-.stApp [role="option"]:hover { background:var(--surface2) !important; }
-.stApp [data-testid="stSidebar"] { background:var(--surface) !important; }
-.stApp [data-testid="stSidebar"] * { color:var(--text); }
-.stApp [data-testid="stAlert"] { background:var(--surface) !important; color:var(--text) !important; border:1px solid var(--border); }
-.stApp [data-testid="stChatMessage"] { background:var(--surface) !important; color:var(--text) !important; }
-.stApp [data-testid="stMetric"] { background:var(--surface) !important; color:var(--text) !important; }
+}}
+.stApp [role="option"]:hover {{ background:var(--surface2) !important; }}
+.stApp [data-testid="stSidebar"] {{ background:var(--surface) !important; }}
+.stApp [data-testid="stSidebar"] * {{ color:var(--text); }}
+.stApp [data-testid="stAlert"] {{ background:var(--surface) !important; color:var(--text) !important; border:1px solid var(--border); }}
+.stApp [data-testid="stChatMessage"] {{ background:var(--surface) !important; color:var(--text) !important; }}
+.stApp [data-testid="stMetric"] {{ background:var(--surface) !important; color:var(--text) !important; }}
 .stApp [data-testid="stMetricLabel"], .stApp [data-testid="stMetricValue"],
-.stApp [data-testid="stMetricDelta"] { color:var(--text) !important; }
-.stApp [data-testid="stTabs"] [data-baseweb="tab"] { color:var(--muted) !important; }
-.stApp [data-testid="stTabs"] [aria-selected="true"] { color:var(--primary) !important; }
-.stApp [data-testid="stRadio"] label, .stApp [data-testid="stCheckbox"] label { color:var(--text) !important; }
-.auth-panel { background:var(--surface); color:var(--text); }
-.auth-panel h1,.auth-panel h2,.auth-panel h3 { color:var(--text) !important; }
-.stApp [data-testid="stForm"] { border:0; }
-.stApp [data-testid="stFileUploader"] section { background:var(--surface); border-color:var(--border); }
-.stApp [data-testid="stFileUploader"] * { color:var(--text) !important; }
-.stApp [data-testid="stDataFrame"] { color:var(--text) !important; }
+.stApp [data-testid="stMetricDelta"] {{ color:var(--text) !important; }}
+.stApp [data-testid="stTabs"] [data-baseweb="tab"] {{ color:var(--muted) !important; }}
+.stApp [data-testid="stTabs"] [aria-selected="true"] {{ color:var(--primary) !important; }}
+.stApp [data-testid="stRadio"] label, .stApp [data-testid="stCheckbox"] label {{ color:var(--text) !important; }}
+.auth-panel {{ background:var(--surface); color:var(--text); }}
+.auth-panel h1,.auth-panel h2,.auth-panel h3 {{ color:var(--text) !important; }}
+.stApp [data-testid="stForm"] {{ border:0; }}
+.stApp [data-testid="stFileUploader"] section {{ background:var(--surface); border-color:var(--border); }}
+.stApp [data-testid="stFileUploader"] * {{ color:var(--text) !important; }}
+.stApp [data-testid="stDataFrame"] {{ color:var(--text) !important; }}
 </style>
 """, unsafe_allow_html=True)
 
