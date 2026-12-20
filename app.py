@@ -129,7 +129,6 @@ h1, h2, h3, h4 {{
     color: var(--muted) !important;
 }}
 
-/* Clean bordered containers (no stray outer pill) */
 [data-testid="stVerticalBlockBorderWrapper"] {{
     background: var(--surface) !important;
     border: 1px solid var(--border) !important;
@@ -138,7 +137,6 @@ h1, h2, h3, h4 {{
     box-shadow: var(--shadow) !important;
 }}
 
-/* Inputs, password eye toggle, selects & popovers */
 .stTextInput input, .stTextArea textarea, .stNumberInput input, .stDateInput input {{
     background: var(--surface2) !important;
     color: var(--text) !important;
@@ -187,12 +185,10 @@ h1, h2, h3, h4 {{
     background: var(--surface2) !important;
 }}
 
-/* Radio buttons */
 [data-testid="stRadio"] label, [data-testid="stRadio"] span {{
     color: var(--text) !important;
 }}
 
-/* Buttons */
 div.stButton > button, div.stDownloadButton > button, div.stFormSubmitButton > button {{
     border-radius: 12px !important;
     border: 1px solid var(--border) !important;
@@ -214,7 +210,6 @@ div.stButton > button[kind="primary"], div.stFormSubmitButton > button[kind="pri
     border: 0 !important;
 }}
 
-/* Hero & KPIs */
 .hero-card {{
     background: var(--hero);
     border-radius: 24px;
@@ -242,7 +237,6 @@ div.stButton > button[kind="primary"], div.stFormSubmitButton > button[kind="pri
     color: var(--text);
 }}
 
-/* Tabs, Metrics, Chat, File Uploader */
 .stTabs [data-baseweb="tab-list"] {{
     gap: 8px;
     border-bottom: 1px solid var(--border);
@@ -551,9 +545,7 @@ elif page == "Notes & PDF Tools":
     with t2:
         up = st.file_uploader("Upload PDF", type=["pdf"])
         if up and fitz:
-            text = "
-
-".join(p.get_text() for p in fitz.open(stream=up.getvalue(), filetype="pdf"))
+            text = "\n\n".join(p.get_text() for p in fitz.open(stream=up.getvalue(), filetype="pdf"))
             st.text_area("Extracted text", text, height=260)
 
 elif page == "Quizzes & Flashcards":
