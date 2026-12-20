@@ -56,6 +56,18 @@ def ai(prompt, system='You are SmartStudy AI, a careful and encouraging universi
 def ai_or_demo(prompt, demo, system=None):
     answer=ai(prompt,system) if system else ai(prompt)
     return (answer,False) if answer else (demo,True)
+def ai_conversation(history, system="You are SmartStudy AI, a helpful general-purpose assistant and university tutor. Answer the user's actual question directly, maintain context across turns, explain clearly, and be honest about uncertainty. Do not invent sources or facts."):
+    key=api_key()
+    if not key:return None
+    try:
+        from groq import Groq
+        client=Groq(api_key=key,timeout=45,max_retries=1)
+        messages=[{'role':'system','content':system}] + [{'role':role,'content':content} for role,content in history[-20:]]
+        res=client.chat.completions.create(model=MODEL,messages=messages,temperature=.45,max_tokens=3500)
+        return res.choices[0].message.content
+    except Exception as e:
+        st.session_state.last_ai_error=str(e)[:240]
+        return None
 def status(demo):
     if demo:st.markdown('<div class="warnbox">🟡 Demo Mode: live Groq AI is unavailable. Connect GROQ_API_KEY in Streamlit secrets to enable generated answers. Sample content is provided so the interface remains usable.</div>',unsafe_allow_html=True)
     else:st.markdown('<div class="successbox">🟢 Live AI · Powered by Groq · GPT-OSS 120B</div>',unsafe_allow_html=True)
@@ -195,19 +207,23 @@ def make_quiz(topic,level,count):
     return qs,demo
 
 # -------------------- Navigation --------------------
-# Tools are grouped to keep the sidebar short without removing any feature.
-nav_groups = [
-    ("✨ AI Study Assistant", [
-        ("🤖", "AI Study Assistant"), ("📝", "Assignment Helper")]),
-    ("📚 Notes & Learning", [
-        ("📚", "AI Notes Generator"), ("📄", "PDF Notes Reader"),
-        ("🗺️", "AI Mind Maps"), ("🎬", "Video Recommendations")]),
-    ("🧪 Practice & Exams", [
-        ("📝", "Practice & Exams"), ("✅", "Quiz Checker")]),
-    ("🧠 Revision", [("🧠", "Smart Revision Mode"), ("🃏", "Smart Flashcards")]),
-    ("📅 Study Planner", [("📅", "Study Planner"), ("⏱️", "Focus Mode")]),
+# Keep every destination at one level: no expandable menus or nested options.
+menu_items = [
+    ("🏠", "Dashboard"),
+    ("🤖", "AI Study Assistant"),
+    ("📝", "Assignment Helper"),
+    ("📚", "AI Notes Generator"),
+    ("📄", "PDF Notes Reader"),
+    ("🗺️", "AI Mind Maps"),
+    ("🎬", "Video Recommendations"),
+    ("📝", "Practice & Exams"),
+    ("✅", "Quiz Checker"),
+    ("🧠", "Smart Revision Mode"),
+    ("🃏", "Smart Flashcards"),
+    ("📅", "Study Planner"),
+    ("⏱️", "Focus Mode"),
 ]
-all_pages = ["Dashboard"] + [label for _, items in nav_groups for _, label in items] + [
+all_pages = [label for _, label in menu_items] + [
     "Student Profile", "My Performance & Analytics", "Settings"]
 if st.session_state.page not in all_pages:
     st.session_state.page = "Dashboard"
@@ -216,28 +232,33 @@ with st.sidebar:
     st.markdown('<div class="brand">🎓 SmartStudy <span>AI</span></div><div style="font-size:.78rem;color:#A5B4FC">Intelligent learning platform</div>',unsafe_allow_html=True)
     st.markdown(f'<div class="profile-chip"><b>👩‍🎓 {st.session_state.full_name}</b><br><span style="font-size:.78rem;color:#A5B4FC">University Student</span></div>',unsafe_allow_html=True)
     st.markdown('<div class="sidebar-label">YOUR WORKSPACE</div>',unsafe_allow_html=True)
-    if st.button("🏠  Dashboard",key="nav_Dashboard",use_container_width=True,type="primary" if st.session_state.page=="Dashboard" else "secondary"):
-        st.session_state.page="Dashboard";st.rerun()
-    for group_title, items in nav_groups:
-        with st.expander(group_title, expanded=any(st.session_state.page==label for _,label in items)):
-            for icon,label in items:
-                if st.button(f"{icon}  {label}",key="nav_"+label,use_container_width=True,
-                             type="primary" if st.session_state.page==label else "secondary"):
-                    st.session_state.page=label;st.rerun()
+    for icon, label in menu_items:
+        if st.button(f"{icon}  {label}", key="nav_"+label, use_container_width=True,
+                     type="primary" if st.session_state.page==label else "secondary"):
+            st.session_state.page=label
+            st.rerun()
     if st.button("📊  My Progress",key="nav_MyProgress",use_container_width=True,
                  type="primary" if st.session_state.page=="My Performance & Analytics" else "secondary"):
-        st.session_state.page="My Performance & Analytics";st.rerun()
+        st.session_state.page="My Performance & Analytics"
+        st.rerun()
+    if st.button("👤  Student Profile",key="nav_Profile",use_container_width=True,
+                 type="primary" if st.session_state.page=="Student Profile" else "secondary"):
+        st.session_state.page="Student Profile"
+        st.rerun()
     st.markdown('---')
     if st.button("⚙️  Settings",key="nav_Settings",use_container_width=True,
-                 type="primary" if st.session_state.page in ("Settings","Student Profile") else "secondary"):
-        st.session_state.page="Settings";st.rerun()
-    if st.button("👤  Student Profile",key="nav_Profile",use_container_width=True,
-                 type="secondary"):
-        st.session_state.page="Student Profile";st.rerun()
+                 type="primary" if st.session_state.page=="Settings" else "secondary"):
+        st.session_state.page="Settings"
+        st.rerun()
     if st.button('↪ Log out',key='sidebar_logout',use_container_width=True):
-        st.session_state.logged=False;st.session_state.auth_mode='Login';st.rerun()
+        st.session_state.logged=False
+        st.session_state.auth_mode='Login'
+        st.rerun()
 
 page=st.session_state.page
+if page in ("Question Bank", "Quiz Generator", "Exam Paper Generator"):
+    page = "Practice & Exams"
+    st.session_state.page = page
 
 # -------------------- Dashboard --------------------
 if page=='Dashboard':
@@ -305,34 +326,42 @@ elif page=='Student Profile':
 
 # -------------------- AI Study Assistant --------------------
 elif page=='AI Study Assistant':
-    page_header('AI Study Assistant','Your personal university tutor. Ask questions across subjects and get clear, step-by-step help.','🤖')
-    a,b,c=st.columns(3)
-    with a:subject=st.selectbox('Subject',['General','Computer Science','Mathematics','Biology','Chemistry','Physics','English','Business','Other'])
-    with b:level=st.selectbox('Explanation level',['Simple','Standard','Advanced'])
-    with c:length=st.selectbox('Answer length',['Short','Medium','Detailed'])
-    st.markdown('**Try a prompt**')
-    prompts=['Explain in simple words','Give a real-life example','Give me 5 practice questions','Make a quick revision summary','List the most important points']
-    cols=st.columns(5)
-    for col,p in zip(cols,prompts):
-        with col:
-            if st.button(p,key='suggest_'+p):st.session_state.assistant_prompt=p;st.rerun()
-    for who,msg in st.session_state.chat_history[-12:]:
-        with st.chat_message(who):st.markdown(msg)
-    with st.form('tutor_form'):
-        q=st.text_area('Ask your tutor anything',value=st.session_state.pop('assistant_prompt',''),placeholder='Ask a question, paste a concept, or request help...',height=100)
-        send=st.form_submit_button('Send to AI ✨',use_container_width=True)
-    if send:
-        if not q.strip():st.warning('Type a question first.')
+    page_header('AI Study Assistant','A simple chat space for study help, explanations, and everyday questions.','🤖')
+    top_left,top_right=st.columns([5,1])
+    with top_left:
+        st.caption('Ask anything. Your conversation stays available while this app session is active.')
+    with top_right:
+        if st.button('＋ New chat',key='new_main_chat',use_container_width=True):
+            st.session_state.chat_history=[]
+            st.rerun()
+
+    if not st.session_state.chat_history:
+        st.markdown('''<div class="glass" style="max-width:780px;margin:2rem auto 1.2rem;text-align:center;padding:2rem 1.5rem">
+        <div style="font-size:2.3rem">🤖</div><h2 style="margin:.5rem 0">What can I help you with?</h2>
+        <p style="margin:0">Ask a question, understand a difficult concept, work through a problem, or explore an idea.</p></div>''',unsafe_allow_html=True)
+        st.markdown('''<div style="max-width:780px;margin:auto"><div class="tool-tile" style="min-height:0;margin-bottom:.6rem">💡 <b>Try asking:</b> Explain a difficult topic in simple words · Help me understand this code · Give me an example · Help me plan my revision</div></div>''',unsafe_allow_html=True)
+
+    chat_area=st.container()
+    with chat_area:
+        for who,msg in st.session_state.chat_history:
+            with st.chat_message(who,avatar='🧑‍🎓' if who=='user' else '🤖'):
+                st.markdown(msg)
+
+    user_message=st.chat_input('Message SmartStudy AI...')
+    if user_message:
+        st.session_state.chat_history.append(('user',user_message.strip()))
+        with st.spinner('Thinking...'):
+            answer=ai_conversation(st.session_state.chat_history)
+        if answer:
+            st.session_state.chat_history.append(('assistant',answer))
         else:
-            st.session_state.chat_history.append(('user',q.strip()))
-            prompt=f'Subject: {subject}. Explanation level: {level}. Answer length: {length}. Student request: {q}. Be accurate, structured and supportive.'
-            with st.spinner('AI is thinking...'):
-                answer=ai(prompt)
-            demo=not bool(answer)
-            if not answer:answer='Demo Mode is active. To receive live, topic-specific answers, add GROQ_API_KEY in Streamlit secrets. Meanwhile, break the question into: definition, main idea, worked example, and a short self-test. Verify details with your course material.'
-            st.session_state.chat_history.append(('assistant',answer));status(demo);st.rerun()
-    if st.button('Clear conversation'):st.session_state.chat_history=[];st.rerun()
-    st.caption('🤖 Powered by Groq · GPT-OSS 120B when your API key is connected.')
+            if not api_key():
+                fallback='Live AI is not connected yet. Add GROQ_API_KEY in Streamlit Cloud → Manage app → Settings → Secrets, then restart the app. Your message is saved in this conversation; try again after connecting the key.'
+            else:
+                fallback='I could not get a response from Groq. Please open Settings → Test AI connection to check the connection and model. Your message is still in this conversation.'
+            st.session_state.chat_history.append(('assistant',fallback))
+        st.rerun()
+    st.caption('SmartStudy AI · Powered by Groq when the API connection is active.')
 
 # -------------------- AI notes generator --------------------
 elif page=='AI Notes Generator':
@@ -402,75 +431,77 @@ elif page=='Smart Revision Mode':
 
 # -------------------- Practice & Exams --------------------
 elif page=='Practice & Exams':
-    page_header('Practice & Exams','One place to create practice quizzes, question sets, and full mock exams.','📝')
-    mode=st.selectbox('Choose a practice format',[
-        'Quick Quiz','Question Set','Mock Exam'],key='question_exam_mode')
+    page_header('Practice & Exams','Create one complete practice paper with a balanced mix of MCQs, short answers, and longer exam questions.','📝')
+    st.caption('Question Bank, Quiz Generator, and Exam Paper Generator are combined here. There are no separate sub-menus to choose from.')
+    with st.form('unified_practice_form'):
+        topic=st.text_input('Subject / topic / chapters',placeholder='e.g. Data Structures — Trees, Graphs and Traversals')
+        level=st.selectbox('Difficulty',['Easy','Balanced','Challenging'])
+        number=st.slider('Total questions',5,30,10)
+        marks=st.selectbox('Total marks',[20,30,50,60,75,100])
+        duration=st.selectbox('Suggested time',['30 minutes','1 hour','1.5 hours','2 hours','3 hours'])
+        include_answers=st.checkbox('Include answer key and explanations',value=True)
+        go=st.form_submit_button('Generate practice paper',use_container_width=True)
+    if go:
+        if not topic.strip():
+            st.warning('Enter a subject or topic first.')
+        else:
+            prompt=(
+                f'Create a complete university practice paper on: {topic}. '
+                f'Difficulty: {level}. Exactly {number} numbered questions. '
+                f'Total marks must add up to exactly {marks}. Suggested duration: {duration}. '
+                'Use a balanced mix of multiple-choice questions, short-answer questions, '
+                'and longer application/essay questions. Include clear section headings, '
+                'marks beside every question, plausible MCQ distractors, and no duplicate questions. '
+                'Ensure the number of questions and marks are consistent. '
+                f'Include a separate answer key with explanations: {include_answers}. '
+                'Do not invent syllabus-specific facts; if context is insufficient, make the scope explicit.'
+            )
+            fallback=(
+                '## Practice Paper\n\n'
+                f'**Topic:** {topic}  |  **Difficulty:** {level}  |  **Time:** {duration}  |  **Total:** {marks} marks\n\n'
+                '### Section A — Multiple choice\n1. Which statement best describes the central concept?\n'
+                'A. A relevant definition  B. An unrelated process  C. An incorrect assumption  D. An incomplete description\n\n'
+                '### Section B — Short answers\n2. Define the key concept and explain its purpose.\n'
+                '3. Identify its main components and describe their roles.\n\n'
+                '### Section C — Application\n4. Apply the concept to a suitable example and explain your reasoning.\n\n'
+                '### Answer guide\nUse your lecture notes and prescribed textbook to verify answers.'
+            )
+            with st.spinner('Creating your practice paper...'):
+                out,demo=ai_or_demo(prompt,fallback)
+            status(demo)
+            st.markdown(out)
+            record_activity()
 
-    if mode=='Quick Quiz':
-        st.caption('Generate MCQs, answer them, and review explanations for every question.')
-        with st.form('quiz_generate_form'):
-            topic=st.text_input('Topic',placeholder='Enter one topic or chapter');level=st.selectbox('Level',['Easy','Medium','Hard']);count=st.slider('Number of questions',3,15,5);go=st.form_submit_button('Generate quiz',use_container_width=True)
-        if go:
-            if not topic.strip():st.warning('Enter a topic first.')
-            else:
-                with st.spinner('Generating and validating your questions...'):
-                    qs,demo=make_quiz(topic,level,count)
-                st.session_state.quiz={'topic':topic,'level':level,'questions':qs,'demo':demo};st.session_state.quiz_result=None;st.session_state.quiz_answers={};record_activity();st.rerun()
-        if st.session_state.quiz:
-            quiz=st.session_state.quiz;status(quiz['demo'])
-            st.markdown(f"### {quiz['topic']} · {quiz['level']} · {len(quiz['questions'])} questions")
-            with st.form('answer_quiz_form'):
-                answers={}
-                for i,q in enumerate(quiz['questions']):
-                    st.markdown(f"**{i+1}. {q['question']}**")
-                    answers[i]=st.radio('Choose one answer',q['options'],key=f"q_{i}_{quiz['topic']}_{len(quiz['questions'])}",index=None,label_visibility='collapsed')
-                    st.markdown('')
-                checked=st.form_submit_button('Check My Quiz',use_container_width=True)
-            if checked:
-                if any(v is None for v in answers.values()):st.warning('Answer every question before checking.')
-                else:
-                    selected={i:quiz['questions'][i]['options'].index(v) for i,v in answers.items()};score=sum(selected[i]==q['answer'] for i,q in enumerate(quiz['questions']))
-                    st.session_state.quiz_answers=selected;st.session_state.quiz_result=score
-                    st.session_state.quiz_history.append({'topic':quiz['topic'],'score':score,'total':len(quiz['questions']),'date':date.today().isoformat()});record_activity();st.rerun()
-            if st.session_state.quiz_result is not None:
-                score=st.session_state.quiz_result;total=len(quiz['questions']);st.markdown(f'### Your score: {score}/{total} · {round(score/total*100)}%');st.progress(score/total)
-                for i,q in enumerate(quiz['questions']):
-                    chosen=st.session_state.quiz_answers.get(i,-1);correct=q['answer'];letter='ABCD'
-                    if chosen==correct:
-                        st.success(f"Q{i+1} · Correct! You chose {letter[chosen]} — {q['options'][chosen]}")
-                        st.markdown(f"**Why it is correct:** {q.get('explanation','This option matches the key concept.')}")
-                    else:
-                        chosen_text=q['options'][chosen] if chosen>=0 else 'No answer';correct_text=q['options'][correct]
-                        st.error(f"Q{i+1} · Wrong — You chose {letter[chosen] if chosen>=0 else '—'}: {chosen_text}")
-                        st.markdown(f"**✅ Correct answer:** {letter[correct]}: {correct_text}")
-                        st.markdown(f"**🧠 Why your answer was incorrect:** {q.get('why_wrong','This option does not fully match the concept being tested.')}")
-                        st.markdown(f"**💡 Why the correct answer is right:** {q.get('explanation','It best matches the concept being tested.')}")
-                        st.markdown(f"**📚 Revise this concept:** {q.get('revise_topic',q.get('correct_concept',quiz['topic']))}")
-                        st.markdown(f"**🎯 Remember:** {q.get('correct_concept',quiz['topic'])}")
-                    st.divider()
-                if st.button('Generate New Quiz',use_container_width=True):st.session_state.quiz=None;st.session_state.quiz_result=None;st.rerun()
-
-    elif mode=='Question Set':
-        st.caption('Create one organised set of MCQs, short answers, long answers, or scenario questions.')
-        with st.form('question_bank_form'):
-            topic=st.text_input('Topic / chapter',key='bank_topic');level=st.selectbox('Difficulty',['Easy','Medium','Hard'],key='bank_level');types=st.multiselect('Question types',['Multiple-choice questions','Short-answer questions','Long-answer questions','True / False','Application and scenario questions'],default=['Short-answer questions','Long-answer questions','Multiple-choice questions']);number=st.slider('Number of questions',5,30,10);include=st.checkbox('Include suggested answers',value=True);go=st.form_submit_button('Generate question set',use_container_width=True)
-        if go:
-            if not topic.strip() or not types:st.warning('Enter a topic and select at least one question type.')
-            else:
-                with st.spinner('Building your question bank...'):
-                    out,demo=ai_or_demo(f'Create {number} university-level practice questions on {topic}, difficulty {level}. Include these formats: {", ".join(types)}. Distribute questions across the formats. Include suggested answers: {include}. Use clear numbering, label each format, make questions unambiguous, and do not invent curriculum facts.','## Practice question bank\n\n### Short-answer questions\n1. Define the central concept and explain its purpose.\n2. Identify the main components and describe their roles.\n\n### Long-answer questions\n3. Explain the topic using a labelled example.\n4. Compare two important principles.\n\n### MCQs\n5. Which option best describes the main concept?\nA. Option A  B. Option B  C. Option C  D. Option D\n\n**Suggested answers:** Use your class notes and textbook to verify each response.')
-                status(demo);st.markdown(out);record_activity()
-
-    else:
-        st.caption('Create a timed mock exam with sections, marks, and a separate answer key.')
-        with st.form('exam_form'):
-            subject=st.text_input('Subject',key='exam_subject');topics=st.text_area('Topics / chapters to include',placeholder='List chapters or paste syllabus topics');duration=st.selectbox('Exam duration',['30 minutes','1 hour','1.5 hours','2 hours','3 hours']);marks=st.selectbox('Total marks',[20,30,50,60,75,100]);level=st.selectbox('Difficulty',['Easy','Balanced','Challenging'],key='exam_level');go=st.form_submit_button('Generate mock exam',use_container_width=True)
-        if go:
-            if not subject.strip() or not topics.strip():st.warning('Enter the subject and topics.')
-            else:
-                with st.spinner('Designing your examination...'):
-                    out,demo=ai_or_demo(f'Create a complete practice exam. Subject: {subject}. Topics: {topics}. Duration: {duration}. Total marks: {marks}. Difficulty: {level}. Include clear instructions, sections, question numbering, mark allocation adding to exactly {marks}, a sensible mix of MCQs, short and long questions, then a separate answer key/marking guide. Do not invent curriculum requirements.','## Practice Examination\n\n**Instructions:** Attempt all questions.\n\n### Section A — Short questions\nAnswer briefly. Allocate marks according to the selected total.\n\n### Section B — Extended response\nExplain key concepts and apply them to examples.\n\n### Answer guide\nUse your textbook and class notes to check the key concepts.')
-                status(demo);st.markdown(out);record_activity()
+# -------------------- Quiz answer checker --------------------
+elif page=='Quiz Checker':
+    page_header('Quiz Checker','Check your multiple-choice answers against an answer key and see your score.','✅')
+    st.markdown('Paste answers in a simple format such as **1:A, 2:C, 3:B**.')
+    with st.form('quiz_checker_form'):
+        answer_key=st.text_area('Correct answer key',placeholder='1:A, 2:C, 3:B',height=90)
+        student_answers=st.text_area('Your answers',placeholder='1:B, 2:C, 3:B',height=90)
+        check=st.form_submit_button('Check my answers',use_container_width=True)
+    if check:
+        def read_answer_pairs(value):
+            pairs={}
+            for number,letter in re.findall(r'(?:Q)?\s*(\d+)\s*[:.)-]\s*([A-D])\b',value.upper()):
+                pairs[int(number)]=letter
+            return pairs
+        correct=read_answer_pairs(answer_key)
+        submitted=read_answer_pairs(student_answers)
+        if not correct or not submitted:
+            st.warning('Please enter both sets using the format 1:A, 2:C, 3:B.')
+        else:
+            common=sorted(set(correct)&set(submitted))
+            score=sum(correct[q]==submitted[q] for q in common)
+            st.markdown(f'### Your result: {score} / {len(correct)}')
+            st.progress(score/len(correct))
+            st.caption(f'{round(score/len(correct)*100)}% · {len(correct)-len(common)} unanswered or unmatched question(s).')
+            for q in sorted(correct):
+                if q not in submitted:st.markdown(f'- **Q{q}:** Not answered · Correct answer: **{correct[q]}**')
+                elif correct[q]==submitted[q]:st.markdown(f'- **Q{q}:** <span style="color:#34D399">Correct</span> · {submitted[q]}',unsafe_allow_html=True)
+                else:st.markdown(f'- **Q{q}:** Incorrect · Your answer: **{submitted[q]}** · Correct: **{correct[q]}**')
+            st.session_state.quiz_history.append({'topic':'Answer check','score':score,'total':len(correct),'date':date.today().isoformat()})
+            record_activity()
 
 # -------------------- Flashcards --------------------
 elif page=='Smart Flashcards':
@@ -574,36 +605,12 @@ elif page=='Settings':
     st.code('GROQ_API_KEY = "your_actual_key_here"',language='toml')
     st.caption('Add the real key in Streamlit Cloud → Manage app → Settings → Secrets. Never paste it into app.py or GitHub.')
 
-# -------------------- Floating AI helper --------------------
-with st.popover('🤖',help='Open SmartStudy AI chat'):
-    st.markdown('### Ask SmartStudy AI')
-    st.caption('Ask study questions or general questions. Your recent messages stay visible in this session.')
-    for who,msg in st.session_state.floating_chat[-8:]:
-        with st.chat_message(who):
-            st.markdown(msg)
-    with st.form('floating_ai_form',clear_on_submit=True):
-        fq=st.text_area('Your question',placeholder='What would you like help with?',height=90)
-        send=st.form_submit_button('Send to AI ✨',use_container_width=True)
-    if send:
-        if not fq.strip():
-            st.warning('Type a question first.')
-        else:
-            st.session_state.floating_chat.append(('user',fq.strip()))
-            with st.spinner('AI is thinking...'):
-                ans=ai(fq.strip(),system='You are SmartStudy AI, a helpful general-purpose assistant. Answer a broad range of questions clearly, safely, and honestly. For academic questions, explain step by step.')
-            if ans:
-                st.session_state.floating_chat.append(('assistant',ans))
-                status(False)
-            else:
-                err=st.session_state.get('last_ai_error')
-                if not api_key():
-                    fallback='Live AI is not connected yet because GROQ_API_KEY was not found. Add it in Streamlit Cloud Secrets. You can still use the study tools in Demo Mode.'
-                else:
-                    fallback='The Groq request failed. Open Settings → Test AI connection to see the exact error and check your API key/model configuration.'
-                st.session_state.floating_chat.append(('assistant',fallback))
-                status(True)
-            st.rerun()
-    if st.button('Clear bot conversation',key='clear_floating_chat'):
-        st.session_state.floating_chat=[];st.rerun()
+# -------------------- Floating AI shortcut --------------------
+with st.popover('🤖',help='Open the full SmartStudy AI chat'):
+    st.markdown('### SmartStudy AI')
+    st.caption('Open the full chat assistant to ask questions and continue a conversation.')
+    if st.button('Open AI Study Assistant',key='open_full_ai_chat',use_container_width=True):
+        st.session_state.page='AI Study Assistant'
+        st.rerun()
 
 st.markdown('<div class="footer">Built with Streamlit + AI · Verify important academic facts with your course material.</div>',unsafe_allow_html=True)
