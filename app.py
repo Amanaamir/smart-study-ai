@@ -1,838 +1,916 @@
-import os, re, json, sqlite3, hashlib, secrets, urllib.parse, urllib.request
-from datetime import date, datetime, timedelta
-import streamlit as st
-from io import BytesIO
+import hashlib
+import html
+import json
+import os
+import re
+import secrets
+import sqlite3
+import urllib.parse
+import urllib.request
 from collections import defaultdict
+from contextlib import closing
+from datetime import date, datetime, timedelta
+from io import BytesIO
+
+import streamlit as st
 from dotenv import load_dotenv
+
 load_dotenv()
-st.set_page_config(page_title='SmartStudy AI', page_icon='🎓', layout='wide', initial_sidebar_state='expanded')
 
-# -------------------- Visual system --------------------
-st.markdown(r'''<style>
+st.set_page_config(
+    page_title="SmartStudy AI",
+    page_icon="🎓",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 
-:root{color-scheme:dark}.stApp{background:linear-gradient(135deg,#070B1C 0%,#101B3D 58%,#071426 100%);color:#fff;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
-.block-container{max-width:1440px;padding-top:1.25rem;padding-bottom:3rem}h1,h2,h3{font-family:system-ui,-apple-system,'Segoe UI',sans-serif!important;color:#fff!important}
-p,li,label,.stMarkdown{color:#CBD5E1}.stCaption{color:#AEBBD0}[data-testid="stHeader"]{background:transparent}
-[data-testid="stSidebar"]{background:#0B1430;border-right:1px solid #ffffff20}[data-testid="stSidebar"]>div{padding-top:1.2rem}
-.brand{font:700 1.35rem 'Space Grotesk';color:#fff}.brand span{color:#22D3EE}.profile-chip{background:#ffffff10;border:1px solid #ffffff20;border-radius:15px;padding:12px;margin:14px 0}
-.sidebar-label{font-size:.68rem;letter-spacing:1.8px;font-weight:800;color:#9CA3AF;margin:1rem 0 .45rem}
-[data-testid="stSidebar"] .stButton>button{width:100%;text-align:left;justify-content:flex-start;border-radius:15px!important;min-height:2.7rem;background:transparent!important;border:1px solid transparent!important;color:#E5E7EB!important;font-weight:650!important;transition:all .25s ease;position:relative;overflow:hidden}
-[data-testid="stSidebar"] .stButton>button:hover{background:linear-gradient(105deg,#2563EB,#06B6D4)!important;color:white!important;transform:translateX(3px);box-shadow:0 8px 22px #0891B255!important}
-[data-testid="stSidebar"] .stButton>button[kind="primary"]{background:linear-gradient(105deg,#2563EB,#06B6D4)!important;color:#fff!important;border-color:#38BDF8!important;box-shadow:0 8px 24px #0891B255!important}
-[data-testid="stSidebar"] .stButton>button[kind="primary"]:after{content:'';width:7px;height:7px;border-radius:50%;background:#fff;display:inline-block;margin-left:auto;box-shadow:0 0 10px #fff}
-.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{border-radius:12px!important;background:linear-gradient(110deg,#2563EB,#0891B2)!important;color:white!important;border:1px solid #ffffff26!important;font-weight:700!important;transition:all .25s ease!important}
-.stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{background:linear-gradient(110deg,#3B82F6,#06B6D4)!important;transform:translateY(-2px);box-shadow:0 10px 25px #0284C755!important}
-.stTextInput input,.stTextArea textarea{border-radius:12px!important;background:#0D1733!important;color:white!important;border:1px solid #ffffff28!important}
-div[data-baseweb="select"]>div{background:#0D1733;border-color:#ffffff30;border-radius:12px} [data-testid="stRadio"] label{color:#E5E7EB}[data-testid="stRadio"] div[role="radiogroup"] label{border-radius:999px;transition:all .2s ease}[data-testid="stRadio"] div[role="radiogroup"] label:hover{background:#ffffff14;box-shadow:0 0 0 1px #38BDF855}
-[data-testid="stExpander"]{background:#ffffff0b;border:1px solid #ffffff20;border-radius:15px}
-.glass{background:linear-gradient(120deg,#1D4ED8aa,#2563EB88,#06B6D455);border:1px solid #ffffff2a;border-radius:20px;padding:1.25rem 1.4rem;box-shadow:0 15px 45px #09051f55}
-.panel{background:#FFFFFF14;border:1px solid #FFFFFF20;border-radius:18px;padding:1.1rem 1.2rem;box-shadow:0 12px 34px #07051b35;transition:all .3s ease}.panel:hover{border-color:#38BDF888;box-shadow:0 12px 34px #22D3EE18}
-.tool-tile{background:#FFFFFF12;border:1px solid #FFFFFF20;border-radius:17px;padding:1rem;min-height:132px;transition:all .3s ease}.tool-tile:hover{transform:translateY(-4px);border-color:#22D3EE;box-shadow:0 12px 30px #22D3EE22}
-.eyebrow{font-size:.72rem;letter-spacing:1.8px;color:#22D3EE;font-weight:800}.muted{color:#CBD5E1}.successbox{background:#064E3B55;border:1px solid #34D39977;border-radius:13px;padding:12px}.warnbox{background:#78350F55;border:1px solid #FBBF2477;border-radius:13px;padding:12px}
-[data-testid="stProgressBar"]>div>div{background:linear-gradient(90deg,#22D3EE,#A855F7)}.footer{text-align:center;color:#94A3B8;border-top:1px solid #ffffff20;padding:1.5rem;margin-top:3rem;font-size:.82rem}
-/* Fixed floating tutor — top-right */ div[data-testid="stPopover"]{position:fixed!important;right:22px!important;top:68px!important;bottom:auto!important;z-index:99999!important;width:54px!important;pointer-events:auto!important}
-div[data-testid="stPopover"] button{position:relative!important;z-index:100000!important;pointer-events:auto!important;width:54px!important;height:54px!important;min-width:54px!important;border-radius:50%!important;padding:0!important;font-size:23px!important;background:linear-gradient(135deg,#2563EB,#06B6D4)!important;color:#fff!important;border:1px solid #ffffff66!important;box-shadow:0 0 0 0 #38BDF866,0 8px 28px #0007!important;animation:botpulse 3s ease-in-out infinite}
-@keyframes botpulse{0%,100%{transform:translateY(0);box-shadow:0 0 0 0 #38BDF866,0 8px 28px #0007}50%{transform:translateY(-4px);box-shadow:0 0 0 9px #38BDF822,0 8px 32px #38BDF855}}
-@media(max-width:700px){.block-container{padding-left:1rem;padding-right:1rem}div[data-testid="stPopover"]{right:12px!important;top:58px!important;bottom:auto!important}}
-</style>''', unsafe_allow_html=True)
+DB = os.environ.get("SMARTSTUDY_DB", "smartstudy_users.db")
+PRIMARY_MODEL = "openai/gpt-oss-120b"
+FALLBACK_MODEL = "llama-3.1-8b-instant"
 
-# -------------------- AI service --------------------
-# Groq's current recommended replacement for the retired Llama 3.3 70B model.
-MODEL='openai/gpt-oss-120b'
-def api_key():
+ACCENT_PALETTES = {
+    "Blue": ("#4f46e5", "#0ea5e9", "rgba(79,70,229,.28)"),
+    "Cyan": ("#0891b2", "#22d3ee", "rgba(8,145,178,.28)"),
+    "Purple": ("#7c3aed", "#c026d3", "rgba(124,58,237,.28)"),
+    "Pink": ("#db2777", "#f472b6", "rgba(219,39,119,.28)"),
+}
+
+DARK_VARS = """
+--bg:#080d1f;
+--bg2:#141c3d;
+--card:#151d42;
+--border:rgba(255,255,255,.16);
+--text:#f4f6ff;
+--muted:#bdc7ee;
+--inp:#0e1636;
+--side1:#0a1026;
+--side2:#141c3d;
+--shadow:0 12px 34px rgba(0,0,0,.42);
+--hero:linear-gradient(115deg,#4338ca 0%,#2563eb 56%,#0891b2 100%);
+--hero-text:#ffffff;
+--hero-sub:rgba(255,255,255,.92);
+--ok-bg:rgba(16,185,129,.16);
+--ok-b:rgba(52,211,153,.45);
+--ok-t:#6ee7b7;
+--warn-bg:rgba(245,158,11,.16);
+--warn-b:rgba(251,191,36,.45);
+--warn-t:#fcd34d;
+--scheme:dark;
+"""
+
+LIGHT_VARS = """
+--bg:#f4f7fc;
+--bg2:#ffffff;
+--card:#ffffff;
+--border:#d7e1ef;
+--text:#132036;
+--muted:#5a6b82;
+--inp:#ffffff;
+--side1:#eef3fa;
+--side2:#e5ecf7;
+--shadow:0 8px 24px rgba(19,32,54,.06);
+--hero:linear-gradient(115deg,#dceeff 0%,#e7f0ff 55%,#dff7fc 100%);
+--hero-text:#102038;
+--hero-sub:#3b5270;
+--ok-bg:#ecfdf5;
+--ok-b:#a7f3d0;
+--ok-t:#065f46;
+--warn-bg:#fffbeb;
+--warn-b:#fde68a;
+--warn-t:#92400e;
+--scheme:light;
+"""
+
+BASE_CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  __VARS__
+  --ac1: __AC1__;
+  --ac2: __AC2__;
+  --ac-glow: __AC_GLOW__;
+}
+
+html, body, .stApp, [class*="css"] {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  color-scheme: var(--scheme);
+}
+
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+  background: var(--bg);
+  color: var(--text);
+}
+
+[data-testid="stHeader"], [data-testid="stToolbar"] {
+  background: transparent;
+}
+
+.block-container {
+  max-width: 1400px;
+  padding-top: 1.25rem;
+  padding-bottom: 4.5rem;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--text) !important;
+  letter-spacing: -0.02em;
+}
+[data-testid="stMain"] h1 { font-size: 2.05rem !important; font-weight: 800 !important; line-height: 1.18 !important; }
+[data-testid="stMain"] h2 { font-size: 1.48rem !important; font-weight: 700 !important; }
+[data-testid="stMain"] h3 { font-size: 1.18rem !important; font-weight: 700 !important; }
+
+p, li, label, .stMarkdown, [data-testid="stMarkdownContainer"] {
+  color: var(--text);
+}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] *, .muted {
+  color: var(--muted) !important;
+}
+a { color: var(--ac1); }
+hr { border-color: var(--border) !important; }
+
+/* Sidebar */
+[data-testid="stSidebar"], [data-testid="stSidebar"] > div {
+  background: linear-gradient(180deg, var(--side1), var(--side2)) !important;
+  border-right: 1px solid var(--border) !important;
+}
+.brand { font-size: 1.32rem; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+.brand span { color: var(--ac2); }
+.sidebar-label {
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  font-weight: 800;
+  color: var(--muted);
+  margin: 1rem 0 0.45rem;
+}
+.profile-chip {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 11px 13px;
+  margin: 12px 0;
+  box-shadow: var(--shadow);
+}
+.profile-chip small { color: var(--muted); display: block; margin-top: 2px; }
+
+[data-testid="stSidebar"] .stButton > button {
+  position: relative;
+  width: 100%;
+  min-height: 2.6rem;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 0.55rem 0.8rem 0.55rem 2.15rem !important;
+  margin: 0.12rem 0;
+  border-radius: 12px !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: var(--text) !important;
+  font-weight: 600 !important;
+  font-size: 0.9rem !important;
+  transition: all 0.18s ease !important;
+}
+[data-testid="stSidebar"] .stButton > button::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  background: transparent;
+}
+[data-testid="stSidebar"] .stButton > button:not([kind="primary"]):hover {
+  background: var(--card) !important;
+  border-color: var(--border) !important;
+  transform: translateX(3px);
+}
+[data-testid="stSidebar"] .stButton > button[kind="primary"] {
+  background: linear-gradient(105deg, var(--ac1), var(--ac2)) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 8px 22px var(--ac-glow) !important;
+}
+[data-testid="stSidebar"] .stButton > button[kind="primary"]::before {
+  background: #ffffff;
+  border-color: #ffffff;
+}
+
+/* Buttons */
+.stButton > button, .stDownloadButton > button, .stFormSubmitButton > button, .stLinkButton > a {
+  border-radius: 12px !important;
+  background: linear-gradient(105deg, var(--ac1), var(--ac2)) !important;
+  color: #ffffff !important;
+  border: none !important;
+  font-weight: 700 !important;
+  box-shadow: 0 6px 18px var(--ac-glow) !important;
+  transition: transform 0.18s ease, filter 0.18s ease !important;
+}
+.stButton > button:hover, .stDownloadButton > button:hover, .stFormSubmitButton > button:hover, .stLinkButton > a:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+/* Inputs, selects, popovers, alerts */
+.stTextInput input, .stTextArea textarea, .stNumberInput input,
+[data-baseweb="input"], [data-baseweb="base-input"], [data-baseweb="textarea"],
+div[data-baseweb="select"] > div {
+  background: var(--inp) !important;
+  color: var(--text) !important;
+  -webkit-text-fill-color: var(--text) !important;
+  border-color: var(--border) !important;
+  border-radius: 12px !important;
+}
+[data-baseweb="popover"], [data-baseweb="popover"] > div, [data-baseweb="menu"], [role="listbox"],
+[data-testid="stPopover"] [data-testid="stPopoverContent"] {
+  background: var(--card) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+}
+[role="option"], [role="menuitem"], [data-baseweb="menu"] li {
+  background: var(--card) !important;
+  color: var(--text) !important;
+}
+[role="option"]:hover, [role="menuitem"]:hover, [data-baseweb="menu"] li:hover {
+  background: rgba(124, 92, 255, 0.14) !important;
+}
+[data-testid="stExpander"], [data-testid="stForm"], [data-testid="stVerticalBlockBorderWrapper"] > div {
+  background: var(--card) !important;
+  border-color: var(--border) !important;
+  border-radius: 16px !important;
+}
+[data-testid="stMetric"], [data-testid="stMetric"] > div {
+  background: var(--card) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 16px !important;
+}
+[data-testid="stMetricLabel"], [data-testid="stMetricValue"], [data-testid="stMetricDelta"] {
+  color: var(--text) !important;
+}
+[data-testid="stAlert"] {
+  background: var(--card) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 14px !important;
+}
+[data-testid="stChatMessage"] {
+  background: var(--card) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 16px !important;
+}
+[data-testid="stBottom"], [data-testid="stBottom"] > div {
+  background: transparent !important;
+}
+[data-testid="stChatInput"] textarea {
+  background: var(--inp) !important;
+  color: var(--text) !important;
+  -webkit-text-fill-color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 14px !important;
+}
+[data-testid="stFileUploader"] section {
+  background: var(--inp) !important;
+  border: 1.5px dashed var(--border) !important;
+  border-radius: 16px !important;
+}
+[data-testid="stFileUploader"] * { color: var(--text) !important; }
+[data-testid="stProgressBar"] > div > div {
+  background: linear-gradient(90deg, var(--ac1), var(--ac2)) !important;
+}
+
+/* Cards */
+.glass {
+  background: var(--hero);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 1.35rem 1.55rem;
+  box-shadow: var(--shadow);
+  margin-bottom: 1rem;
+}
+.glass h1, .glass h2, .glass h3 { color: var(--hero-text) !important; margin: 0.25rem 0 0.35rem !important; }
+.glass p { color: var(--hero-sub) !important; margin: 0 !important; }
+
+.panel, .tool-tile {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1.1rem 1.25rem;
+  box-shadow: var(--shadow);
+}
+.tool-tile { min-height: 120px; }
+
+.ss-metric-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 16px;
+  min-height: 116px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: var(--shadow);
+  margin-bottom: 10px;
+}
+.ss-metric-icon {
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  background: linear-gradient(135deg, var(--ac1), var(--ac2));
+  color: #ffffff;
+}
+.ss-metric-label { font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.ss-metric-value { font-size: 23px; font-weight: 800; color: var(--text); line-height: 1.15; margin-top: 2px; }
+.ss-metric-note { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+
+.ss-badge-card {
+  border-radius: 16px;
+  padding: 14px 8px;
+  text-align: center;
+  min-height: 108px;
+  background: var(--side1);
+  border: 1px solid var(--border);
+}
+.ss-badge-card.unlocked {
+  background: var(--card);
+  border-color: var(--ac1);
+}
+.ss-badge-icon { font-size: 26px; margin-bottom: 6px; filter: grayscale(1); opacity: 0.45; }
+.ss-badge-card.unlocked .ss-badge-icon { filter: none; opacity: 1; }
+.ss-badge-name { font-size: 12px; font-weight: 700; color: var(--text); }
+.ss-badge-state { font-size: 10.5px; color: var(--muted); margin-top: 4px; }
+
+.successbox { background: var(--ok-bg); border: 1px solid var(--ok-b); color: var(--ok-t); border-radius: 13px; padding: 12px; margin: 0.5rem 0; }
+.warnbox { background: var(--warn-bg); border: 1px solid var(--warn-b); color: var(--warn-t); border-radius: 13px; padding: 12px; margin: 0.5rem 0; }
+
+.footer {
+  text-align: center;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  padding: 1.4rem;
+  margin-top: 3rem;
+  font-size: 0.84rem;
+}
+
+/* Floating AI shortcut */
+div[data-testid="stPopover"] {
+  position: fixed !important;
+  right: 22px !important;
+  top: 76px !important;
+  z-index: 99999 !important;
+  width: 54px !important;
+}
+div[data-testid="stPopover"] > button {
+  width: 54px !important;
+  height: 54px !important;
+  min-width: 54px !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  font-size: 22px !important;
+  background: linear-gradient(135deg, var(--ac1), var(--ac2)) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+}
+</style>
+"""
+
+
+def esc(val) -> str:
+    return html.escape(str(val or ""))
+
+
+def get_conn() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB, check_same_thread=False, timeout=20)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db() -> None:
+    with closing(get_conn()) as c:
+        c.execute(
+            "CREATE TABLE IF NOT EXISTS users("
+            "username TEXT PRIMARY KEY, full_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL)"
+        )
+        c.execute(
+            "CREATE TABLE IF NOT EXISTS study_sessions("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, session_date TEXT NOT NULL, "
+            "minutes INTEGER NOT NULL, subject TEXT NOT NULL DEFAULT 'General')"
+        )
+        c.execute(
+            "CREATE TABLE IF NOT EXISTS quiz_results("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, topic TEXT NOT NULL, "
+            "score INTEGER NOT NULL, total INTEGER NOT NULL, result_date TEXT NOT NULL)"
+        )
+        c.execute(
+            """CREATE TABLE IF NOT EXISTS user_pictures(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL,
+                filename TEXT NOT NULL,
+                mime_type TEXT NOT NULL,
+                image_data BLOB,
+                image_url TEXT,
+                source_url TEXT,
+                artist TEXT,
+                license TEXT,
+                content_hash TEXT NOT NULL,
+                added_at TEXT NOT NULL,
+                UNIQUE(username, content_hash)
+            )"""
+        )
+        c.commit()
+
+
+def digest(password: str, salt: str) -> str:
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 180_000).hex()
+
+
+def signup(full_name: str, username: str, password: str) -> bool:
+    salt = secrets.token_hex(16)
     try:
-        k=st.secrets.get('GROQ_API_KEY','')
-        if k:return k
-    except Exception:pass
-    return os.environ.get('GROQ_API_KEY','')
-def ai(prompt, system='You are SmartStudy AI, a careful and encouraging university tutor. Be accurate, structured, and useful. Do not invent sources or claim certainty when unsure.'):
-    key=api_key()
-    if not key:return None
-    try:
-        from groq import Groq
-        client=Groq(api_key=key,timeout=35,max_retries=1)
-        res=client.chat.completions.create(model=MODEL,messages=[{'role':'system','content':system},{'role':'user','content':prompt}],temperature=.45,max_tokens=3500)
-        return res.choices[0].message.content
-    except Exception as e:
-        st.session_state.last_ai_error=str(e)[:240]
-        return None
-def ai_or_demo(prompt, demo, system=None):
-    answer=ai(prompt,system) if system else ai(prompt)
-    return (answer,False) if answer else (demo,True)
-def ai_conversation(history, system="You are SmartStudy AI, a helpful general-purpose assistant and university tutor. Answer the user's actual question directly, maintain context across turns, explain clearly, and be honest about uncertainty. Do not invent sources or facts."):
-    key=api_key()
-    if not key:return None
-    try:
-        from groq import Groq
-        client=Groq(api_key=key,timeout=45,max_retries=1)
-        messages=[{'role':'system','content':system}] + [{'role':role,'content':content} for role,content in history[-20:]]
-        res=client.chat.completions.create(model=MODEL,messages=messages,temperature=.45,max_tokens=3500)
-        return res.choices[0].message.content
-    except Exception as e:
-        st.session_state.last_ai_error=str(e)[:240]
-        return None
-def status(demo):
-    if demo:st.markdown('<div class="warnbox">🟡 Demo Mode: live Groq AI is unavailable. Connect GROQ_API_KEY in Streamlit secrets to enable generated answers. Sample content is provided so the interface remains usable.</div>',unsafe_allow_html=True)
-    else:st.markdown('<div class="successbox">🟢 Live AI · Powered by Groq · GPT-OSS 120B</div>',unsafe_allow_html=True)
-def safe_json(raw):
-    if not raw:return None
-    raw=re.sub(r'^```(?:json)?\s*|\s*```$','',raw.strip(),flags=re.I)
-    try:return json.loads(raw)
-    except Exception:
-        m=re.search(r'\{.*\}',raw,re.S)
-        if m:
-            try:return json.loads(m.group())
-            except Exception:return None
+        with closing(get_conn()) as c:
+            c.execute(
+                "INSERT INTO users VALUES(?,?,?,?)",
+                (username.lower().strip(), full_name.strip(), salt, digest(password, salt)),
+            )
+            c.commit()
+        return True
+    except sqlite3.IntegrityError:
+        return False
+
+
+def login(username: str, password: str):
+    with closing(get_conn()) as c:
+        row = c.execute(
+            "SELECT salt, password_hash, full_name FROM users WHERE username=?",
+            (username.lower().strip(),),
+        ).fetchone()
+    if row and secrets.compare_digest(digest(password, row["salt"]), row["password_hash"]):
+        return (row["salt"], row["password_hash"], row["full_name"])
     return None
 
-# -------------------- Local account database --------------------
-DB='smartstudy_users.db'
-def init_db():
-    with sqlite3.connect(DB) as c:
-        c.execute('CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY, full_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL)')
-        c.execute("CREATE TABLE IF NOT EXISTS study_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, session_date TEXT NOT NULL, minutes INTEGER NOT NULL, subject TEXT NOT NULL DEFAULT 'General')")
-        c.execute('CREATE TABLE IF NOT EXISTS quiz_results(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, topic TEXT NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, result_date TEXT NOT NULL)')
-        c.execute('''CREATE TABLE IF NOT EXISTS user_pictures(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT NOT NULL,
-            filename TEXT NOT NULL,
-            mime_type TEXT NOT NULL,
-            image_data BLOB,
-            image_url TEXT,
-            source_url TEXT,
-            artist TEXT,
-            license TEXT,
-            content_hash TEXT NOT NULL,
-            added_at TEXT NOT NULL,
-            UNIQUE(username, content_hash)
-        )''')
-def delete_account_data(username):
-    """Permanently delete the signed-in account and all database rows owned by it."""
-    username = username.strip().lower()
-    with sqlite3.connect(DB) as c:
-        c.execute('DELETE FROM study_sessions WHERE username=?', (username,))
-        c.execute('DELETE FROM quiz_results WHERE username=?', (username,))
-        c.execute('DELETE FROM user_pictures WHERE username=?', (username,))
-        c.execute('DELETE FROM users WHERE username=?', (username,))
-    # Prevent cached records from remaining visible after deletion.
-    try:
-        load_progress.clear()
-        load_user_pictures.clear()
-    except Exception:
-        pass
 
-def digest(p,s):return hashlib.pbkdf2_hmac('sha256',p.encode(),bytes.fromhex(s),180000).hex()
-def signup(n,u,p):
-    salt=secrets.token_hex(16)
-    try:
-        with sqlite3.connect(DB) as c:c.execute('INSERT INTO users VALUES(?,?,?,?)',(u.lower(),n,salt,digest(p,salt)))
-        return True
-    except sqlite3.IntegrityError:return False
-def login(u,p):
-    with sqlite3.connect(DB) as c:r=c.execute('SELECT salt,password_hash,full_name FROM users WHERE username=?',(u.lower().strip(),)).fetchone()
-    return r if r and secrets.compare_digest(digest(p,r[0]),r[1]) else None
-init_db()
-for k,v in {'logged':False,'auth_mode':'Login','theme':'Light','page':'Dashboard','assignments':[], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'floating_chat':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[],'study_sessions':[],'uploaded_pdf_names':set()}.items():
-    if k not in st.session_state:st.session_state[k]=v
-# Keep the selected appearance separate from the Settings radio widget.
-# Streamlit cleans up widget state when its page is not rendered, so the
-# persistent `theme` value must never be the widget's own key.
-if 'theme_widget' not in st.session_state:
-    st.session_state.theme_widget = st.session_state.theme
-if 'accent_choice' not in st.session_state:
-    st.session_state.accent_choice = 'Blue'
-
-def apply_theme_choice():
-    st.session_state.theme = st.session_state.theme_widget
-
-def apply_accent_choice():
-    _dot_to_accent = {'🔵 Blue':'Blue','🩵 Cyan':'Cyan','🟣 Purple':'Purple','🩷 Pink':'Pink'}
-    st.session_state.accent_choice = _dot_to_accent.get(st.session_state.accent_dot_widget, 'Blue')
-
-# Remove the old built-in example assignments from sessions created by earlier app versions.
-_example_assignments=[{'subject':'Computer Science','title':'Data structures worksheet','due':'Tomorrow','done':False},{'subject':'Mathematics','title':'Calculus problem set','due':'Friday','done':False},{'subject':'English','title':'Research outline','due':'Next week','done':True}]
-if st.session_state.get('assignments') == _example_assignments:
-    st.session_state.assignments=[]
-if st.session_state.theme=='Light':
-    st.markdown(r'''<style>
-    :root{color-scheme:light!important}
-    .stApp{background:linear-gradient(135deg,#F8FAFC 0%,#F3E8FF 58%,#EDE9FE 100%)!important;color:#1E293B!important}
-    h1,h2,h3,h4,h5,h6{color:#1E1B4B!important}
-    p,li,label,.stMarkdown,[data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"]{color:#334155!important}
-    [data-testid="stCaptionContainer"] p,.stCaption{color:#64748B!important}
-    .panel,.tool-tile{background:#FFFFFFE8!important;border-color:#C4B5FD!important;box-shadow:0 12px 32px #4C1D950D!important}
-    .glass{background:linear-gradient(120deg,#C7D2FE,#E9D5FF,#CFFAFE)!important;border-color:#A78BFA!important}
-    .eyebrow{color:#4338CA!important}.muted{color:#475569!important}
-    .profile-chip{background:#fff!important;border-color:#DDD6FE!important;color:#312E81!important}
-    [data-testid="stSidebar"]{background:#F5F3FF!important;border-right:1px solid #DDD6FE!important}
-    [data-testid="stSidebar"] :is(p,span,label,div){color:#312E81}
-    [data-testid="stSidebar"] .stButton>button{background:#FFFFFF!important;color:#312E81!important;border-color:#DDD6FE!important}
-    [data-testid="stSidebar"] .stButton>button[kind="primary"]{background:linear-gradient(105deg,#7C3AED,#C026D3)!important;color:#fff!important}
-    .stTextInput input,.stTextArea textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea{background:#fff!important;color:#1E293B!important;border-color:#C4B5FD!important}
-    div[data-baseweb="select"]>div{background:#fff!important;border-color:#C4B5FD!important}
-    div[data-baseweb="select"] span,div[data-baseweb="select"] input{color:#1E293B!important}
-    [data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stMultiSelect"] label{color:#334155!important}
-    [data-testid="stExpander"]{background:#FFFFFFD9!important;border:1px solid #DDD6FE!important}
-    [data-testid="stExpander"] summary,[data-testid="stExpander"] summary p{color:#312E81!important}
-    [data-testid="stMetric"]{background:#FFFFFFB8;border:1px solid #DDD6FE;border-radius:14px;padding:10px}
-    [data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:#1E293B!important}
-    [data-testid="stDataFrame"],[data-testid="stTable"]{background:#fff!important;color:#1E293B!important}
-    [data-testid="stPlotlyChart"] text,[data-testid="stVegaLiteChart"] text,[data-testid="stArrowVegaLiteChart"] text{fill:#334155!important;color:#334155!important}
-    [data-testid="stCodeBlock"]{background:#F1F5F9!important;color:#1E293B!important}
-    [data-testid="stAlert"] p{color:inherit!important}
-    .footer{color:#64748B!important;border-color:#DDD6FE!important}
-    div[data-testid="stPopover"] button{color:#fff!important}
-
-    /* Complete light palette: override Streamlit and BaseWeb dark surfaces */
-    :root{color-scheme:light!important;--ss-ink:#1E1B4B;--ss-text:#334155;--ss-muted:#64748B;--ss-border:#DDD6FE;--ss-surface:#FFFFFF;--ss-soft:#F5F3FF}
-    html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"],.main,.block-container{color:#334155!important}
-    [data-testid="stHeader"],[data-testid="stToolbar"]{background:rgba(248,250,252,.88)!important}
-    [data-testid="stSidebar"]>div{background:#F5F3FF!important}
-    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"], [data-testid="stSidebar"] .stCaption{color:#475569!important}
-    [data-testid="stSidebar"] .sidebar-label{color:#64748B!important}
-    [data-testid="stSidebar"] .brand{color:#1E1B4B!important}
-    [data-testid="stSidebar"] .profile-chip span{color:#64748B!important}
-    [data-testid="stSidebar"] .stButton>button:not([kind="primary"]){background:#FFFFFF!important;color:#312E81!important;border:1px solid #DDD6FE!important}
-    [data-testid="stSidebar"] .stButton>button:hover{background:#EDE9FE!important;color:#4C1D95!important;border-color:#C4B5FD!important}
-    .stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{background:linear-gradient(110deg,#6D28D9,#9333EA)!important;color:#fff!important;border:1px solid #7C3AED!important}
-    .stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{background:linear-gradient(110deg,#5B21B6,#7E22CE)!important;box-shadow:0 8px 22px #6D28D922!important}
-    input,textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea,[data-baseweb="select"] input{background:#FFFFFF!important;color:#1E293B!important;border-color:#C4B5FD!important;caret-color:#6D28D9!important}
-    input::placeholder,textarea::placeholder{color:#94A3B8!important;opacity:1!important}
-    div[data-baseweb="select"]>div,[data-baseweb="datepicker"]>div,[data-baseweb="timepicker"]>div{background:#FFFFFF!important;border-color:#C4B5FD!important;color:#1E293B!important}
-    [data-baseweb="popover"],[data-baseweb="menu"],[role="listbox"],[data-testid="stPopover"] [data-testid="stPopoverContent"], [data-testid="stDialog"]{background:#FFFFFF!important;color:#1E293B!important;border:1px solid #DDD6FE!important;box-shadow:0 14px 38px #312E811A!important}
-    [role="option"],[role="menuitem"],[data-baseweb="menu"] li{background:#FFFFFF!important;color:#334155!important}
-    [role="option"]:hover,[role="menuitem"]:hover,[data-baseweb="menu"] li:hover{background:#F3E8FF!important;color:#4C1D95!important}
-    [data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stToggle"] label,[data-testid="stMultiSelect"] label,[data-testid="stSelectbox"] label,[data-testid="stSlider"] label,[data-testid="stDateInput"] label,[data-testid="stTimeInput"] label{color:#334155!important}
-    [data-testid="stRadio"] [role="radiogroup"] label,[data-testid="stCheckbox"] label p{color:#334155!important}
-    [data-testid="stExpander"], [data-testid="stForm"], [data-testid="stVerticalBlockBorderWrapper"]>div{background:#FFFFFF!important;border-color:#E2D9F8!important}
-    [data-testid="stExpander"] summary,[data-testid="stExpander"] summary *,[data-testid="stExpander"] details{color:#312E81!important}
-    [data-testid="stMetric"],[data-testid="stMetric"]>div{background:#FFFFFF!important;border-color:#DDD6FE!important}
-    [data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:#1E293B!important}
-    [data-testid="stAlert"],[data-testid="stNotification"],[data-testid="stStatusWidget"]{background:#FFFFFF!important;color:#334155!important;border-color:#DDD6FE!important}
-    [data-testid="stAlert"] p,[data-testid="stAlert"] div{color:#334155!important}
-    [data-testid="stChatMessage"]{background:#FFFFFF!important;border:1px solid #E9D5FF!important;border-radius:14px!important}
-    [data-testid="stChatMessage"] p,[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"]{color:#334155!important}
-    [data-testid="stChatInput"] textarea{background:#FFFFFF!important;color:#1E293B!important}
-    [data-testid="stFileUploader"],[data-testid="stCameraInput"]{background:#FFFFFF!important;border:1px dashed #C4B5FD!important;border-radius:14px!important}
-    [data-testid="stFileUploader"] section,[data-testid="stFileUploader"] small,[data-testid="stFileUploader"] span{color:#475569!important}
-    [data-testid="stDataFrame"],[data-testid="stTable"],[data-testid="stDataEditor"]{background:#FFFFFF!important;color:#334155!important}
-    [data-testid="stDataFrame"] *,[data-testid="stDataEditor"] *{color:#334155!important}
-    [data-testid="stCodeBlock"],[data-testid="stCode"]{background:#F1F5F9!important;color:#1E293B!important;border:1px solid #E2E8F0!important}
-    pre,code{color:#334155!important}
-    a{color:#6D28D9!important}
-    hr{border-color:#E2D9F8!important}
-    [data-testid="stTabs"] button{color:#64748B!important}
-    [data-testid="stTabs"] button[aria-selected="true"]{color:#6D28D9!important;border-bottom-color:#7C3AED!important}
-    [data-testid="stProgressBar"]>div{background:#EDE9FE!important}
-    [data-testid="stProgressBar"]>div>div{background:linear-gradient(90deg,#7C3AED,#C026D3)!important}
-    .glass{color:#312E81!important;box-shadow:0 12px 30px #4C1D9512!important}
-    .glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b{color:#312E81!important}
-    .panel,.tool-tile{color:#334155!important}
-    .panel h1,.panel h2,.panel h3,.panel h4,.panel b,.tool-tile b{color:#1E1B4B!important}
-    .panel p,.tool-tile p{color:#475569!important}
-    .successbox{background:#ECFDF5!important;border:1px solid #A7F3D0!important;color:#065F46!important}
-    .warnbox{background:#FFFBEB!important;border:1px solid #FDE68A!important;color:#92400E!important}
-    .successbox *{color:#065F46!important}.warnbox *{color:#92400E!important}
-    .footer{color:#64748B!important}
-    /* Keep the floating AI tutor vivid and legible in either appearance */
-    div[data-testid="stPopover"] button{background:linear-gradient(135deg,#2563EB,#06B6D4)!important;color:#fff!important}
-    </style>''',unsafe_allow_html=True)
-
-# -------------------- Authentication --------------------
-if not st.session_state.logged:
-    st.markdown('<div style="max-width:560px;margin:6vh auto 1rem;text-align:center"><div style="font-size:3rem">🎓</div><div class="brand" style="font-size:2.2rem">SmartStudy <span>AI</span></div><p>Your personal AI-powered university study space</p></div>',unsafe_allow_html=True)
-    _,mid,_=st.columns([1,1.6,1])
-    with mid:
-        with st.container(border=True):
-            st.markdown('### '+('Welcome back' if st.session_state.auth_mode=='Login' else 'Create your student account'))
-            if st.session_state.auth_mode=='Login':
-                with st.form('login_form'):
-                    u=st.text_input('Username');p=st.text_input('Password',type='password');go=st.form_submit_button('Login',use_container_width=True)
-                if go:
-                    r=login(u,p)
-                    if r:st.session_state.logged=True;st.session_state.full_name=r[2];st.session_state.username=u.lower().strip();st.rerun()
-                    else:st.error('Incorrect username or password.')
-                if st.button('New student? Create an account',use_container_width=True):st.session_state.auth_mode='Sign Up';st.rerun()
-            else:
-                with st.form('signup_form'):
-                    n=st.text_input('Full name');u=st.text_input('Choose username');p=st.text_input('Password',type='password');p2=st.text_input('Confirm password',type='password');go=st.form_submit_button('Create account',use_container_width=True)
-                if go:
-                    if not n.strip() or not u.strip() or not p:st.warning('Complete all fields.')
-                    elif not re.fullmatch(r'[A-Za-z0-9_.-]{3,24}',u.strip()):st.warning('Username must be 3–24 letters, numbers, dots, _ or -.')
-                    elif len(p)<6:st.warning('Use at least 6 characters for your password.')
-                    elif p!=p2:st.warning('Passwords do not match.')
-                    elif signup(n.strip(),u.strip(),p):st.session_state.logged=True;st.session_state.full_name=n.strip();st.session_state.username=u.lower().strip();st.rerun()
-                    else:st.error('That username is already taken.')
-                if st.button('Already registered? Login',use_container_width=True):st.session_state.auth_mode='Login';st.rerun()
-    st.markdown('<div class="footer">Built with Streamlit + AI</div>',unsafe_allow_html=True);st.stop()
-
-# -------------------- Shared helpers --------------------
-def record_activity():
-    st.session_state.activities+=1;d=date.today().isoformat()
-    if d not in st.session_state.streak_days:st.session_state.streak_days.append(d)
-def streak():
-    days=set(st.session_state.streak_days);d=date.today();d=d if d.isoformat() in days else d-timedelta(days=1);n=0
-    while d.isoformat() in days:n+=1;d-=timedelta(days=1)
-    return n
-def page_header(title,subtitle,icon='✨'):
-    st.markdown(f'<div class="glass"><h1 style="margin:.3rem 0">{icon} {title}</h1><p style="margin:0">{subtitle}</p></div>',unsafe_allow_html=True)
-def topic_controls(key='topic'):
-    a,b=st.columns([3,1])
-    with a:t=st.text_input('Topic / subject',key=key,placeholder='e.g. Cell biology, Python functions, calculus')
-    with b:l=st.selectbox('Difficulty',['Easy','Medium','Hard'],key=key+'_level')
-    st.session_state.last_topic=t
-    return t,l
-def save_study_session(username, minutes, subject):
-    with sqlite3.connect(DB) as c:
-        c.execute('INSERT INTO study_sessions(username,session_date,minutes,subject) VALUES(?,?,?,?)',
-                  (username, date.today().isoformat(), int(minutes), subject.strip() or 'General'))
+def delete_account_data(username: str) -> None:
+    u = username.strip().lower()
+    with closing(get_conn()) as c:
+        for tbl in ("study_sessions", "quiz_results", "user_pictures"):
+            c.execute(f"DELETE FROM {tbl} WHERE username=?", (u,))
+        c.execute("DELETE FROM users WHERE username=?", (u,))
+        c.commit()
     load_progress.clear()
+    load_user_pictures.clear()
 
-def save_quiz_result(username, item):
-    with sqlite3.connect(DB) as c:
-        c.execute('INSERT INTO quiz_results(username,topic,score,total,result_date) VALUES(?,?,?,?,?)',
-                  (username, item.get('topic','Quiz'), int(item['score']), int(item['total']), item.get('date',date.today().isoformat())))
-    load_progress.clear()
 
 @st.cache_data(ttl=15, show_spinner=False)
-def load_progress(username):
-    with sqlite3.connect(DB) as c:
-        study=c.execute('SELECT session_date,minutes,subject FROM study_sessions WHERE username=? ORDER BY session_date', (username,)).fetchall()
-        quizzes=c.execute('SELECT topic,score,total,result_date FROM quiz_results WHERE username=? ORDER BY result_date', (username,)).fetchall()
+def load_progress(username: str):
+    with closing(get_conn()) as c:
+        study = [
+            tuple(r)
+            for r in c.execute(
+                "SELECT session_date, minutes, subject FROM study_sessions WHERE username=? ORDER BY session_date",
+                (username,),
+            ).fetchall()
+        ]
+        quizzes = [
+            tuple(r)
+            for r in c.execute(
+                "SELECT topic, score, total, result_date FROM quiz_results WHERE username=? ORDER BY result_date",
+                (username,),
+            ).fetchall()
+        ]
     return study, quizzes
 
-def save_user_picture(username, filename, mime_type, image_data=None, image_url=None,
-                      source_url=None, artist='User upload', license_name='User-provided image'):
-    # Store image bytes or the attributed Commons image URL in SQLite.
-    fingerprint = hashlib.sha256(image_data if image_data is not None else (image_url or '').encode('utf-8')).hexdigest()
-    with sqlite3.connect(DB) as c:
-        cur = c.execute('''INSERT OR IGNORE INTO user_pictures
-            (username,filename,mime_type,image_data,image_url,source_url,artist,license,content_hash,added_at)
-            VALUES(?,?,?,?,?,?,?,?,?,?)''',
-            (username, filename, mime_type, image_data, image_url, source_url, artist,
-             license_name, fingerprint, datetime.now().isoformat(timespec='seconds')))
+
+def save_study_session(username: str, minutes: int, subject: str) -> None:
+    with closing(get_conn()) as c:
+        c.execute(
+            "INSERT INTO study_sessions(username, session_date, minutes, subject) VALUES(?,?,?,?)",
+            (username, date.today().isoformat(), int(minutes), (subject or "General").strip()),
+        )
+        c.commit()
+    load_progress.clear()
+
+
+def save_quiz_result(username: str, item: dict) -> None:
+    with closing(get_conn()) as c:
+        c.execute(
+            "INSERT INTO quiz_results(username, topic, score, total, result_date) VALUES(?,?,?,?,?)",
+            (
+                username,
+                item.get("topic", "Quiz"),
+                int(item["score"]),
+                int(item["total"]),
+                item.get("date", date.today().isoformat()),
+            ),
+        )
+        c.commit()
+    load_progress.clear()
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def load_user_pictures(username: str):
+    with closing(get_conn()) as c:
+        return [
+            tuple(r)
+            for r in c.execute(
+                """SELECT id, filename, mime_type, image_data, image_url, source_url, artist, license, added_at
+                   FROM user_pictures WHERE username=? ORDER BY id DESC""",
+                (username,),
+            ).fetchall()
+        ]
+
+
+def save_user_picture(
+    username: str,
+    filename: str,
+    mime_type: str,
+    image_data=None,
+    image_url=None,
+    source_url=None,
+    artist="User upload",
+    license_name="User-provided image",
+) -> bool:
+    payload = image_data if image_data is not None else (image_url or "").encode("utf-8")
+    fingerprint = hashlib.sha256(payload).hexdigest()
+    with closing(get_conn()) as c:
+        cur = c.execute(
+            """INSERT OR IGNORE INTO user_pictures
+               (username, filename, mime_type, image_data, image_url, source_url, artist, license, content_hash, added_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (
+                username,
+                filename,
+                mime_type,
+                image_data,
+                image_url,
+                source_url,
+                artist,
+                license_name,
+                fingerprint,
+                datetime.now().isoformat(timespec="seconds"),
+            ),
+        )
+        c.commit()
         added = cur.rowcount == 1
     if added:
         load_user_pictures.clear()
     return added
 
-@st.cache_data(ttl=30, show_spinner=False)
-def load_user_pictures(username):
-    with sqlite3.connect(DB) as c:
-        return c.execute('''SELECT id,filename,mime_type,image_data,image_url,source_url,artist,license,added_at
-            FROM user_pictures WHERE username=? ORDER BY id DESC''', (username,)).fetchall()
 
-def delete_user_picture(username, picture_id):
-    with sqlite3.connect(DB) as c:
-        cur = c.execute('DELETE FROM user_pictures WHERE id=? AND username=?', (int(picture_id), username))
+def delete_user_picture(username: str, picture_id: int) -> bool:
+    with closing(get_conn()) as c:
+        cur = c.execute(
+            "DELETE FROM user_pictures WHERE id=? AND username=?",
+            (int(picture_id), username),
+        )
+        c.commit()
         removed = cur.rowcount == 1
     if removed:
         load_user_pictures.clear()
     return removed
 
+
+# -------------------- Session state & CSS --------------------
+init_db()
+defaults = {
+    "logged": False,
+    "auth_mode": "Login",
+    "theme": "Light",
+    "accent_choice": "Blue",
+    "page": "Dashboard",
+    "assignments": [],
+    "study_minutes": 0,
+    "activities": 0,
+    "quiz_history": [],
+    "chat_history": [],
+    "flashcards": [],
+    "last_topic": "",
+    "streak_days": [],
+    "study_sessions": [],
+    "uploaded_pdf_names": set(),
+}
+for k, v in defaults.items():
+    st.session_state.setdefault(k, v)
+
+st.session_state.setdefault("theme_widget", st.session_state.theme)
+
+
+def apply_theme_choice() -> None:
+    st.session_state.theme = st.session_state.theme_widget
+
+
+def apply_accent_choice() -> None:
+    dot_map = {"🔵 Blue": "Blue", "🩵 Cyan": "Cyan", "🟣 Purple": "Purple", "🩷 Pink": "Pink"}
+    st.session_state.accent_choice = dot_map.get(st.session_state.accent_dot_widget, "Blue")
+
+
+ac1, ac2, ac_glow = ACCENT_PALETTES.get(st.session_state.accent_choice, ACCENT_PALETTES["Blue"])
+theme_vars = LIGHT_VARS if st.session_state.theme == "Light" else DARK_VARS
+css = (
+    BASE_CSS.replace("__VARS__", theme_vars)
+    .replace("__AC1__", ac1)
+    .replace("__AC2__", ac2)
+    .replace("__AC_GLOW__", ac_glow)
+)
+st.markdown(css, unsafe_allow_html=True)
+
+
+# -------------------- AI helpers --------------------
+def api_key() -> str:
+    try:
+        k = st.secrets.get("GROQ_API_KEY", "")
+        if k:
+            return str(k)
+    except Exception:
+        pass
+    return os.environ.get("GROQ_API_KEY", "")
+
+
+@st.cache_resource
+def _groq_client(key: str):
+    from groq import Groq
+    return Groq(api_key=key, timeout=40, max_retries=1)
+
+
+def ai_conversation(history, system="You are SmartStudy AI, a helpful university tutor. Be clear, structured, and honest about uncertainty."):
+    key = api_key()
+    if not key:
+        return None
+    messages = [{"role": "system", "content": system}] + [
+        {"role": role, "content": content} for role, content in history[-20:]
+    ]
+    for model in (PRIMARY_MODEL, FALLBACK_MODEL):
+        try:
+            res = _groq_client(key).chat.completions.create(
+                model=model, messages=messages, temperature=0.45, max_tokens=3000
+            )
+            return res.choices[0].message.content
+        except Exception as e:
+            st.session_state.last_ai_error = str(e)[:240]
+    return None
+
+
+def ai(prompt: str, system="You are SmartStudy AI, a careful and encouraging university tutor."):
+    return ai_conversation([("user", prompt)], system=system)
+
+
+def ai_or_demo(prompt: str, demo: str, system=None):
+    out = ai(prompt, system) if system else ai(prompt)
+    return (out, False) if out else (demo, True)
+
+
+def safe_json(raw):
+    if not raw:
+        return None
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.I)
+    try:
+        return json.loads(cleaned)
+    except Exception:
+        m = re.search(r"\{.*\}", cleaned, re.S)
+        if m:
+            try:
+                return json.loads(m.group())
+            except Exception:
+                return None
+    return None
+
+
+def status_banner(demo: bool) -> None:
+    if demo:
+        st.markdown(
+            '<div class="warnbox">🟡 Demo Mode: live Groq AI is unavailable. Set <b>GROQ_API_KEY</b> in secrets or <code>.env</code> for live generation.</div>',
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown('<div class="successbox">🟢 Live AI · Powered by Groq</div>', unsafe_allow_html=True)
+
+
+# -------------------- Auth gate --------------------
+if not st.session_state.logged:
+    st.markdown(
+        '<div style="max-width:560px;margin:5vh auto 1rem;text-align:center">'
+        '<div style="font-size:3rem">🎓</div>'
+        '<div class="brand" style="font-size:2.2rem">SmartStudy <span>AI</span></div>'
+        '<p class="muted">Your personal AI-powered university study space</p></div>',
+        unsafe_allow_html=True,
+    )
+    _, mid, _ = st.columns([1, 1.5, 1])
+    with mid:
+        with st.container(border=True):
+            st.markdown("### " + ("Welcome back" if st.session_state.auth_mode == "Login" else "Create your student account"))
+            if st.session_state.auth_mode == "Login":
+                with st.form("login_form"):
+                    u = st.text_input("Username")
+                    p = st.text_input("Password", type="password")
+                    if st.form_submit_button("Login", use_container_width=True):
+                        r = login(u, p)
+                        if r:
+                            st.session_state.logged = True
+                            st.session_state.full_name = r[2]
+                            st.session_state.username = u.lower().strip()
+                            st.rerun()
+                        else:
+                            st.error("Incorrect username or password.")
+                if st.button("New student? Create an account", use_container_width=True):
+                    st.session_state.auth_mode = "Sign Up"
+                    st.rerun()
+            else:
+                with st.form("signup_form"):
+                    n = st.text_input("Full name")
+                    u = st.text_input("Choose username")
+                    p = st.text_input("Password", type="password")
+                    p2 = st.text_input("Confirm password", type="password")
+                    if st.form_submit_button("Create account", use_container_width=True):
+                        if not n.strip() or not u.strip() or not p:
+                            st.warning("Complete all fields.")
+                        elif not re.fullmatch(r"[A-Za-z0-9_.-]{3,24}", u.strip()):
+                            st.warning("Username must be 3–24 letters, numbers, dots, _ or -.")
+                        elif len(p) < 6:
+                            st.warning("Use at least 6 characters for your password.")
+                        elif p != p2:
+                            st.warning("Passwords do not match.")
+                        elif signup(n, u, p):
+                            st.session_state.logged = True
+                            st.session_state.full_name = n.strip()
+                            st.session_state.username = u.lower().strip()
+                            st.rerun()
+                        else:
+                            st.error("That username is already taken.")
+                if st.button("Already registered? Login", use_container_width=True):
+                    st.session_state.auth_mode = "Login"
+                    st.rerun()
+    st.markdown('<div class="footer">Built with Streamlit + AI</div>', unsafe_allow_html=True)
+    st.stop()
+
+
+# -------------------- Shared helpers --------------------
+def record_activity() -> None:
+    st.session_state.activities += 1
+    d = date.today().isoformat()
+    if d not in st.session_state.streak_days:
+        st.session_state.streak_days.append(d)
+
+
+def compute_streak(study_rows, quiz_rows) -> int:
+    days = {str(r[0]) for r in study_rows} | {str(r[3]) for r in quiz_rows} | set(st.session_state.streak_days)
+    cur = date.today()
+    if cur.isoformat() not in days:
+        cur -= timedelta(days=1)
+    n = 0
+    while cur.isoformat() in days:
+        n += 1
+        cur -= timedelta(days=1)
+    return n
+
+
+def page_header(title: str, subtitle: str, icon: str = "✨") -> None:
+    st.markdown(
+        f'<div class="glass"><h1>{icon} {esc(title)}</h1><p>{esc(subtitle)}</p></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def topic_controls(key: str = "topic"):
+    a, b = st.columns([3, 1])
+    with a:
+        t = st.text_input("Topic / subject", key=key, placeholder="e.g. Cell biology, Python functions, calculus")
+    with b:
+        l = st.selectbox("Difficulty", ["Easy", "Medium", "Hard"], key=f"{key}_level")
+    st.session_state.last_topic = t
+    return t, l
+
+
+def demo_summary(topic: str) -> str:
+    return (
+        f"## {topic}\n\n"
+        f"**Overview:** Start with the core definition of {topic}, identify its key components, and map how they interact.\n\n"
+        "### Key points\n- Core definition and scope\n- Essential terms and formulas\n- Step-by-step workflow\n- Worked example and common pitfalls"
+    )
+
+
 @st.cache_data(ttl=900, show_spinner=False)
-def search_commons_images(query, limit=8):
-    """Search Wikimedia Commons for reusable educational reference images."""
+def search_commons_images(query: str, limit: int = 8):
     params = {
-        "action": "query", "format": "json", "generator": "search",
-        "gsrsearch": f"{query} filetype:bitmap", "gsrnamespace": 6,
-        "gsrlimit": limit, "prop": "imageinfo", "iiprop": "url|extmetadata",
+        "action": "query",
+        "format": "json",
+        "generator": "search",
+        "gsrsearch": f"{query} filetype:bitmap",
+        "gsrnamespace": 6,
+        "gsrlimit": limit,
+        "prop": "imageinfo",
+        "iiprop": "url|extmetadata",
         "iiurlwidth": 700,
     }
     url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
-    request = urllib.request.Request(url, headers={"User-Agent": "SmartStudyAI/1.0 (educational image search)"})
-    with urllib.request.urlopen(request, timeout=18) as response:
-        payload = json.loads(response.read().decode("utf-8"))
-    pages = payload.get("query", {}).get("pages", {})
-    results = []
-    for item in pages.values():
+    req = urllib.request.Request(url, headers={"User-Agent": "SmartStudyAI/1.0 (educational image search)"})
+    with urllib.request.urlopen(req, timeout=18) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+    out = []
+    for item in payload.get("query", {}).get("pages", {}).values():
         info = (item.get("imageinfo") or [{}])[0]
         meta = info.get("extmetadata", {})
-        image_url = info.get("thumburl") or info.get("url")
-        if not image_url:
+        img_url = info.get("thumburl") or info.get("url")
+        if not img_url:
             continue
-        def plain(key, default="Not specified"):
-            value = meta.get(key, {}).get("value", default)
-            return re.sub(r"<[^>]+>", "", str(value)).strip() or default
-        results.append({
+        def plain(k, default="Not specified"):
+            v = re.sub(r"<[^>]+>", "", str(meta.get(k, {}).get("value", default))).strip()
+            return v or default
+        out.append({
             "title": item.get("title", "Educational image").replace("File:", ""),
-            "image": image_url,
+            "image": img_url,
             "page": info.get("descriptionurl", "https://commons.wikimedia.org/"),
             "artist": plain("Artist", "Author not listed"),
             "license": plain("LicenseShortName", "Check source page"),
         })
-    return results
+    return out
 
-def render_topic_diagram(markdown_text, title, style='Mind map'):
-    """Turn a nested AI outline into a downloadable NetworkX diagram."""
+
+def render_topic_diagram(markdown_text: str, title: str, style: str = "Mind map") -> BytesIO:
     import matplotlib.pyplot as plt
     import networkx as nx
-    lines=[ln.rstrip() for ln in (markdown_text or '').splitlines() if ln.strip()]
-    root=title.strip() or 'Main topic'
-    graph=nx.DiGraph(); graph.add_node(0,label=root,depth=0)
-    stack=[(0,-1)]; next_id=1
+
+    lines = [ln.rstrip() for ln in (markdown_text or "").splitlines() if ln.strip()]
+    root = title.strip() or "Main topic"
+    g = nx.DiGraph()
+    g.add_node(0, label=root[:58], depth=0)
+    stack = [(0, -1)]
+    nid = 1
     for raw in lines:
-        stripped=raw.strip()
-        if stripped.startswith('#'):
-            candidate=stripped.lstrip('#').strip()
-            if candidate and len(candidate)<90: root=candidate
+        s = raw.strip()
+        if s.startswith("#"):
+            cand = s.lstrip("#").strip()
+            if cand and len(cand) < 90:
+                root = cand
             continue
-        match=re.match(r'^(\s*)(?:[-*+]\s+|\d+[.)]\s+)(.+)$',raw)
-        if not match:
+        m = re.match(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.+)$", raw)
+        if not m:
             continue
-        indent=len(match.group(1).replace('\t','    ')); label=match.group(2).strip()
-        label=re.sub(r'\*\*|__|`','',label)
-        if not label: continue
-        depth=max(1, indent//2+1)
-        while len(stack)>1 and stack[-1][1]>=depth: stack.pop()
-        parent=stack[-1][0]
-        graph.add_node(next_id,label=label[:58],depth=depth)
-        graph.add_edge(parent,next_id);stack.append((next_id,depth));next_id+=1
-    graph.nodes[0]['label']=root[:58]
-    if graph.number_of_nodes()==1:
-        for idx,label in enumerate(['Definition','Key concepts','Examples','Applications','Revision'],1):
-            graph.add_node(idx,label=label,depth=1);graph.add_edge(0,idx)
-    fig,ax=plt.subplots(figsize=(12, max(6, min(10, graph.number_of_nodes()*.34))))
-    fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-    ax.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-    if style=='Flowchart':
-        # Arrange the outline as a readable top-to-bottom process.
-        pos=nx.multipartite_layout(graph,subset_key='depth',align='vertical',scale=2)
-        nx.draw_networkx_edges(graph,pos,ax=ax,edge_color='#8B5CF6',width=1.8,arrows=True,arrowsize=17,node_size=2600)
-        for depth in sorted({d['depth'] for _,d in graph.nodes(data=True)}):
-            nodes=[n for n,d in graph.nodes(data=True) if d['depth']==depth]
-            nx.draw_networkx_nodes(graph,pos,nodelist=nodes,node_shape='s',node_color='#DDD6FE' if depth else '#7C3AED',edgecolors='#8B5CF6',linewidths=1.5,node_size=2600,ax=ax)
+        indent = len(m.group(1).replace("\t", "    "))
+        label = re.sub(r"\*\*|__|`|\*", "", m.group(2).strip())
+        if not label:
+            continue
+        depth = max(1, indent // 2 + 1)
+        while len(stack) > 1 and stack[-1][1] >= depth:
+            stack.pop()
+        g.add_node(nid, label=label[:58], depth=depth)
+        g.add_edge(stack[-1][0], nid)
+        stack.append((nid, depth))
+        nid += 1
+    g.nodes[0]["label"] = root[:58]
+    if g.number_of_nodes() == 1:
+        for i, lbl in enumerate(["Definition", "Key concepts", "Examples", "Applications", "Revision"], 1):
+            g.add_node(i, label=lbl, depth=1)
+            g.add_edge(0, i)
+
+    is_light = st.session_state.theme == "Light"
+    bg_col = "#f4f7fc" if is_light else "#121936"
+    fig, ax = plt.subplots(figsize=(12, max(6, min(10, g.number_of_nodes() * 0.34))))
+    fig.patch.set_facecolor(bg_col)
+    ax.set_facecolor(bg_col)
+
+    if style == "Flowchart":
+        pos = nx.multipartite_layout(g, subset_key="depth", align="vertical", scale=2)
     else:
-        pos=nx.spring_layout(graph,seed=17,k=1.25,iterations=120)
-        nx.draw_networkx_edges(graph,pos,ax=ax,edge_color='#A78BFA',width=1.5,arrows=True,arrowsize=15,alpha=.9)
-        for depth in sorted({d['depth'] for _,d in graph.nodes(data=True)}):
-            nodes=[n for n,d in graph.nodes(data=True) if d['depth']==depth]
-            nx.draw_networkx_nodes(graph,pos,nodelist=nodes,node_color=('#7C3AED' if depth==0 else '#C4B5FD' if depth==1 else '#EDE9FE'),edgecolors='#8B5CF6',linewidths=1.4,node_size=2400 if depth==0 else 1850,ax=ax)
-    labels={n:d['label'] for n,d in graph.nodes(data=True)}
-    text_color='#FFFFFF' if st.session_state.theme=='Dark' else '#312E81'
-    if style=='Flowchart': text_color='#312E81'
-    nx.draw_networkx_labels(graph,pos,labels=labels,font_size=8,font_weight='bold',font_color=text_color,ax=ax)
-    ax.set_title(title,fontsize=16,fontweight='bold',color=('#1E1B4B' if st.session_state.theme=='Light' else '#FFFFFF'),pad=18)
-    ax.axis('off');fig.tight_layout()
-    output=BytesIO();fig.savefig(output,format='png',dpi=190,bbox_inches='tight',facecolor=fig.get_facecolor());plt.close(fig);output.seek(0)
-    return output
+        pos = nx.spring_layout(g, seed=17, k=1.25, iterations=120)
 
-def chart_style(ax):
-    light=st.session_state.theme=='Light'
-    ax.set_facecolor('#FFFFFF' if light else '#211D45')
-    ax.tick_params(colors='#475569' if light else '#CBD5E1',labelsize=8)
-    for spine in ax.spines.values(): spine.set_color('#DDD6FE' if light else '#514B79')
-    ax.grid(axis='y',alpha=.2)
-
-def demo_summary(topic):return f'## {topic}\n\n**Overview:** {topic} is best understood by starting with its definition, identifying its key parts, and seeing how those parts connect.\n\n### Key points\n- Learn the core definition and purpose.\n- Identify the important terms and principles.\n- Understand the process in logical steps.\n- Study one clear example or application.\n- Test recall and review mistakes.\n\n*Use your course textbook to verify subject-specific details.*' 
-def gen_text(topic,level,kind,extra=''):
-    prompt=f'Create high-quality university study material. Topic: {topic}. Level: {level}. Task: {kind}. Requirements: structured headings, clear explanations, examples where useful, key terms, and a short self-check. {extra} Avoid fabricated citations.'
-    return ai_or_demo(prompt,demo_summary(topic))
-def parse_quiz(raw,topic,count):
-    data=safe_json(raw);qs=data.get('questions') if isinstance(data,dict) else None
-    if not isinstance(qs,list) or len(qs)<1:return None
-    valid=[]
-    for q in qs[:count]:
-        if not isinstance(q,dict):continue
-        opts=q.get('options');ans=q.get('answer')
-        if isinstance(opts,list) and len(opts)==4 and isinstance(ans,int) and 0<=ans<4:
-            q.setdefault('explanation','The correct option best matches the key concept.');q.setdefault('why_wrong','This choice does not fully match the concept being tested.');q.setdefault('correct_concept',topic);q.setdefault('revise_topic',topic);valid.append(q)
-    return valid if valid else None
-def fallback_quiz(topic,count):
-    base=[('What is the best starting point for understanding this topic?',['Memorise unrelated facts','Understand its core definition','Skip the foundations','Guess the answer'],1,'The definition establishes the foundation.','The selected option skips the foundational meaning.','Core definition'),('Which approach best supports understanding?',['Connect ideas to examples','Avoid practice','Copy without thinking','Ignore key terms'],0,'Examples connect ideas to real situations.','The selected approach does not build understanding.','Applications'),('How should you check your understanding?',['Only reread passively','Avoid questions','Use active recall','Skip revision'],2,'Active recall tests what you can retrieve.','Passive or absent practice cannot reliably reveal gaps.','Active recall'),('What is useful when organising complex ideas?',['Random notes','A structured concept map','No headings','Unrelated facts'],1,'A concept map makes relationships visible.','The selected option does not organise relationships.','Concept mapping'),('What should you do with a mistake?',['Ignore it','Memorise the letter','Review the reason and retry','Stop studying'],2,'Reviewing the reasoning turns an error into learning.','Ignoring the reasoning leaves the misconception in place.','Error correction')]
-    qs=[]
-    for i in range(count):
-        q,o,a,e,w,c=base[i%len(base)];qs.append({'question':f'{q} (Topic: {topic})','options':o,'answer':a,'explanation':e,'why_wrong':w,'correct_concept':c,'revise_topic':c})
-    return qs
-
-def make_quiz(topic,level,count):
-    prompt=f'''Create exactly {count} high-quality university multiple-choice questions on {topic}, difficulty {level}. Return ONLY JSON: {{"questions":[{{"question":"...","options":["A...","B...","C...","D..."],"answer":0,"correct_concept":"...","why_wrong":"Explain why a typical incorrect choice is wrong in a kind teaching tone.","explanation":"Explain why the correct answer is correct.","topic":"{topic}","revise_topic":"specific subtopic to revise"}}]}}. answer must be zero-based integer. All four options plausible; exactly one correct. Avoid ambiguity.'''
-    raw=ai(prompt);demo=not bool(raw);qs=parse_quiz(raw,topic,count) if raw else None
-    if not qs:qs=fallback_quiz(topic,count);demo=True
-    return qs,demo
-
-# -------------------- Navigation --------------------
-# Keep every destination at one level: no expandable menus or nested options.
-_accent_values_global = {'Blue':('#4F46E5','#0EA5E9'),'Cyan':('#0891B2','#22D3EE'),'Purple':('#7C3AED','#C026D3'),'Pink':('#DB2777','#F472B6')}
-_accent_1,_accent_2 = _accent_values_global.get(st.session_state.accent_choice, _accent_values_global['Blue'])
-st.markdown(f"<style>[data-testid='stSidebar'] .stButton>button:hover,[data-testid='stSidebar'] .stButton>button[kind='primary'],.stButton>button:hover{{background:linear-gradient(105deg,{_accent_1},{_accent_2})!important;border-color:{_accent_2}!important}}[data-testid='stSidebar'] .stButton>button[kind='primary']{{box-shadow:0 8px 24px {_accent_1}66!important}}</style>",unsafe_allow_html=True)
+    nx.draw_networkx_edges(g, pos, ax=ax, edge_color=ac1, width=1.6, arrows=True, arrowsize=15, alpha=0.85)
+    for depth in sorted({d["depth"] for _, d in g.nodes(data=True)}):
+        nodes = [n for n, d in g.nodes(data=True) if d["depth"] == depth]
+        fill = ac1 if depth == 0 else ("#dbeafe" if is_light else "#263369")
+        nx.draw_networkx_nodes(
+            g, pos, nodelist=nodes,
+            node_shape="s" if style == "Flowchart" else "o",
+            node_color=fill, edgecolors=ac2, linewidths=1.5,
+            node_size=2500 if depth == 0 else 1850, ax=ax,
+        )
+    labels = {n: d["label"] for n, d in g.nodes(data=True)}
+    text_colors = {n: ("#ffffff" if d["depth"] == 0 or not is_light else "#132036") for n, d in g.nodes(data=True)}
+    for n, (x, y) in pos.items():
+        ax.text(x, y, labels[n], fontsize=8, fontweight="bold", ha="center", va="center", color=text_colors[n])
+    ax.set_title(title, fontsize=15, fontweight="bold", color="#132036" if is_light else "#f4f6ff", pad=16)
+    ax.axis("off")
+    fig.tight_layout()
+    buf = BytesIO()
+    fig.savefig(buf, format="png", dpi=190, bbox_inches="tight", facecolor=bg_col)
+    plt.close(fig)
+    buf.seek(0)
+    return buf
 
 
-st.markdown("""
-<style>
-/* Requested purple-blue-cyan gradient and compact circular menu markers */
-:root {
-  --ss-purple:#633BFF;
-  --ss-blue:#2878F0;
-  --ss-cyan:#25B8D5;
-}
-[data-testid="stSidebar"] .stButton>button {
-  position:relative!important;
-  border-radius:15px!important;
-  min-height:2.85rem!important;
-  padding-left:2.75rem!important;
-  background:transparent!important;
-  border:1px solid transparent!important;
-  color:#F2F4FF!important;
-  transition:background .22s ease, box-shadow .22s ease, transform .22s ease!important;
-}
-[data-testid="stSidebar"] .stButton>button:before {
-  content:"";
-  position:absolute;
-  left:13px;
-  top:50%;
-  width:17px;
-  height:17px;
-  transform:translateY(-50%);
-  border-radius:50%;
-  border:1.5px solid rgba(179,190,235,.42);
-  background:rgba(255,255,255,.025);
-  box-shadow:inset 0 0 0 2px rgba(255,255,255,.015);
-}
-[data-testid="stSidebar"] .stButton>button:hover {
-  background:linear-gradient(105deg,rgba(99,59,255,.30),rgba(40,120,240,.25))!important;
-  border-color:rgba(111,128,255,.20)!important;
-  color:#fff!important;
-  transform:translateX(2px);
-  box-shadow:0 7px 22px rgba(65,76,210,.18)!important;
-}
-[data-testid="stSidebar"] .stButton>button[kind="primary"] {
-  background:linear-gradient(105deg,#633BFF 0%,#2878F0 68%,#25B8D5 100%)!important;
-  border-color:rgba(174,190,255,.22)!important;
-  color:#fff!important;
-  box-shadow:0 8px 24px rgba(77,81,235,.35)!important;
-}
-[data-testid="stSidebar"] .stButton>button[kind="primary"]:before {
-  background:#fff!important;
-  border:4px solid rgba(255,255,255,.24)!important;
-  box-shadow:0 0 12px rgba(255,255,255,.9)!important;
-}
-[data-testid="stSidebar"] .stButton>button[kind="primary"]:after {
-  content:none!important;
-}
-.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button {
-  background:linear-gradient(110deg,#633BFF 0%,#2878F0 65%,#25B8D5 100%)!important;
-  border-color:rgba(153,169,255,.38)!important;
-}
-.stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover {
-  background:linear-gradient(110deg,#765BFF 0%,#3989FF 65%,#35C9E0 100%)!important;
-  box-shadow:0 9px 25px rgba(69,91,230,.32)!important;
-}
-/* Analytics-style gradient title banner for the progress page */
-.ss-analytics-banner {
-  background:linear-gradient(105deg,#5136D9 0%,#286FE8 57%,#27AFCB 100%);
-  border-radius:0 0 8px 8px;
-  padding:18px 20px 22px;
-  color:#fff;
-  margin:0 0 18px;
-}
-.ss-analytics-banner h1,.ss-analytics-banner p {color:#fff!important;margin:0!important}
-.ss-analytics-banner p {font-size:16px;margin-top:10px!important;opacity:.94}
-</style>
-""", unsafe_allow_html=True)
+def chart_style(ax) -> None:
+    is_light = st.session_state.theme == "Light"
+    ax.set_facecolor("#ffffff" if is_light else "#151d42")
+    ax.tick_params(colors="#475569" if is_light else "#cbd5e1", labelsize=8.5)
+    for sp in ax.spines.values():
+        sp.set_color("#d7e1ef" if is_light else "#334175")
+    ax.grid(axis="y", alpha=0.25)
 
 
-# Final theme + accent layer. Kept after all legacy styles to avoid conflicting rules.
-_theme_light = st.session_state.theme == 'Light'
-_accent_palettes = {
-    'Blue': ('#4F46E5', '#0EA5E9', '#A5B4FC'),
-    'Cyan': ('#0891B2', '#22D3EE', '#67E8F9'),
-    'Purple': ('#7C3AED', '#C026D3', '#C4B5FD'),
-    'Pink': ('#DB2777', '#F472B6', '#F9A8D4'),
-}
-_ac1, _ac2, _ac_soft = _accent_palettes.get(st.session_state.accent_choice, _accent_palettes['Blue'])
-if _theme_light:
-    _theme_css = f"""
-    :root {{ color-scheme:light!important; --ss-accent-1:{_ac1}; --ss-accent-2:{_ac2}; --ss-accent-soft:{_ac_soft}; }}
-    .stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],.main {{ background:#F8FAFC!important; color:#172033!important; }}
-    [data-testid="stHeader"],[data-testid="stToolbar"] {{ background:rgba(248,250,252,.92)!important; }}
-    h1,h2,h3,h4,h5,h6 {{ color:#172033!important; }}
-    p,li,label,[data-testid="stMarkdownContainer"],[data-testid="stCaptionContainer"] {{ color:#334155!important; }}
-    .stCaption,.muted {{ color:#64748B!important; }}
-    .glass-wrap::before {{ background:radial-gradient(circle,rgba(56,189,248,.35),transparent 70%)!important; }}
-    .glass-wrap::after {{ background:radial-gradient(circle,rgba(129,140,248,.28),transparent 70%)!important; }}
-    .glass {{ background:linear-gradient(135deg,#E0F2FE 0%,#DBEAFE 65%,#EDE9FE 100%)!important; border:1px solid #BFDBFE!important; box-shadow:0 12px 28px rgba(15,23,42,.06)!important; }}
-    .glass .ss-bubble {{ background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.92),rgba(99,102,241,.14))!important; }}
-    .glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b {{ color:#0F172A!important; }}
-    .eyebrow {{ color:#2563EB!important; }}
-    .panel,.tool-tile,[data-testid="stMetric"] {{ background:#FFFFFF!important; color:#1E293B!important; border:1px solid #E2E8F0!important; box-shadow:0 6px 18px rgba(15,23,42,.05)!important; }}
-    .panel h1,.panel h2,.panel h3,.panel h4,.panel b,.tool-tile b {{ color:#0F172A!important; }}
-    .panel p,.tool-tile p {{ color:#475569!important; }}
-    [data-testid="stSidebar"],[data-testid="stSidebar"]>div {{ background:linear-gradient(180deg,#F8FAFC 0%,#F1F5F9 100%)!important; border-right:1px solid #E2E8F0!important; }}
-    [data-testid="stSidebar"] .brand {{ color:#0F172A!important; }}
-    [data-testid="stSidebar"] .sidebar-label {{ color:#64748B!important; }}
-    [data-testid="stSidebar"] .profile-chip {{ background:#FFFFFF!important; border:1px solid #E2E8F0!important; color:#0F172A!important; }}
-    [data-testid="stSidebar"] .stButton>button:not([kind="primary"]) {{ background:#FFFFFF!important; color:#1E293B!important; border:1px solid #E2E8F0!important; border-radius:999px!important; box-shadow:0 6px 16px rgba(15,23,42,.05)!important; }}
-    [data-testid="stSidebar"] .stButton>button:not([kind="primary"]):hover {{ background:linear-gradient(90deg,#EFF6FF,#EEF2FF)!important; color:#0F172A!important; border-color:#93C5FD!important; transform:translateX(4px)!important; box-shadow:0 10px 22px rgba(59,130,246,.14)!important; }}
-    [data-testid="stSidebar"] .stButton>button[kind="primary"] {{ background:linear-gradient(90deg,var(--ss-accent-1),var(--ss-accent-2))!important; color:#FFFFFF!important; border-radius:999px!important; border-color:transparent!important; box-shadow:0 10px 24px rgba(37,99,235,.26)!important; }}
-    .stButton>button,.stDownloadButton>button,.stFormSubmitButton>button {{ background:linear-gradient(90deg,var(--ss-accent-1),var(--ss-accent-2))!important; color:#FFFFFF!important; border:none!important; }}
-    input,textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea,[data-baseweb="select"] input {{ background:#FFFFFF!important; color:#0F172A!important; border:1.5px solid #0F172A!important; border-radius:14px!important; }}
-    div[data-baseweb="select"]>div {{ background:#FFFFFF!important; border-color:#CBD5E1!important; color:#0F172A!important; }}
-    [data-testid="stExpander"],[data-testid="stForm"],[data-testid="stVerticalBlockBorderWrapper"]>div {{ background:#FFFFFF!important; border-color:#E2E8F0!important; }}
-    [data-testid="stAlert"] {{ background:#1E293B!important; color:#E2E8F0!important; border:1px solid #334155!important; border-radius:12px!important; }}
-    [data-testid="stAlert"] p,[data-testid="stAlert"] div {{ color:#E2E8F0!important; }}
-    [data-testid="stProgressBar"]>div {{ background:#E2E8F0!important; }}
-    [data-testid="stProgressBar"]>div>div {{ background:linear-gradient(90deg,var(--ss-accent-1),var(--ss-accent-2))!important; }}
-    .successbox {{ background:#ECFDF5!important; border:1px solid #A7F3D0!important; color:#065F46!important; }}
-    .warnbox {{ background:#FFFBEB!important; border:1px solid #FDE68A!important; color:#92400E!important; }}
-    .footer {{ color:#64748B!important; border-color:#E2E8F0!important; }}
-    """
-else:
-    _theme_css = f"""
-    :root {{ color-scheme:dark!important; --ss-accent-1:{_ac1}; --ss-accent-2:{_ac2}; --ss-accent-soft:{_ac_soft}; }}
-    .stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"] {{ background:linear-gradient(135deg,#070B1C 0%,#10152F 55%,#071426 100%)!important; color:#F8FAFC!important; }}
-    [data-testid="stSidebar"],[data-testid="stSidebar"]>div {{ background:#0B1028!important; border-right:1px solid #FFFFFF18!important; }}
-    [data-testid="stSidebar"] .brand {{ color:#FFFFFF!important; }}
-    [data-testid="stSidebar"] .sidebar-label {{ color:#A7B1CC!important; }}
-    [data-testid="stSidebar"] .profile-chip {{ background:#FFFFFF0D!important; border:1px solid #FFFFFF20!important; color:#F8FAFC!important; }}
-    [data-testid="stSidebar"] .stButton>button {{ background:transparent!important; color:#E8ECF8!important; border:1px solid transparent!important; }}
-    [data-testid="stSidebar"] .stButton>button:hover {{ background:linear-gradient(105deg,color-mix(in srgb,var(--ss-accent-1) 34%,#11152F),color-mix(in srgb,var(--ss-accent-2) 28%,#11152F))!important; color:#FFFFFF!important; border-color:#FFFFFF12!important; box-shadow:0 7px 20px color-mix(in srgb,var(--ss-accent-1) 22%,transparent)!important; transform:translateX(3px)!important; }}
-    [data-testid="stSidebar"] .stButton>button[kind="primary"] {{ background:linear-gradient(105deg,var(--ss-accent-1),var(--ss-accent-2))!important; color:#FFFFFF!important; border-color:#FFFFFF20!important; box-shadow:0 8px 24px color-mix(in srgb,var(--ss-accent-1) 38%,transparent)!important; }}
-    [data-testid="stSidebar"] .stButton>button:before {{ border-color:#AAB5D080!important; background:#FFFFFF08!important; }}
-    [data-testid="stSidebar"] .stButton>button[kind="primary"]:before {{ background:#FFFFFF!important; border:4px solid #FFFFFF40!important; box-shadow:0 0 12px #FFFFFF!important; }}
-    .glass {{ background:linear-gradient(110deg,#3922C8 0%,#2369D9 56%,#1A9BB5 100%)!important; border:1px solid #FFFFFF24!important; }}
-    .glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b {{ color:#FFFFFF!important; }}
-    .panel,.tool-tile,[data-testid="stMetric"] {{ background:#151D3D!important; color:#E7ECFA!important; border:1px solid #FFFFFF20!important; }}
-    .stButton>button,.stDownloadButton>button,.stFormSubmitButton>button {{ background:linear-gradient(105deg,var(--ss-accent-1),var(--ss-accent-2))!important; color:#FFFFFF!important; border-color:#FFFFFF20!important; }}
-    .stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover {{ filter:brightness(1.12); box-shadow:0 9px 25px color-mix(in srgb,var(--ss-accent-1) 35%,transparent)!important; }}
-    """
-st.markdown(f"<style>{_theme_css}</style>", unsafe_allow_html=True)
-
-# -------------------- Final visual polish: reference-matched themes + working accents --------------------
-# The palette is selected in Settings and applied on the next Streamlit rerun.
-_menu_css = f"""
-:root {{
-  --ss-accent-1:{_ac1}; --ss-accent-2:{_ac2}; --ss-accent-soft:{_ac_soft};
-}}
-/* Sidebar buttons: circular selector, fluid hover, vivid selected state */
-[data-testid="stSidebar"] .stButton > button {{
-  width:100%!important; min-height:2.85rem!important;
-  display:flex!important; align-items:center!important; justify-content:flex-start!important;
-  text-align:left!important; border-radius:15px!important;
-  padding:.62rem .82rem!important; margin:.12rem 0!important;
-  font-weight:650!important; letter-spacing:.005em!important;
-  transition:background .24s ease, border-color .24s ease, box-shadow .24s ease, transform .24s ease!important;
-  position:relative!important; overflow:hidden!important;
-}}
-[data-testid="stSidebar"] .stButton > button:before {{
-  content:''!important; display:inline-block!important; flex:0 0 14px!important;
-  width:14px!important; height:14px!important; box-sizing:border-box!important;
-  border-radius:50%!important; margin-right:12px!important;
-  background:transparent!important; border:1.5px solid currentColor!important;
-  opacity:.58!important; box-shadow:inset 0 0 0 2px transparent!important;
-}}
-[data-testid="stSidebar"] .stButton > button[kind="primary"]:before {{
-  background:#FFFFFF!important; border:4px solid rgba(255,255,255,.42)!important;
-  opacity:1!important; box-shadow:0 0 12px rgba(255,255,255,.95)!important;
-}}
-[data-testid="stSidebar"] .stButton > button:not([kind="primary"]):hover {{
-  transform:translateX(4px)!important;
-  border-color:color-mix(in srgb,var(--ss-accent-1) 45%,transparent)!important;
-  box-shadow:0 7px 22px color-mix(in srgb,var(--ss-accent-1) 20%,transparent)!important;
-}}
-[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
-  background:linear-gradient(105deg,var(--ss-accent-1) 0%,color-mix(in srgb,var(--ss-accent-1) 48%,var(--ss-accent-2)) 52%,var(--ss-accent-2) 100%)!important;
-  color:#FFFFFF!important; border:1px solid rgba(255,255,255,.18)!important;
-  box-shadow:0 8px 25px color-mix(in srgb,var(--ss-accent-1) 35%,transparent), inset 0 1px 0 rgba(255,255,255,.16)!important;
-}}
-[data-testid="stSidebar"] .stButton > button[kind="primary"]:hover {{
-  filter:brightness(1.08)!important; transform:translateX(2px)!important;
-  box-shadow:0 10px 30px color-mix(in srgb,var(--ss-accent-1) 42%,transparent)!important;
-}}
-/* User-requested compact sidebar spacing and floating tutor position */
-[data-testid="stSidebar"] .profile-chip {{
-  background:rgba(255,255,255,.04)!important;
-  border:1px solid rgba(148,163,184,.16)!important;
-  border-radius:14px!important; padding:10px 12px!important;
-}}
-[data-testid="stSidebar"] .stButton > button {{
-  padding:.55rem .75rem .55rem 2.15rem!important;
-  min-height:2.55rem!important; font-size:.9rem!important;
-  border-radius:12px!important;
-}}
-[data-testid="stSidebar"] .stButton > button:before {{
-  left:10px!important; width:13px!important; height:13px!important;
-}}
-[data-testid="stSidebar"] .stButton > button[kind="primary"]:after {{content:none!important;}}
-div[data-testid="stPopover"] {{top:78px!important;}}
-/* Consistent heading scale across every feature page */
-[data-testid="stMain"] h1 {{font-size:2.15rem!important;line-height:1.16!important;font-weight:800!important;letter-spacing:-.035em!important;}}
-[data-testid="stMain"] h2 {{font-size:1.55rem!important;line-height:1.25!important;font-weight:750!important;}}
-[data-testid="stMain"] h3 {{font-size:1.22rem!important;line-height:1.3!important;font-weight:750!important;}}
-.glass {{border-radius:20px!important;padding:1.35rem 1.55rem!important;}}
-.glass .eyebrow {{font-size:.70rem!important;letter-spacing:1.7px!important;font-weight:800!important;}}
-/* Keep the achievement/performance cards readable in both themes */
-[data-testid="stMain"] .ss-metric-card {{border-radius:19px!important;}}
-[data-testid="stMain"] .ss-badge-card {{border-radius:17px!important;}}
-"""
-if _theme_light:
-    _menu_css += r"""
-/* Light reference: white canvas, pale-blue sidebar, airy sky-blue banners and white cards */
-:root{color-scheme:light!important}
-.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],.main,.block-container{background:#F9FBFD!important;color:#1C2938!important}
-[data-testid="stHeader"],[data-testid="stToolbar"]{background:rgba(249,251,253,.94)!important}
-[data-testid="stSidebar"],[data-testid="stSidebar"]>div{background:#EEF4F9!important;border-right:1px solid #DCE6EF!important}
-[data-testid="stSidebar"] .brand{color:#172638!important}
-[data-testid="stSidebar"] .brand span{color:#1599BD!important}
-[data-testid="stSidebar"] .sidebar-label{color:#607487!important}
-[data-testid="stSidebar"] .profile-chip{background:#FFFFFF!important;border:1px solid #DCE5ED!important;color:#1E293B!important;box-shadow:0 3px 12px rgba(15,35,55,.045)!important}
-[data-testid="stSidebar"] .profile-chip *{color:#526579!important}
-[data-testid="stSidebar"] .stButton>button{background:#FFFFFF!important;color:#26384A!important;border:1px solid #DFE7EE!important;box-shadow:0 2px 7px rgba(20,45,70,.035)!important}
-[data-testid="stSidebar"] .stButton>button:before{border-color:#AABAC8!important;background:#FFFFFF!important}
-[data-testid="stSidebar"] .stButton>button:not([kind="primary"]):hover{background:linear-gradient(105deg,#E8F2FF,#E0F6FC)!important;color:#173B5A!important;border-color:#B9D8E9!important;box-shadow:0 8px 20px rgba(38,125,170,.14)!important}
-[data-testid="stSidebar"] .stButton>button[kind="primary"]{color:#FFFFFF!important}
-.stApp p,.stApp li,.stApp label,[data-testid="stMarkdownContainer"],[data-testid="stCaptionContainer"]{color:#35485B!important}
-[data-testid="stCaptionContainer"] p,.stCaption{color:#687B8D!important}
-.glass{background:linear-gradient(112deg,#DDF1FF 0%,#EAF7FF 52%,#D6EDFF 100%)!important;border:1px solid #C6E2F3!important;box-shadow:0 12px 28px rgba(51,99,145,.10)!important}
-.glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b{color:#14283B!important}
-.glass .eyebrow,.eyebrow{color:#245B78!important}
-.panel,.tool-tile,[data-testid="stMetric"],[data-testid="stVerticalBlockBorderWrapper"]>div{background:#FFFFFF!important;color:#26384A!important;border-color:#E0E8EF!important;box-shadow:0 5px 16px rgba(15,35,55,.045)!important}
-.panel h1,.panel h2,.panel h3,.panel h4,.panel b,.tool-tile b{color:#172638!important}
-.panel p,.tool-tile p,.muted{color:#586B7D!important}
-.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{background:linear-gradient(105deg,var(--ss-accent-1),var(--ss-accent-2))!important;color:#FFFFFF!important;border:1px solid transparent!important}
-.stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{filter:brightness(1.06)!important;box-shadow:0 8px 22px color-mix(in srgb,var(--ss-accent-1) 24%,transparent)!important}
-.stTextInput input,.stTextArea textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea,div[data-baseweb="select"]>div{background:#FFFFFF!important;color:#1E293B!important;border-color:#CFDCE7!important}
-[data-testid="stExpander"],[data-testid="stForm"],[data-testid="stChatMessage"],[data-testid="stFileUploader"]{background:#FFFFFF!important;border-color:#E0E8EF!important}
-[data-testid="stExpander"] summary,[data-testid="stExpander"] summary *{color:#26384A!important}
-[data-testid="stChatMessage"] p,[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"]{color:#35485B!important}
-[data-testid="stFileUploader"] section,[data-testid="stFileUploader"] small,[data-testid="stFileUploader"] span{color:#526579!important}
-[data-testid="stProgressBar"]>div{background:#E8EFF5!important}
-[data-testid="stProgressBar"]>div>div{background:linear-gradient(90deg,var(--ss-accent-1),var(--ss-accent-2))!important}
-[data-testid="stMain"] .ss-metric-card{background:#FFFFFF!important;border:1px solid #E0E8EF!important;box-shadow:0 5px 16px rgba(15,35,55,.055)!important}
-[data-testid="stMain"] .ss-metric-label{color:#526579!important}
-[data-testid="stMain"] .ss-metric-value{color:#172638!important}
-[data-testid="stMain"] .ss-metric-note{color:#687B8D!important}
-[data-testid="stMain"] .ss-badge-card{background:#F5F8FB!important;border:1px solid #E1E8EF!important}
-[data-testid="stMain"] .ss-badge-card.unlocked{background:linear-gradient(145deg,#EAF3FF,#E4F7FC)!important;border-color:#BBD8EB!important}
-[data-testid="stMain"] .ss-badge-name{color:#31465A!important}
-[data-testid="stMain"] .ss-badge-state{color:#718396!important}
-.footer{color:#687B8D!important;border-color:#E0E8EF!important}
-"""
-else:
-    _menu_css += r"""
-/* Dark reference: midnight navy canvas with violet-blue-cyan gradients */
-.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{background:radial-gradient(circle at 15% 10%,#162347 0%,#090D1A 55%,#060913 100%)!important;color:#EEF2FF!important}
-[data-testid="stSidebar"],[data-testid="stSidebar"]>div{background:linear-gradient(180deg,#0B1021 0%,#090D1A 100%)!important;border-right:1px solid rgba(148,163,184,.16)!important}
-.glass{background:linear-gradient(110deg,#4A2DD4 0%,#286BE2 57%,#27AFCB 100%)!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:0 14px 36px rgba(2,6,23,.35)!important}
-.glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b{color:#FFFFFF!important}
-.panel,.tool-tile,[data-testid="stMetric"]{background:#151D3D!important;color:#E7ECFA!important;border:1px solid rgba(255,255,255,.13)!important}
-[data-testid="stMain"] .ss-metric-card{background:linear-gradient(135deg,#19234C,#181F41)!important;border-color:rgba(139,157,255,.27)!important}
-[data-testid="stMain"] .ss-badge-card{background:rgba(23,27,49,.88)!important;border-color:rgba(145,157,196,.20)!important}
-[data-testid="stMain"] .ss-badge-card.unlocked{background:linear-gradient(145deg,rgba(89,73,180,.24),rgba(19,37,73,.88))!important;border-color:rgba(116,130,255,.68)!important}
-/* Requested polish for the dark-theme Overall performance metric cards */
-[data-testid="stMain"] .ss-metric-card{
-  background:linear-gradient(145deg,rgba(24,32,68,.95),rgba(18,25,54,.95))!important;
-  border:1px solid rgba(148,163,184,.22)!important;
-  border-radius:18px!important; padding:16px!important; min-height:112px!important;
-}
-[data-testid="stMain"] .ss-metric-card:hover{
-  border-color:rgba(56,189,248,.55)!important;
-  transform:translateY(-2px); transition:all .2s ease;
-}
-"""
-st.markdown(f"<style>{_menu_css}</style>", unsafe_allow_html=True)
-
-# -------------------- Indigo-Cyan Light Mode --------------------
-# This layer is applied only in Light mode; the existing page structure and
-# positions remain unchanged, and Dark mode keeps its own stylesheet.
-if st.session_state.theme == 'Light':
-    st.markdown(r'''<style>
-:root {
-  color-scheme: light only !important;
-  --ss-accent-1: #4F46E5;
-  --ss-accent-2: #0EA5E9;
-  --ss-accent-soft: #A5B4FC;
-  --ss-hero-grad: linear-gradient(100deg, #4338CA 0%, #2563EB 55%, #06B6D4 100%);
-  --ss-ink: #111827;
-  --ss-text: #334155;
-  --ss-muted: #64748B;
-  --ss-border: #D6DFEF;
-  --ss-border-strong: #C7D3E6;
-  --ss-surface: #FFFFFF;
-  --ss-canvas: #F6F8FC;
-  --ss-sidebar: #EDF1FA;
-  --ss-shadow-sm: 0 4px 12px rgba(15, 35, 55, 0.045);
-  --ss-shadow-md: 0 10px 28px rgba(15, 35, 55, 0.08);
-}
-html, body, [class*="css"] { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color-scheme: light only !important; }
-.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], .main, .block-container { background: var(--ss-canvas) !important; color: var(--ss-text) !important; }
-.block-container { max-width: 1440px; padding-top: 1.25rem; padding-bottom: 5.5rem; }
-[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"] { background: rgba(246,248,252,.94) !important; color: var(--ss-ink) !important; }
-[data-testid="stMain"] h1 { font-size: 2.15rem !important; line-height: 1.16 !important; font-weight: 800 !important; letter-spacing: -.035em !important; color: var(--ss-ink) !important; }
-[data-testid="stMain"] h2 { font-size: 1.55rem !important; line-height: 1.25 !important; font-weight: 750 !important; color: var(--ss-ink) !important; }
-[data-testid="stMain"] h3 { font-size: 1.22rem !important; line-height: 1.3 !important; font-weight: 750 !important; color: var(--ss-ink) !important; }
-h4,h5,h6 { color: var(--ss-ink) !important; }
-p,li,label,[data-testid="stMarkdownContainer"],[data-testid="stCaptionContainer"] { color: var(--ss-text) !important; }
-[data-testid="stCaptionContainer"] p,.stCaption,.muted { color: var(--ss-muted) !important; }
-a { color: var(--ss-accent-1) !important; } hr { border-color: var(--ss-border) !important; } pre,code { color: #334155 !important; }
-[data-testid="stSidebar"],[data-testid="stSidebar"] > div { background: var(--ss-sidebar) !important; border-right: 1px solid var(--ss-border) !important; padding-top: 1.1rem; }
-.brand { font: 700 1.35rem "Space Grotesk",system-ui,sans-serif; color: var(--ss-ink) !important; } .brand span { color: #0EA5E9 !important; }
-.sidebar-label { font-size: .68rem; letter-spacing: 1.8px; font-weight: 800; color: #5B6B82 !important; margin: 1rem 0 .45rem; }
-.profile-chip { background: var(--ss-surface) !important; border: 1px solid var(--ss-border) !important; border-radius: 14px !important; padding: 10px 12px !important; margin: 14px 0; color: var(--ss-ink) !important; box-shadow: var(--ss-shadow-sm) !important; }
-.profile-chip * { color: #526579 !important; }
-[data-testid="stSidebar"] .stButton > button { position: relative !important; overflow: hidden !important; width: 100% !important; min-height: 2.55rem !important; display: flex !important; align-items: center !important; justify-content: flex-start !important; text-align: left !important; padding: .55rem .75rem .55rem 2.15rem !important; margin: .12rem 0 !important; border-radius: 12px !important; background: var(--ss-surface) !important; border: 1px solid var(--ss-border) !important; color: #26384A !important; font-weight: 650 !important; font-size: .9rem !important; box-shadow: 0 2px 7px rgba(20,45,70,.035) !important; transition: background .2s ease,border-color .2s ease,box-shadow .2s ease,transform .2s ease !important; }
-[data-testid="stSidebar"] .stButton > button::before { content: "" !important; position: absolute !important; left: 10px !important; top: 50% !important; transform: translateY(-50%) !important; width: 13px !important; height: 13px !important; box-sizing: border-box !important; border-radius: 50% !important; border: 1.5px solid #9FB0C4 !important; background: var(--ss-surface) !important; }
-[data-testid="stSidebar"] .stButton > button:not([kind="primary"]):hover { background: linear-gradient(105deg,#E8F2FF,#E0F6FC) !important; color: #173B5A !important; border-color: #B9D8E9 !important; transform: translateX(4px) !important; box-shadow: 0 8px 20px rgba(38,125,170,.14) !important; }
-[data-testid="stSidebar"] .stButton > button[kind="primary"] { background: linear-gradient(105deg,var(--ss-accent-1),var(--ss-accent-2)) !important; color: #FFF !important; border: 1px solid rgba(255,255,255,.22) !important; box-shadow: 0 8px 24px rgba(37,99,235,.28) !important; }
-[data-testid="stSidebar"] .stButton > button[kind="primary"]::before { background: #FFF !important; border: 4px solid rgba(255,255,255,.45) !important; box-shadow: 0 0 12px rgba(255,255,255,.95) !important; }
-[data-testid="stSidebar"] .stButton > button[kind="primary"]::after { content: none !important; }
-.stButton > button,.stDownloadButton > button,.stFormSubmitButton > button,.stLinkButton > a { border-radius: 12px !important; background: linear-gradient(105deg,var(--ss-accent-1),var(--ss-accent-2)) !important; color: #FFF !important; border: 1px solid transparent !important; font-weight: 700 !important; transition: all .2s ease !important; }
-.stButton > button:hover,.stDownloadButton > button:hover,.stFormSubmitButton > button:hover,.stLinkButton > a:hover { filter: brightness(1.06) !important; transform: translateY(-2px); box-shadow: 0 8px 22px rgba(79,70,229,.24) !important; }
-[data-baseweb="input"],[data-baseweb="base-input"],[data-baseweb="textarea"],[data-baseweb="select"] > div,[data-testid="stDateInput"] > div > div,[data-testid="stTimeInput"] > div > div { background: var(--ss-surface) !important; border: 1px solid var(--ss-border-strong) !important; border-radius: 12px !important; box-shadow: none !important; }
-[data-baseweb="input"] > div,[data-baseweb="textarea"] > div,[data-baseweb="select"] > div > div { background: transparent !important; border: none !important; }
-[data-baseweb="input"]:focus-within,[data-baseweb="base-input"]:focus-within,[data-baseweb="textarea"]:focus-within,[data-baseweb="select"] > div:focus-within { border-color: var(--ss-accent-1) !important; box-shadow: 0 0 0 3px rgba(79,70,229,.14) !important; }
-input,textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea,[data-baseweb="select"] input,[data-baseweb="select"] span { background: transparent !important; color: #1E293B !important; caret-color: var(--ss-accent-1) !important; }
-input::placeholder,textarea::placeholder { color: #94A3B8 !important; opacity: 1 !important; }
-[data-baseweb="select"] svg,[data-testid="stNumberInput"] button { color: #475569 !important; fill: #475569 !important; background: var(--ss-surface) !important; }
-[data-baseweb="popover"],[data-baseweb="popover"] > div,[data-baseweb="menu"],[role="listbox"],[data-testid="stPopover"] [data-testid="stPopoverContent"],[data-testid="stDialog"] > div { background: var(--ss-surface) !important; color: #1E293B !important; border: 1px solid var(--ss-border) !important; border-radius: 14px !important; box-shadow: var(--ss-shadow-md) !important; }
-[role="option"],[role="menuitem"],[data-baseweb="menu"] li { background: var(--ss-surface) !important; color: #334155 !important; }
-[role="option"]:hover,[role="option"][aria-selected="true"],[role="menuitem"]:hover,[data-baseweb="menu"] li:hover { background: var(--ss-sidebar) !important; color: var(--ss-ink) !important; }
-[data-testid="stBottom"],[data-testid="stBottom"] > div,[data-testid="stChatInput"],[data-testid="stChatInput"] > div,[data-testid="stChatInputContainer"] { background: var(--ss-canvas) !important; border-top: 1px solid var(--ss-border) !important; }
-[data-testid="stChatInput"] [data-baseweb="textarea"],[data-testid="stChatInput"] [data-baseweb="base-input"] { background: var(--ss-surface) !important; border: 1px solid var(--ss-border-strong) !important; border-radius: 14px !important; }
-[data-testid="stChatInputSubmitButton"],[data-testid="stChatInput"] button { background: linear-gradient(105deg,var(--ss-accent-1),var(--ss-accent-2)) !important; color: #FFF !important; border: none !important; border-radius: 10px !important; }
-[data-testid="stAlert"],[data-testid="stAlert"] > div { background: #EFF6FF !important; border: 1px solid #BFDBFE !important; border-radius: 13px !important; color: #1E3A8A !important; }
-[data-testid="stAlert"] p,[data-testid="stAlert"] span,[data-testid="stAlert"] svg { color: #1E3A8A !important; fill: #1E3A8A !important; }
-[data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stToggle"] label,[data-testid="stMultiSelect"] label,[data-testid="stSelectbox"] label,[data-testid="stSlider"] label,[data-testid="stDateInput"] label,[data-testid="stTimeInput"] label,[data-testid="stNumberInput"] label { color: #334155 !important; }
-[data-testid="stExpander"],[data-testid="stForm"],[data-testid="stVerticalBlockBorderWrapper"] > div,[data-testid="stChatMessage"],[data-testid="stFileUploader"] { background: var(--ss-surface) !important; border-color: var(--ss-border) !important; border-radius: 15px !important; }
-[data-testid="stExpander"] summary,[data-testid="stExpander"] summary * { color: #26384A !important; }
-[data-testid="stFileUploader"] section,[data-testid="stFileUploader"] small,[data-testid="stFileUploader"] span { color: #526579 !important; }
-[data-testid="stMetric"],[data-testid="stMetric"] > div { background: var(--ss-surface) !important; border-color: var(--ss-border) !important; border-radius: 14px !important; box-shadow: var(--ss-shadow-sm) !important; }
-[data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"] { color: var(--ss-ink) !important; }
-[data-testid="stDataFrame"],[data-testid="stTable"],[data-testid="stDataEditor"] { background: var(--ss-surface) !important; color: #334155 !important; }
-[data-testid="stCodeBlock"],[data-testid="stCode"] { background: #F1F5F9 !important; color: #1E293B !important; border: 1px solid #E2E8F0 !important; }
-[data-testid="stTabs"] button { color: #64748B !important; }
-[data-testid="stTabs"] button[aria-selected="true"] { color: var(--ss-accent-1) !important; border-bottom-color: var(--ss-accent-1) !important; }
-[data-testid="stProgressBar"] > div { background: #E4ECF5 !important; }
-[data-testid="stProgressBar"] > div > div { background: linear-gradient(90deg,var(--ss-accent-1),var(--ss-accent-2)) !important; }
-.glass { background: var(--ss-hero-grad) !important; border: 1px solid rgba(255,255,255,.22) !important; border-radius: 20px !important; padding: 1.35rem 1.55rem !important; box-shadow: 0 12px 28px rgba(37,99,235,.16) !important; }
-.glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b { color: #FFF !important; }
-.eyebrow { font-size: .7rem !important; letter-spacing: 1.7px !important; font-weight: 800 !important; color: rgba(255,255,255,.9) !important; }
-.panel,.tool-tile { background: var(--ss-surface) !important; color: #26384A !important; border: 1px solid var(--ss-border) !important; border-radius: 18px !important; padding: 1.1rem 1.2rem; box-shadow: var(--ss-shadow-sm) !important; transition: all .22s ease; }
-.panel:hover,.tool-tile:hover { border-color: #B9D8E9 !important; transform: translateY(-2px); }
-.tool-tile { min-height: 132px; }
-.panel h1,.panel h2,.panel h3,.panel h4,.panel b,.tool-tile b { color: var(--ss-ink) !important; }
-.panel p,.tool-tile p { color: #586B7D !important; }
-.successbox { background: #ECFDF5 !important; border: 1px solid #A7F3D0 !important; border-radius: 13px; padding: 12px; color: #065F46 !important; }
-.warnbox { background: #FFFBEB !important; border: 1px solid #FDE68A !important; border-radius: 13px; padding: 12px; color: #92400E !important; }
-.successbox *,.warnbox * { color: inherit !important; }
-.ss-metric-card { background: var(--ss-surface) !important; border: 1px solid var(--ss-border) !important; border-radius: 19px !important; padding: 18px 16px; min-height: 122px; display: flex; align-items: center; gap: 15px; box-shadow: 0 5px 16px rgba(15,35,55,.055) !important; margin-bottom: 10px; }
-.ss-metric-icon { width: 66px; height: 66px; min-width: 66px; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 30px; background: linear-gradient(135deg,var(--ss-accent-1),var(--ss-accent-2)); box-shadow: 0 6px 18px rgba(79,70,229,.24); }
-.ss-metric-label { color: #526579 !important; font-size: 12px; font-weight: 800; letter-spacing: .55px; text-transform: uppercase; margin-bottom: 5px; }
-.ss-metric-value { color: var(--ss-ink) !important; font-size: 25px; font-weight: 800; line-height: 1.1; }
-.ss-metric-note { color: var(--ss-muted) !important; font-size: 13px; margin-top: 5px; }
-.ss-badge-card { border-radius: 17px !important; padding: 15px 7px 13px; text-align: center; min-height: 112px; background: var(--ss-sidebar) !important; border: 1px solid var(--ss-border) !important; box-shadow: 0 4px 12px rgba(15,35,55,.04); }
-.ss-badge-card.unlocked { background: linear-gradient(145deg,#EAF3FF,#E4F7FC) !important; border-color: #BBD8EB !important; }
-.ss-badge-icon { font-size: 29px; margin-bottom: 8px; filter: grayscale(1); opacity: .48; }
-.ss-badge-card.unlocked .ss-badge-icon { filter: none; opacity: 1; }
-.ss-badge-name { color: #31465A !important; font-weight: 750; font-size: 12px; line-height: 1.25; }
-.ss-badge-state { color: #718396 !important; font-size: 10px; margin-top: 5px; }
-.footer { text-align: center; color: var(--ss-muted) !important; border-top: 1px solid var(--ss-border) !important; padding: 1.5rem; margin-top: 3rem; font-size: .82rem; }
-/* Preserve the existing floating tutor position and make its surface match the accent. */
-div[data-testid="stPopover"] { position: fixed !important; right: 22px !important; top: 78px !important; bottom: auto !important; z-index: 99999 !important; width: 54px !important; pointer-events: auto !important; }
-div[data-testid="stPopover"] button { position: relative !important; z-index: 100000 !important; pointer-events: auto !important; width: 54px !important; height: 54px !important; min-width: 54px !important; border-radius: 50% !important; padding: 0 !important; font-size: 23px !important; background: linear-gradient(135deg,#4338CA,#0EA5E9) !important; color: #FFF !important; border: 1px solid rgba(255,255,255,.7) !important; box-shadow: 0 8px 28px rgba(15,35,55,.18) !important; }
-@media (max-width:700px) { .block-container { padding-left: 1rem; padding-right: 1rem; } div[data-testid="stPopover"] { right: 12px !important; top: 58px !important; } }
-</style>''', unsafe_allow_html=True)
-
+# -------------------- Sidebar --------------------
 menu_items = [
     ("🏠", "Dashboard"),
     ("🤖", "AI Study Assistant"),
@@ -849,845 +927,547 @@ menu_items = [
     ("📅", "Study Planner"),
     ("⏱️", "Focus Mode"),
 ]
-all_pages = [label for _, label in menu_items] + [
-    "Student Profile", "My Performance & Analytics", "Settings"]
+all_pages = [label for _, label in menu_items] + ["Student Profile", "My Performance & Analytics", "Settings"]
 if st.session_state.page not in all_pages:
     st.session_state.page = "Dashboard"
 
 with st.sidebar:
-    st.markdown('<div class="brand">🎓 SmartStudy <span>AI</span></div><div style="font-size:.78rem;color:#A5B4FC">Intelligent learning platform</div>',unsafe_allow_html=True)
-    st.markdown(f'<div class="profile-chip"><b>👩‍🎓 {st.session_state.full_name}</b><br><span style="font-size:.78rem;color:#A5B4FC">University Student</span></div>',unsafe_allow_html=True)
-    st.markdown('<div class="sidebar-label">YOUR WORKSPACE</div>',unsafe_allow_html=True)
+    st.markdown('<div class="brand">🎓 SmartStudy <span>AI</span></div>', unsafe_allow_html=True)
+    st.caption("Intelligent learning platform")
+    st.markdown(
+        f'<div class="profile-chip"><b>👩‍🎓 {esc(st.session_state.full_name)}</b>'
+        f'<small>@{esc(st.session_state.username)} · University Student</small></div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown('<div class="sidebar-label">MENU</div>', unsafe_allow_html=True)
     for icon, label in menu_items:
-        if st.button(f"{icon}  {label}", key="nav_"+label, use_container_width=True,
-                     type="primary" if st.session_state.page==label else "secondary"):
-            st.session_state.page=label
+        if st.button(
+            f"{icon}  {label}",
+            key=f"nav_{label}",
+            use_container_width=True,
+            type="primary" if st.session_state.page == label else "secondary",
+        ):
+            st.session_state.page = label
             st.rerun()
-    if st.button("📊  My Progress",key="nav_MyProgress",use_container_width=True,
-                 type="primary" if st.session_state.page=="My Performance & Analytics" else "secondary"):
-        st.session_state.page="My Performance & Analytics"
+    if st.button(
+        "📊  My Progress",
+        key="nav_progress",
+        use_container_width=True,
+        type="primary" if st.session_state.page == "My Performance & Analytics" else "secondary",
+    ):
+        st.session_state.page = "My Performance & Analytics"
         st.rerun()
-    if st.button("👤  Student Profile",key="nav_Profile",use_container_width=True,
-                 type="primary" if st.session_state.page=="Student Profile" else "secondary"):
-        st.session_state.page="Student Profile"
+    if st.button(
+        "👤  Student Profile",
+        key="nav_profile",
+        use_container_width=True,
+        type="primary" if st.session_state.page == "Student Profile" else "secondary",
+    ):
+        st.session_state.page = "Student Profile"
         st.rerun()
-    st.markdown('---')
-    if st.button("⚙️  Settings",key="nav_Settings",use_container_width=True,
-                 type="primary" if st.session_state.page=="Settings" else "secondary"):
-        st.session_state.page="Settings"
+    st.divider()
+    if st.button(
+        "⚙️  Settings",
+        key="nav_settings",
+        use_container_width=True,
+        type="primary" if st.session_state.page == "Settings" else "secondary",
+    ):
+        st.session_state.page = "Settings"
         st.rerun()
-    if st.button('↪ Log out',key='sidebar_logout',use_container_width=True):
-        st.session_state.logged=False
-        st.session_state.auth_mode='Login'
+    if st.button("↪ Log out", key="sidebar_logout", use_container_width=True):
+        st.session_state.logged = False
+        st.session_state.auth_mode = "Login"
         st.rerun()
 
-page=st.session_state.page
+page = st.session_state.page
 if page in ("Question Bank", "Quiz Generator", "Exam Paper Generator"):
     page = "Practice & Exams"
     st.session_state.page = page
 
-# -------------------- Dashboard --------------------
-if page=='Dashboard':
+# -------------------- Pages --------------------
+if page == "Dashboard":
     first_name = st.session_state.full_name.split()[0]
-    page_header(f'Welcome back, {first_name}!', 'Here is your learning overview — every number updates from your recorded activity.', '🏠')
+    page_header(f"Welcome back, {first_name}!", "Your learning overview — every number updates from your recorded activity.", "🏠")
 
-    dashboard_study, dashboard_quizzes = load_progress(st.session_state.username)
-    total_minutes = sum(int(row[1]) for row in dashboard_study)
-    total_quiz_attempts = len(dashboard_quizzes)
-    valid_quizzes = [r for r in dashboard_quizzes if int(r[2]) > 0]
-    total_marks = sum(int(r[1]) for r in valid_quizzes)
-    total_possible = sum(int(r[2]) for r in valid_quizzes)
-    average_pct = (100 * total_marks / total_possible) if total_possible else None
-
-    # Use dates from saved study sessions and quiz records, not guessed activity.
-    active_dates = {str(r[0]) for r in dashboard_study}
-    active_dates.update(str(r[3]) for r in dashboard_quizzes)
-    today = date.today()
-    cursor_day = today if today.isoformat() in active_dates else today - timedelta(days=1)
-    active_streak = 0
-    while cursor_day.isoformat() in active_dates:
-        active_streak += 1
-        cursor_day -= timedelta(days=1)
+    study_rows, quiz_rows = load_progress(st.session_state.username)
+    total_minutes = sum(int(r[1]) for r in study_rows)
+    valid_quizzes = [r for r in quiz_rows if int(r[2]) > 0]
+    avg_pct = (100 * sum(int(r[1]) for r in valid_quizzes) / sum(int(r[2]) for r in valid_quizzes)) if valid_quizzes else None
+    active_streak = compute_streak(study_rows, quiz_rows)
 
     subject_scores = defaultdict(list)
-    for topic_value, score_value, total_value, _ in valid_quizzes:
-        if total_value:
-            subject_scores[str(topic_value)].append(100 * int(score_value) / int(total_value))
-    subject_averages = {k: sum(v) / len(v) for k, v in subject_scores.items()}
-    strongest_subject = max(subject_averages, key=subject_averages.get) if subject_averages else '—'
-    weakest_subject = min(subject_averages, key=subject_averages.get) if subject_averages else '—'
+    for topic_v, score_v, total_v, _ in valid_quizzes:
+        subject_scores[str(topic_v)].append(100 * int(score_v) / int(total_v))
+    subj_avg = {k: sum(v) / len(v) for k, v in subject_scores.items()}
+    strongest = max(subj_avg, key=subj_avg.get) if subj_avg else "—"
+    weakest = min(subj_avg, key=subj_avg.get) if subj_avg else "—"
 
-    notes_uploaded = st.session_state.get('uploaded_pdf_names', set())
-    notes_count = len(notes_uploaded)
-    # XP is awarded only for recorded activity: 5 per completed focus session and
-    # 10 per submitted quiz. It is intentionally transparent and deterministic.
-    xp = len(dashboard_study) * 5 + total_quiz_attempts * 10
+    notes_count = len(st.session_state.uploaded_pdf_names)
+    xp = len(study_rows) * 5 + len(quiz_rows) * 10
     level = xp // 60 + 1
-    xp_into_level = xp % 60
-    xp_to_next = 60 - xp_into_level
+    xp_to_next = 60 - (xp % 60)
 
-    st.markdown("""
-    <style>
-    .ss-metric-card {
-        background: linear-gradient(135deg, rgba(25,35,76,.96), rgba(24,31,65,.96));
-        border: 1px solid rgba(139,157,255,.27);
-        border-radius: 20px;
-        padding: 18px 16px;
-        min-height: 122px;
-        display: flex;
-        align-items: center;
-        gap: 15px;
-        box-shadow: 0 8px 24px rgba(4,8,25,.18);
-        margin-bottom: 10px;
-    }
-    .ss-metric-icon {
-        width: 66px; height: 66px; min-width: 66px;
-        border-radius: 18px;
-        display:flex; align-items:center; justify-content:center;
-        font-size: 30px;
-        background: linear-gradient(135deg,#7357ff,#20b9df);
-        box-shadow: 0 0 22px rgba(83,112,255,.28);
-    }
-    .ss-metric-label {
-        color:#c5cbea; font-size:12px; font-weight:800;
-        letter-spacing:.55px; text-transform:uppercase;
-        margin-bottom:5px;
-    }
-    .ss-metric-value { color:#f7f8ff; font-size:25px; font-weight:800; line-height:1.1; }
-    .ss-metric-note { color:#c3cbe3; font-size:13px; margin-top:5px; }
-    .ss-badge-card {
-        border-radius:17px; padding:15px 7px 13px; text-align:center;
-        min-height:112px; background:rgba(23,27,49,.88);
-        border:1px solid rgba(145,157,196,.20);
-        box-shadow:0 7px 20px rgba(3,7,22,.14);
-    }
-    .ss-badge-card.unlocked {
-        border-color:rgba(116,130,255,.68);
-        background:linear-gradient(145deg,rgba(89,73,180,.24),rgba(19,37,73,.88));
-        box-shadow:0 0 18px rgba(95,110,255,.12);
-    }
-    .ss-badge-icon { font-size:29px; margin-bottom:8px; filter:grayscale(1); opacity:.48; }
-    .ss-badge-card.unlocked .ss-badge-icon { filter:none; opacity:1; }
-    .ss-badge-name { color:#e7eafa; font-weight:750; font-size:12px; line-height:1.25; }
-    .ss-badge-state { color:#aab5d2; font-size:10px; margin-top:5px; }
-    </style>
-    """, unsafe_allow_html=True)
-
-    st.markdown('### 📊 Overall performance')
-    metric_data = [
-        ('📊', 'Overall performance', f'{average_pct:.1f}%' if average_pct is not None else '—', 'average quiz marks'),
-        ('📝', 'Quizzes attempted', str(total_quiz_attempts), 'total attempts'),
-        ('📄', 'Notes uploaded', str(notes_count), 'PDF notes · this session'),
-        ('⏱️', 'Study hours', f'{total_minutes / 60:.1f}', 'focus + quizzes'),
-        ('🔥', 'Study streak', f'{active_streak} days', 'consecutive active days'),
-        ('💪', 'Strongest subject', strongest_subject, 'best average quiz score'),
-        ('🎯', 'Weakest subject', weakest_subject, 'area to practise next'),
-        ('🏅', f'Level {level}', f'{xp} XP', f'next at {xp + xp_to_next} XP'),
+    metric_cards = [
+        ("📊", "Overall performance", f"{avg_pct:.1f}%" if avg_pct is not None else "—", "average quiz marks"),
+        ("📝", "Quizzes attempted", str(len(quiz_rows)), "total attempts"),
+        ("📄", "Notes uploaded", str(notes_count), "PDF notes · this session"),
+        ("⏱️", "Study hours", f"{total_minutes / 60:.1f}", "focus + quizzes"),
+        ("🔥", "Study streak", f"{active_streak} days", "consecutive active days"),
+        ("💪", "Strongest subject", strongest, "best average quiz score"),
+        ("🎯", "Weakest subject", weakest, "area to practise next"),
+        ("🏅", f"Level {level}", f"{xp} XP", f"next at {xp + xp_to_next} XP"),
     ]
-    for row_start in (0, 4):
-        metric_cols = st.columns(4)
-        for col, (metric_icon, metric_label, metric_value, metric_note) in zip(metric_cols, metric_data[row_start:row_start+4]):
-            with col:
-                st.markdown(
-                    f'<div class="ss-metric-card"><div class="ss-metric-icon">{metric_icon}</div>'
-                    f'<div><div class="ss-metric-label">{metric_label}</div>'
-                    f'<div class="ss-metric-value">{metric_value}</div>'
-                    f'<div class="ss-metric-note">{metric_note}</div></div></div>',
-                    unsafe_allow_html=True
-                )
+    for start in (0, 4):
+        cols = st.columns(4)
+        for col, (ic, lbl, val, note) in zip(cols, metric_cards[start : start + 4]):
+            col.markdown(
+                f'<div class="ss-metric-card"><div class="ss-metric-icon">{ic}</div>'
+                f'<div><div class="ss-metric-label">{esc(lbl)}</div>'
+                f'<div class="ss-metric-value">{esc(val)}</div>'
+                f'<div class="ss-metric-note">{esc(note)}</div></div></div>',
+                unsafe_allow_html=True,
+            )
 
-    st.markdown('### 🎯 Target progress')
-    current_average = average_pct if average_pct is not None else 0.0
-    st.caption(f'Current average {current_average:.1f}% · target 80%')
-    st.progress(min(current_average / 80, 1.0))
-    st.caption(f'{max(0, 80-current_average):.1f} percentage points to your 80% target.' if current_average < 80 else 'You have reached your 80% target. Keep it up!')
+    st.markdown("### 🎯 Target progress")
+    cur_avg = avg_pct if avg_pct is not None else 0.0
+    st.caption(f"Current average {cur_avg:.1f}% · target 80%")
+    st.progress(min(cur_avg / 80.0, 1.0))
 
-    st.markdown('### 🤖 AI daily recommendation')
-    if not dashboard_quizzes and not notes_count:
-        recommendation = 'Upload your notes in **PDF Notes Reader**, revise them, then use **Practice & Exams** to test your knowledge. Your results will help personalise future recommendations.'
-    elif weakest_subject != '—' and weakest_subject != strongest_subject:
-        recommendation = f'Give **{weakest_subject}** some extra attention today. Review one topic, then complete a short practice quiz and compare your result.'
-    elif average_pct is not None and average_pct < 80:
-        recommendation = 'Review the questions you missed, revise the underlying concepts, and try another short practice set.'
+    st.markdown("### 🤖 AI daily recommendation")
+    if not quiz_rows and not notes_count:
+        rec = "Upload notes in **PDF Notes Reader**, revise them, then test yourself in **Practice & Exams**."
+    elif weakest != "—" and weakest != strongest:
+        rec = f"Give **{weakest}** extra attention today — review one concept, then run a short quiz."
     else:
-        recommendation = 'Keep your momentum: revise one topic, practise active recall, and record a focus session so your progress stays up to date.'
-    st.info(recommendation)
-    st.caption('A useful daily goal is around 2 hours of focused study, adjusted to your schedule.')
+        rec = "Keep your momentum: revise one topic, use active recall, and log a focus session."
+    st.info(rec)
 
-    left_plan, right_recent = st.columns(2)
-    with left_plan:
+    c_left, c_right = st.columns(2)
+    with c_left:
         st.markdown("### 📅 Today's study plan")
         if st.session_state.assignments:
             for item in st.session_state.assignments:
-                marker = '✅' if item.get('done') else '⬜'
-                st.write(f"{marker} **{item.get('subject','General')}** — {item.get('title','Assignment')}")
+                mark = "✅" if item.get("done") else "⬜"
+                st.write(f"{mark} **{item.get('subject', 'General')}** — {item.get('title', 'Assignment')}")
         else:
-            st.caption('No tasks for today. Open Study Planner to build a timetable, or add an assignment below.')
-            if st.button('Open Study Planner', key='dashboard_open_planner', use_container_width=True):
-                st.session_state.page = 'Study Planner'
-                st.rerun()
-    with right_recent:
-        st.markdown('### 🕘 Recent quiz results')
-        if dashboard_quizzes:
-            for topic_value, score_value, total_value, result_date in reversed(dashboard_quizzes[-5:]):
-                pct = round(100 * int(score_value) / int(total_value)) if int(total_value) else 0
-                st.write(f'**{topic_value}** · {score_value}/{total_value} ({pct}%) · {result_date}')
+            st.caption("No tasks added yet. Add assignments below or open Study Planner.")
+    with c_right:
+        st.markdown("### 🕘 Recent quiz results")
+        if quiz_rows:
+            for topic_v, score_v, total_v, d_v in reversed(quiz_rows[-5:]):
+                pct = round(100 * int(score_v) / int(total_v)) if int(total_v) else 0
+                st.write(f"**{topic_v}** · {score_v}/{total_v} ({pct}%) · {d_v}")
         else:
-            st.caption('No quizzes yet — take your first one in Practice & Exams.')
-            if st.button('Start practising', key='dashboard_start_practice', use_container_width=True):
-                st.session_state.page = 'Practice & Exams'
-                st.rerun()
+            st.caption("No quizzes recorded yet.")
 
-    st.markdown('### 🏅 Achievement badges')
-    achievements = [
-        ('🎯', 'First Quiz', total_quiz_attempts >= 1),
-        ('💯', 'Perfect Score', any(int(r[1]) == int(r[2]) and int(r[2]) > 0 for r in valid_quizzes)),
-        ('🔥', '7-Day Streak', active_streak >= 7),
-        ('📚', 'Study Master', total_minutes >= 600),
-        ('🏆', 'Quiz Champion', total_quiz_attempts >= 10),
-        ('🧠', 'Revision Expert', notes_count >= 1 and total_quiz_attempts >= 1),
-        ('⭐', 'Top Performer', average_pct is not None and average_pct >= 90),
-        ('📅', 'Consistent Learner', active_streak >= 3),
+    st.markdown("### 🏅 Achievement badges")
+    badges = [
+        ("🎯", "First Quiz", len(quiz_rows) >= 1),
+        ("💯", "Perfect Score", any(int(r[1]) == int(r[2]) and int(r[2]) > 0 for r in valid_quizzes)),
+        ("🔥", "7-Day Streak", active_streak >= 7),
+        ("📚", "Study Master", total_minutes >= 600),
+        ("🏆", "Quiz Champion", len(quiz_rows) >= 10),
+        ("🧠", "Revision Expert", notes_count >= 1 and len(quiz_rows) >= 1),
+        ("⭐", "Top Performer", avg_pct is not None and avg_pct >= 90),
+        ("📅", "Consistent Learner", active_streak >= 3),
     ]
-    badge_cols = st.columns(8)
-    for col, (badge_icon, badge_name, earned) in zip(badge_cols, achievements):
-        with col:
-            state_class = 'unlocked' if earned else ''
-            label = 'Unlocked' if earned else 'Locked'
-            st.markdown(
-                f'<div class="ss-badge-card {state_class}">'
-                f'<div class="ss-badge-icon">{badge_icon}</div>'
-                f'<div class="ss-badge-name">{badge_name}</div>'
-                f'<div class="ss-badge-state">{label}</div></div>',
-                unsafe_allow_html=True
-            )
+    bcols = st.columns(8)
+    for col, (ic, name, ok) in zip(bcols, badges):
+        col.markdown(
+            f'<div class="ss-badge-card {"unlocked" if ok else ""}">'
+            f'<div class="ss-badge-icon">{ic}</div>'
+            f'<div class="ss-badge-name">{esc(name)}</div>'
+            f'<div class="ss-badge-state">{"Unlocked" if ok else "Locked"}</div></div>',
+            unsafe_allow_html=True,
+        )
 
-    st.markdown('### 📝 Assignments')
-    if st.session_state.assignments:
-        for i, a in enumerate(st.session_state.assignments):
-            left, right = st.columns([5, 1])
-            left.markdown(f"**{a['subject']}** · {a['title']}  \n<small>{a.get('due') or 'No due date'}</small>", unsafe_allow_html=True)
-            if a.get('done'):
-                right.caption('Completed')
-            elif right.button('Done', key=f'dashboard_done_{i}'):
-                st.session_state.assignments[i]['done'] = True
-                record_activity()
-                st.rerun()
-    else:
-        st.caption('No assignments added yet.')
-    with st.expander('＋ Add an assignment'):
-        with st.form('add_assignment'):
-            sub = st.text_input('Subject')
-            title = st.text_input('Assignment title')
-            due = st.text_input('Due date (optional)', placeholder='e.g. 24 December')
-            ok = st.form_submit_button('Add assignment')
-        if ok:
-            if sub.strip() and title.strip():
-                st.session_state.assignments.append({'subject': sub.strip(), 'title': title.strip(), 'due': due.strip() or 'Not set', 'done': False})
-                st.success('Assignment added.')
-                st.rerun()
-            else:
-                st.warning('Enter both a subject and assignment title.')
+    st.markdown("### 📝 Assignments")
+    for i, a in enumerate(st.session_state.assignments):
+        l, r = st.columns([5, 1])
+        l.markdown(f"**{esc(a['subject'])}** · {esc(a['title'])}  \n<small class='muted'>{esc(a.get('due') or 'No due date')}</small>", unsafe_allow_html=True)
+        if a.get("done"):
+            r.caption("Completed")
+        elif r.button("Done", key=f"dash_done_{i}"):
+            st.session_state.assignments[i]["done"] = True
+            record_activity()
+            st.rerun()
+    with st.expander("＋ Add an assignment"):
+        with st.form("add_assignment"):
+            sub = st.text_input("Subject")
+            title = st.text_input("Assignment title")
+            due = st.text_input("Due date (optional)", placeholder="e.g. 24 December")
+            if st.form_submit_button("Add assignment"):
+                if sub.strip() and title.strip():
+                    st.session_state.assignments.append(
+                        {"subject": sub.strip(), "title": title.strip(), "due": due.strip() or "Not set", "done": False}
+                    )
+                    st.rerun()
+                else:
+                    st.warning("Enter both a subject and assignment title.")
 
-    st.markdown('### More study tools')
-    st.caption('All your study tools remain available in the left menu.')
-# -------------------- Student profile --------------------
-elif page=='Student Profile':
-    page_header('Student Profile','Manage your learning identity and study preferences.','👤')
+elif page == "Student Profile":
+    page_header("Student Profile", "Manage your learning identity and study preferences.", "👤")
     with st.container(border=True):
-        st.text_input('Full name',value=st.session_state.full_name,disabled=True);st.text_input('Username',value=st.session_state.username,disabled=True)
-        st.info('Your account is stored in the app database. Passwords are stored as salted PBKDF2 hashes.')
-    st.markdown('### Learning snapshot')
-    profile_study,profile_quizzes=load_progress(st.session_state.username)
-    profile_minutes=sum(int(row[1]) for row in profile_study)
-    x,y,z=st.columns(3);x.metric('Activities',st.session_state.activities);y.metric('Quiz attempts',len(profile_quizzes));z.metric('Focus minutes',profile_minutes)
+        st.text_input("Full name", value=st.session_state.full_name, disabled=True)
+        st.text_input("Username", value=st.session_state.username, disabled=True)
+        st.info("Passwords are stored as salted PBKDF2 hashes in SQLite.")
+    study_rows, quiz_rows = load_progress(st.session_state.username)
+    x, y, z = st.columns(3)
+    x.metric("Activities", st.session_state.activities)
+    y.metric("Quiz attempts", len(quiz_rows))
+    z.metric("Focus minutes", sum(int(r[1]) for r in study_rows))
 
-# -------------------- Add Pictures --------------------
-elif page=='Add Pictures':
-    page_header('Add Pictures','Build your own study picture library with uploaded images and properly attributed educational pictures.','🖼️')
-    st.markdown('### 🔎 Find educational pictures')
-    st.caption('Search Wikimedia Commons. Each result shows its author, licence and original source before you add it to your library.')
-    picture_query = st.text_input('What picture are you looking for?', key='standalone_picture_query', placeholder='e.g. cell structure, photosynthesis, computer network topology')
-    if st.button('Search pictures', key='standalone_picture_search', use_container_width=True):
-        if not picture_query.strip():
-            st.warning('Enter a topic or picture description first.')
+elif page == "Add Pictures":
+    page_header("Add Pictures", "Build your study picture library with uploads and attributed Wikimedia Commons images.", "🖼️")
+    q = st.text_input("Search educational pictures", placeholder="e.g. cell structure, network topology")
+    if st.button("Search pictures", use_container_width=True):
+        if not q.strip():
+            st.warning("Enter a search phrase first.")
         else:
             try:
-                with st.spinner('Searching for pictures…'):
-                    st.session_state.standalone_picture_results = search_commons_images(picture_query.strip(), limit=12)
-                    st.session_state.standalone_picture_term = picture_query.strip()
-                if not st.session_state.standalone_picture_results:
-                    st.info('No matching pictures were found. Try a different search phrase.')
+                with st.spinner("Searching Wikimedia Commons..."):
+                    st.session_state.pic_results = search_commons_images(q.strip(), limit=10)
             except Exception as e:
-                st.warning('Picture search is temporarily unavailable. Please try again. Details: ' + str(e)[:180])
+                st.warning(f"Picture search failed: {e}")
+    for i, item in enumerate(st.session_state.get("pic_results") or []):
+        with st.container(border=True):
+            c1, c2 = st.columns([1, 2])
+            c1.image(item["image"], caption=item["title"], use_container_width=True)
+            c2.markdown(f"**{esc(item['title'])}**")
+            c2.caption(f"Author: {item['artist']} · Licence: {item['license']}")
+            c2.markdown(f"[Source page]({item['page']})")
+            if c2.button("＋ Add to my pictures", key=f"add_pic_{i}"):
+                if save_user_picture(
+                    st.session_state.username, item["title"], "image/remote",
+                    image_url=item["image"], source_url=item["page"],
+                    artist=item["artist"], license_name=item["license"],
+                ):
+                    st.success("Added to library.")
+                    st.rerun()
+                else:
+                    st.info("Already in your library.")
 
-    if st.session_state.get('standalone_picture_results'):
-        st.caption('Results for: ' + st.session_state.get('standalone_picture_term', ''))
-        picture_cols = st.columns(2)
-        for idx, item in enumerate(st.session_state.standalone_picture_results):
-            with picture_cols[idx % 2]:
-                with st.container(border=True):
-                    st.image(item['image'], use_container_width=True, caption=item['title'])
-                    st.caption('Author: ' + item['artist'] + ' · Licence: ' + item['license'])
-                    st.markdown('[Open original source and licence](' + item['page'] + ')')
-                    if st.button('＋ Add to my pictures', key=f'add_commons_picture_{idx}', use_container_width=True):
-                        try:
-                            added = save_user_picture(
-                                st.session_state.username, item['title'], 'image/remote',
-                                image_url=item['image'], source_url=item['page'],
-                                artist=item['artist'], license_name=item['license'])
-                            if added:
-                                st.success('Picture added to your study picture library.')
-                            else:
-                                st.info('This picture is already in your library.')
-                        except Exception as e:
-                            st.error('Could not add this picture. Please try again. ' + str(e)[:140])
-
-    st.markdown('---')
-    st.markdown('### ⬆️ Upload your own pictures')
-    st.caption('You can select several images at once. Uploaded files are saved to your account picture library in the app database.')
-    uploaded_pictures = st.file_uploader('Choose image files', type=['png', 'jpg', 'jpeg', 'webp'], accept_multiple_files=True, key='standalone_picture_upload')
-    if uploaded_pictures:
-        st.caption(f'{len(uploaded_pictures)} image file(s) selected.')
-        upload_cols = st.columns(3)
-        for idx, uploaded_picture in enumerate(uploaded_pictures):
-            with upload_cols[idx % 3]:
-                st.image(uploaded_picture, caption=uploaded_picture.name, use_container_width=True)
-        if st.button('Save selected pictures to my library', key='save_uploaded_pictures', use_container_width=True):
-            saved_count = 0
-            duplicate_count = 0
-            failed_count = 0
-            for uploaded_picture in uploaded_pictures:
-                try:
-                    raw_image = uploaded_picture.getvalue()
-                    if not raw_image:
-                        failed_count += 1
-                        continue
-                    if len(raw_image) > 10 * 1024 * 1024:
-                        st.warning(f'{uploaded_picture.name} is larger than 10 MB and was skipped.')
-                        failed_count += 1
-                        continue
-                    mime_type = uploaded_picture.type or 'application/octet-stream'
-                    if not mime_type.startswith('image/'):
-                        failed_count += 1
-                        continue
-                    added = save_user_picture(
-                        st.session_state.username, uploaded_picture.name, mime_type,
-                        image_data=raw_image, artist='Uploaded by you',
-                        license_name='User-provided image')
-                    if added:
-                        saved_count += 1
-                    else:
-                        duplicate_count += 1
-                except Exception:
-                    failed_count += 1
-            if saved_count:
-                st.success(f'{saved_count} picture(s) saved to your library.')
-            if duplicate_count:
-                st.info(f'{duplicate_count} duplicate picture(s) were already saved.')
-            if failed_count:
-                st.warning(f'{failed_count} picture(s) could not be saved. Check file type and size, then try again.')
-
-    st.markdown('---')
-    st.markdown('### 🗂️ My study picture library')
-    saved_pictures = load_user_pictures(st.session_state.username)
-    if not saved_pictures:
-        st.info('Your picture library is empty. Search for an educational image above or upload your own pictures.')
-    else:
-        st.caption(f'{len(saved_pictures)} picture(s) saved to your account.')
-        library_cols = st.columns(2)
-        for idx, picture in enumerate(saved_pictures):
-            picture_id, filename, mime_type, image_data, image_url, source_url, artist, license_name, added_at = picture
-            with library_cols[idx % 2]:
-                with st.container(border=True):
-                    try:
-                        if image_data:
-                            st.image(bytes(image_data), caption=filename, use_container_width=True)
-                        elif image_url:
-                            st.image(image_url, caption=filename, use_container_width=True)
-                        else:
-                            st.warning('The image preview is unavailable.')
-                    except Exception:
-                        st.warning('This image preview could not be loaded. You can remove it and add it again.')
-                    st.caption(f'Author: {artist or "Not specified"} · Licence: {license_name or "Not specified"}')
-                    if source_url:
-                        st.markdown('[Open image source](' + source_url + ')')
-                    else:
-                        st.caption('Source: Uploaded by you')
-                    st.caption('Added: ' + (added_at or ''))
-                    if st.button('Remove from my pictures', key=f'remove_saved_picture_{picture_id}', use_container_width=True):
-                        if delete_user_picture(st.session_state.username, picture_id):
-                            st.success('Picture removed from your library.')
-                            st.rerun()
-                        else:
-                            st.error('This picture could not be removed. Refresh and try again.')
-
-# -------------------- AI Study Assistant --------------------
-elif page=='AI Study Assistant':
-    page_header('AI Study Assistant','A simple chat space for study help, explanations, and everyday questions.','🤖')
-    top_left,top_right=st.columns([5,1])
-    with top_left:
-        st.caption('Ask anything. Your conversation stays available while this app session is active.')
-    with top_right:
-        if st.button('＋ New chat',key='new_main_chat',use_container_width=True):
-            st.session_state.chat_history=[]
-            st.rerun()
-
-    if not st.session_state.chat_history:
-        st.markdown('''<div class="glass" style="max-width:780px;margin:2rem auto 1.2rem;text-align:center;padding:2rem 1.5rem">
-        <div style="font-size:2.3rem">🤖</div><h2 style="margin:.5rem 0">What can I help you with?</h2>
-        <p style="margin:0">Ask a question, understand a difficult concept, work through a problem, or explore an idea.</p></div>''',unsafe_allow_html=True)
-        st.markdown('''<div style="max-width:780px;margin:auto"><div class="tool-tile" style="min-height:0;margin-bottom:.6rem">💡 <b>Try asking:</b> Explain a difficult topic in simple words · Help me understand this code · Give me an example · Help me plan my revision</div></div>''',unsafe_allow_html=True)
-
-    chat_area=st.container()
-    with chat_area:
-        for who,msg in st.session_state.chat_history:
-            with st.chat_message(who,avatar='🧑‍🎓' if who=='user' else '🤖'):
-                st.markdown(msg)
-
-    user_message=st.chat_input('Message SmartStudy AI...')
-    if user_message:
-        st.session_state.chat_history.append(('user',user_message.strip()))
-        with st.spinner('Thinking...'):
-            answer=ai_conversation(st.session_state.chat_history)
-        if answer:
-            st.session_state.chat_history.append(('assistant',answer))
-        else:
-            if not api_key():
-                fallback='Live AI is temporarily unavailable. Your message is still in this conversation; please try again later.'
-            else:
-                fallback='I could not get an AI response just now. Your message is still in this conversation; please try again later.'
-            st.session_state.chat_history.append(('assistant',fallback))
+    st.divider()
+    uploads = st.file_uploader("Upload pictures", type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True)
+    if uploads and st.button("Save uploaded pictures", use_container_width=True):
+        saved = 0
+        for f in uploads:
+            raw = f.getvalue()
+            if raw and len(raw) <= 10 * 1024 * 1024 and (f.type or "").startswith("image/"):
+                if save_user_picture(st.session_state.username, f.name, f.type, image_data=raw):
+                    saved += 1
+        st.success(f"Saved {saved} picture(s).")
         st.rerun()
-    st.caption('SmartStudy AI · Powered by Groq when the API connection is active.')
 
-# -------------------- AI notes generator --------------------
-elif page=='AI Notes Generator':
-    page_header('AI Notes Generator','Create organised, exam-ready notes from any topic or paste your lecture text for a structured rewrite.','📚')
-    mode=st.radio('Create notes from',['A topic','My pasted text'],horizontal=True)
-    if mode=='A topic':
-        topic,level=topic_controls('notes_topic')
-        style=st.selectbox('Notes format',['Detailed university notes','Concise revision notes','Exam-focused notes','Beginner-friendly notes'])
-        source=''
+    st.divider()
+    saved_pics = load_user_pictures(st.session_state.username)
+    cols = st.columns(2)
+    for idx, pic in enumerate(saved_pics):
+        pid, fname, _, img_data, img_url, src_url, artist, lic, added = pic
+        with cols[idx % 2]:
+            with st.container(border=True):
+                if img_data:
+                    st.image(bytes(img_data), caption=fname, use_container_width=True)
+                elif img_url:
+                    st.image(img_url, caption=fname, use_container_width=True)
+                st.caption(f"Author: {artist or '—'} · Licence: {lic or '—'} · {added or ''}")
+                if src_url:
+                    st.markdown(f"[Source]({src_url})")
+                if st.button("Remove", key=f"del_pic_{pid}"):
+                    delete_user_picture(st.session_state.username, pid)
+                    st.rerun()
+
+elif page == "AI Study Assistant":
+    page_header("AI Study Assistant", "Ask questions, debug code, or work through concepts with context.", "🤖")
+    if st.button("＋ New chat", key="new_chat"):
+        st.session_state.chat_history = []
+        st.rerun()
+    for who, msg in st.session_state.chat_history:
+        with st.chat_message(who, avatar="🧑‍🎓" if who == "user" else "🤖"):
+            st.markdown(msg)
+    prompt = st.chat_input("Message SmartStudy AI...")
+    if prompt:
+        st.session_state.chat_history.append(("user", prompt.strip()))
+        with st.spinner("Thinking..."):
+            ans = ai_conversation(st.session_state.chat_history)
+        st.session_state.chat_history.append(
+            ("assistant", ans or "Live AI is unavailable right now. Check GROQ_API_KEY and try again.")
+        )
+        st.rerun()
+
+elif page == "AI Notes Generator":
+    page_header("AI Notes Generator", "Generate structured notes from a topic or pasted lecture text.", "📚")
+    mode = st.radio("Source", ["A topic", "My pasted text"], horizontal=True)
+    if mode == "A topic":
+        topic, level = topic_controls("notes_topic")
+        source = ""
     else:
-        topic='Pasted lecture material';level=st.selectbox('Explanation level',['Easy','Medium','Advanced'],key='pasted_notes_level');style=st.selectbox('Notes format',['Detailed university notes','Concise revision notes','Exam-focused notes','Beginner-friendly notes'],key='pasted_notes_style')
-        source=st.text_area('Paste your lecture notes, textbook extract, or class material',height=180)
-    if st.button('Generate proper study notes',use_container_width=True):
-        if mode=='A topic' and not topic.strip():st.warning('Enter a topic first.')
-        elif mode=='My pasted text' and not source.strip():st.warning('Paste your material first.')
+        topic = "Pasted lecture material"
+        level = st.selectbox("Level", ["Easy", "Medium", "Advanced"], key="pasted_lvl")
+        source = st.text_area("Paste lecture notes", height=180)
+    if st.button("Generate study notes", use_container_width=True):
+        if (mode == "A topic" and not topic.strip()) or (mode == "My pasted text" and not source.strip()):
+            st.warning("Provide a topic or text first.")
         else:
-            with st.spinner('Organising your study notes...'):
-                prompt=f'Create {style} at {level} level. Topic: {topic}. Include a clear title, learning objectives, definitions, detailed headings and subheadings, step-by-step explanations, examples, important terms, common misconceptions, a quick recap, and 5 review questions. Do not invent citations. Source material if supplied: {source[:20000]}'
-                out,demo=ai_or_demo(prompt,demo_summary(topic)+'\n\n### Important terms\n- Add the definitions from your course material.\n\n### Review questions\n1. What is the main idea?\n2. What are its key components?')
-            status(demo);st.markdown(out);record_activity()
+            with st.spinner("Generating notes..."):
+                out, demo = ai_or_demo(
+                    f"Create structured university notes on {topic} ({level}). Include headings, key terms, examples, and 5 review questions.\n{source[:18000]}",
+                    demo_summary(topic),
+                )
+            status_banner(demo)
+            st.markdown(out)
+            record_activity()
 
-# -------------------- PDF Notes Reader --------------------
-elif page=='PDF Notes Reader':
-    page_header('PDF Notes Reader','Upload lecture material and turn it into summaries, detailed notes, key terms, questions, and revision guides.','📄')
-    uploaded=st.file_uploader('Upload a text-based PDF',type=['pdf'])
+elif page == "PDF Notes Reader":
+    page_header("PDF Notes Reader", "Extract text from PDFs and generate summaries, definitions, or practice questions.", "📄")
+    uploaded = st.file_uploader("Upload a text-based PDF", type=["pdf"])
     if uploaded:
         st.session_state.uploaded_pdf_names.add(uploaded.name)
         try:
             from pypdf import PdfReader
-            reader=PdfReader(uploaded);pdf_text='\n'.join(pg.extract_text() or '' for pg in reader.pages)
-            if not pdf_text.strip():st.warning('No selectable text was found. This may be a scanned PDF; OCR is not included in this version.')
+            reader = PdfReader(uploaded)
+            text = "\n".join(pg.extract_text() or "" for pg in reader.pages)
+            if not text.strip():
+                st.warning("No selectable text found (scanned PDFs need OCR).")
             else:
-                st.success(f'Read {len(reader.pages)} pages · {len(pdf_text):,} characters extracted.')
-                with st.expander('Preview extracted text'):st.text(pdf_text[:7000])
-                action=st.selectbox('What should AI create?',['Concise summary','Detailed structured notes','Important definitions and key points','Practice questions with answers','Revision sheet','Explain difficult sections'])
-                if st.button('Create from my PDF',use_container_width=True):
-                    with st.spinner('Reading and preparing your material...'):
-                        out,demo=ai_or_demo(f'Use ONLY the source text below. Task: {action}. Create accurate, well-organised university study material. If the source does not contain an answer, say so.\n\nSOURCE:\n{pdf_text[:24000]}','## PDF study material\n\n'+demo_summary(uploaded.name))
-                    status(demo);st.markdown(out);record_activity()
-        except Exception as e:st.error(f'Could not read this PDF: {e}')
-    else:st.info('Choose a PDF to begin. Text-based PDFs work best; scanned-image OCR is not included.')
+                st.success(f"Read {len(reader.pages)} pages · {len(text):,} characters.")
+                with st.expander("Preview text"):
+                    st.text(text[:6000])
+                action = st.selectbox("Output", ["Concise summary", "Detailed notes", "Key definitions", "Practice questions"])
+                if st.button("Generate from PDF", use_container_width=True):
+                    with st.spinner("Reading PDF..."):
+                        out, demo = ai_or_demo(f"Task: {action}. Use ONLY this PDF text:\n{text[:22000]}", demo_summary(uploaded.name))
+                    status_banner(demo)
+                    st.markdown(out)
+                    record_activity()
+        except Exception as e:
+            st.error(f"Could not read PDF: {e}")
 
-# -------------------- Assignment helper --------------------
-elif page=='Assignment Helper':
-    page_header('Assignment Helper','Understand the task, build a strong outline, improve your writing, and learn how to develop your own answer.','📝')
-    with st.form('assignment_form'):
-        subject=st.text_input('Subject');prompt=st.text_area('Paste your assignment question or instructions',height=140,placeholder='Paste the full assignment brief here...')
-        task=st.selectbox('How should AI help?',['Explain what the question is asking','Create a detailed outline','Develop a step-by-step solution approach','Draft a sample response for me to learn from','Review and improve my own draft','Suggest research questions and key points'])
-        level=st.selectbox('Academic level',['Undergraduate','Advanced undergraduate','Postgraduate']);go=st.form_submit_button('Help me with this assignment',use_container_width=True)
-    if go:
-        if not prompt.strip():st.warning('Paste your assignment question first.')
-        else:
-            with st.spinner('Working through your assignment...'):
-                out,demo=ai_or_demo(f'Subject: {subject}. Academic level: {level}. Student needs: {task}. Assignment instructions:\n{prompt}\nGive structured guidance, explain reasoning, flag where sources are needed, do not fabricate references. Encourage original work and course policy compliance.','## Assignment guidance\n\n1. Identify the task verb and expected output.\n2. Break the prompt into smaller requirements.\n3. Build an outline with an introduction, main sections, evidence, and conclusion.\n4. Use your own course sources and cite them accurately.')
-            status(demo);st.markdown(out);record_activity()
+elif page == "Assignment Helper":
+    page_header("Assignment Helper", "Break down prompts, build outlines, and improve drafts.", "📝")
+    with st.form("assign_form"):
+        subj = st.text_input("Subject")
+        prompt = st.text_area("Assignment brief", height=140)
+        task = st.selectbox("Task", ["Explain requirements", "Create outline", "Review my draft", "Suggest key points"])
+        if st.form_submit_button("Get guidance", use_container_width=True):
+            if not prompt.strip():
+                st.warning("Paste the assignment brief first.")
+            else:
+                with st.spinner("Working..."):
+                    out, demo = ai_or_demo(f"Subject: {subj}. Task: {task}.\nBrief:\n{prompt}", demo_summary(subj or "Assignment"))
+                status_banner(demo)
+                st.markdown(out)
+                record_activity()
 
-# -------------------- Smart revision --------------------
-elif page=='Smart Revision Mode':
-    page_header('Smart Revision Mode','Turn a topic into a focused revision session with a recap, active-recall prompts, and a quick self-test.','🧠')
-    topic,level=topic_controls('revision_topic')
-    if st.button('Build my revision session',use_container_width=True):
-        if not topic.strip():st.warning('Enter a topic first.')
-        else:
-            with st.spinner('Preparing your revision session...'):
-                out,demo=gen_text(topic,level,'Create a revision pack with a 150-word recap, 8 key facts, 5 active-recall questions, common misconceptions, and a 10-minute revision sequence.')
-            st.session_state.revision_output=out;st.session_state.revision_demo=demo;record_activity()
-    if st.session_state.get('revision_output'):status(st.session_state.revision_demo);st.markdown(st.session_state.revision_output)
-
-# -------------------- Practice & Exams --------------------
-elif page=='Practice & Exams':
-    page_header('Practice & Exams','Create one complete practice paper with a balanced mix of MCQs, short answers, and longer exam questions.','📝')
-    st.caption('Question Bank, Quiz Generator, and Exam Paper Generator are combined here. There are no separate sub-menus to choose from.')
-    with st.form('unified_practice_form'):
-        topic=st.text_input('Subject / topic / chapters',placeholder='e.g. Data Structures — Trees, Graphs and Traversals')
-        level=st.selectbox('Difficulty',['Easy','Balanced','Challenging'])
-        number=st.slider('Total questions',5,30,10)
-        marks=st.selectbox('Total marks',[20,30,50,60,75,100])
-        duration=st.selectbox('Suggested time',['30 minutes','1 hour','1.5 hours','2 hours','3 hours'])
-        include_answers=st.checkbox('Include answer key and explanations',value=True)
-        go=st.form_submit_button('Generate practice paper',use_container_width=True)
-    if go:
+elif page == "Smart Revision Mode":
+    page_header("Smart Revision Mode", "Recap, active recall prompts, and a quick revision sequence.", "🧠")
+    topic, level = topic_controls("rev_topic")
+    if st.button("Build revision pack", use_container_width=True):
         if not topic.strip():
-            st.warning('Enter a subject or topic first.')
+            st.warning("Enter a topic first.")
         else:
-            prompt=(
-                f'Create a complete university practice paper on: {topic}. '
-                f'Difficulty: {level}. Exactly {number} numbered questions. '
-                f'Total marks must add up to exactly {marks}. Suggested duration: {duration}. '
-                'Use a balanced mix of multiple-choice questions, short-answer questions, '
-                'and longer application/essay questions. Include clear section headings, '
-                'marks beside every question, plausible MCQ distractors, and no duplicate questions. '
-                'Ensure the number of questions and marks are consistent. '
-                f'Include a separate answer key with explanations: {include_answers}. '
-                'Do not invent syllabus-specific facts; if context is insufficient, make the scope explicit.'
-            )
-            fallback=(
-                '## Practice Paper\n\n'
-                f'**Topic:** {topic}  |  **Difficulty:** {level}  |  **Time:** {duration}  |  **Total:** {marks} marks\n\n'
-                '### Section A — Multiple choice\n1. Which statement best describes the central concept?\n'
-                'A. A relevant definition  B. An unrelated process  C. An incorrect assumption  D. An incomplete description\n\n'
-                '### Section B — Short answers\n2. Define the key concept and explain its purpose.\n'
-                '3. Identify its main components and describe their roles.\n\n'
-                '### Section C — Application\n4. Apply the concept to a suitable example and explain your reasoning.\n\n'
-                '### Answer guide\nUse your lecture notes and prescribed textbook to verify answers.'
-            )
-            with st.spinner('Creating your practice paper...'):
-                out,demo=ai_or_demo(prompt,fallback)
-            status(demo)
+            with st.spinner("Building pack..."):
+                out, demo = ai_or_demo(f"Create a {level} revision pack on {topic}: recap, 6 key facts, 5 recall questions, pitfalls.", demo_summary(topic))
+            status_banner(demo)
             st.markdown(out)
             record_activity()
 
-# -------------------- Quiz answer checker --------------------
-elif page=='Quiz Checker':
-    page_header('Quiz Checker','Check your multiple-choice answers against an answer key and see your score.','✅')
-    st.markdown('Paste answers in a simple format such as **1:A, 2:C, 3:B**.')
-    with st.form('quiz_checker_form'):
-        quiz_topic=st.text_input('Subject / quiz topic',placeholder='e.g. Biology - Cell Structure')
-        answer_key=st.text_area('Correct answer key',placeholder='1:A, 2:C, 3:B',height=90)
-        student_answers=st.text_area('Your answers',placeholder='1:B, 2:C, 3:B',height=90)
-        check=st.form_submit_button('Check my answers',use_container_width=True)
-    if check:
-        def read_answer_pairs(value):
-            pairs={}
-            for number,letter in re.findall(r'(?:Q)?\s*(\d+)\s*[:.)-]\s*([A-D])\b',value.upper()):
-                pairs[int(number)]=letter
-            return pairs
-        correct=read_answer_pairs(answer_key)
-        submitted=read_answer_pairs(student_answers)
-        if not correct or not submitted:
-            st.warning('Please enter both sets using the format 1:A, 2:C, 3:B.')
+elif page == "Practice & Exams":
+    page_header("Practice & Exams", "Generate a balanced practice paper with MCQs, short answers, and essays.", "📝")
+    with st.form("practice_form"):
+        topic = st.text_input("Subject / topic")
+        level = st.selectbox("Difficulty", ["Easy", "Balanced", "Challenging"])
+        number = st.slider("Questions", 5, 30, 10)
+        marks = st.selectbox("Total marks", [20, 30, 50, 75, 100])
+        duration = st.selectbox("Duration", ["30 min", "1 hour", "1.5 hours", "2 hours"])
+        include_key = st.checkbox("Include answer key", value=True)
+        if st.form_submit_button("Generate paper", use_container_width=True):
+            if not topic.strip():
+                st.warning("Enter a topic first.")
+            else:
+                with st.spinner("Generating paper..."):
+                    out, demo = ai_or_demo(
+                        f"Create a {level} exam paper on {topic}, {number} questions, {marks} marks, {duration}. Answer key: {include_key}.",
+                        demo_summary(topic),
+                    )
+                status_banner(demo)
+                st.markdown(out)
+                record_activity()
+
+elif page == "Quiz Checker":
+    page_header("Quiz Checker", "Grade MCQ responses against an answer key and log your score.", "✅")
+    with st.form("checker_form"):
+        quiz_topic = st.text_input("Subject / topic", placeholder="e.g. Calculus")
+        key_txt = st.text_area("Answer key", placeholder="1:A, 2:C, 3:B", height=85)
+        ans_txt = st.text_area("Your answers", placeholder="1:B, 2:C, 3:B", height=85)
+        if st.form_submit_button("Check answers", use_container_width=True):
+            def pairs(s):
+                return {int(n): l for n, l in re.findall(r"(?:Q)?\s*(\d+)\s*[:.)-]\s*([A-D])\b", s.upper())}
+            corr, sub = pairs(key_txt), pairs(ans_txt)
+            if not corr or not sub:
+                st.warning("Use the format 1:A, 2:C, 3:B.")
+            else:
+                common = sorted(set(corr) & set(sub))
+                score = sum(corr[q] == sub[q] for q in common)
+                st.markdown(f"### Score: {score} / {len(corr)}")
+                st.progress(score / len(corr))
+                item = {"topic": quiz_topic.strip() or "Answer check", "score": score, "total": len(corr), "date": date.today().isoformat()}
+                st.session_state.quiz_history.append(item)
+                save_quiz_result(st.session_state.username, item)
+                record_activity()
+
+elif page == "Smart Flashcards":
+    page_header("Smart Flashcards", "Active-recall cards for terms, definitions, and concepts.", "🃏")
+    topic, level = topic_controls("flash_topic")
+    n = st.slider("Cards", 5, 20, 8)
+    if st.button("Generate flashcards", use_container_width=True):
+        if not topic.strip():
+            st.warning("Enter a topic first.")
         else:
-            common=sorted(set(correct)&set(submitted))
-            score=sum(correct[q]==submitted[q] for q in common)
-            st.markdown(f'### Your result: {score} / {len(correct)}')
-            st.progress(score/len(correct))
-            st.caption(f'{round(score/len(correct)*100)}% · {len(correct)-len(common)} unanswered or unmatched question(s).')
-            for q in sorted(correct):
-                if q not in submitted:st.markdown(f'- **Q{q}:** Not answered · Correct answer: **{correct[q]}**')
-                elif correct[q]==submitted[q]:st.markdown(f'- **Q{q}:** <span style="color:#34D399">Correct</span> · {submitted[q]}',unsafe_allow_html=True)
-                else:st.markdown(f'- **Q{q}:** Incorrect · Your answer: **{submitted[q]}** · Correct: **{correct[q]}**')
-            quiz_item={'topic':quiz_topic.strip() or 'Answer check','score':score,'total':len(correct),'date':date.today().isoformat()}
-            st.session_state.quiz_history.append(quiz_item)
-            save_quiz_result(st.session_state.username,quiz_item)
+            raw = ai(f'Return ONLY JSON {{"cards":[{{"front":"...","back":"..."}}]}} with {n} {level} flashcards on {topic}.')
+            data = safe_json(raw)
+            cards = data.get("cards") if isinstance(data, dict) else None
+            demo = False
+            if not isinstance(cards, list) or not cards:
+                cards = [{"front": f"Key concept {i+1} in {topic}", "back": f"Define and give an example for {topic}."} for i in range(n)]
+                demo = True
+            st.session_state.flashcards = cards[:n]
+            st.session_state.flash_demo = demo
             record_activity()
-
-# -------------------- Flashcards --------------------
-elif page=='Smart Flashcards':
-    page_header('Smart Flashcards','Generate active-recall cards for definitions, processes, formulas, and important concepts.','🃏')
-    topic,level=topic_controls('flash_topic');n=st.slider('Number of cards',5,20,8)
-    if st.button('Generate flashcards',use_container_width=True):
-        if not topic.strip():st.warning('Enter a topic first.')
-        else:
-            raw=ai(f'Return ONLY JSON {{"cards":[{{"front":"question or term","back":"accurate concise answer"}}]}} with exactly {n} useful university flashcards about {topic}, level {level}.')
-            data=safe_json(raw);cards=data.get('cards') if isinstance(data,dict) else None;demo=False
-            if not isinstance(cards,list) or len(cards)<n:cards=[{'front':f'What is a key idea in {topic}?','back':f'Define the central concept of {topic}, then give one example and explain its importance.'} for _ in range(n)];demo=True
-            st.session_state.flashcards=cards[:n];st.session_state.flash_topic=topic;st.session_state.flash_demo=demo;record_activity();st.rerun()
+            st.rerun()
     if st.session_state.flashcards:
-        status(st.session_state.get('flash_demo',True))
-        for i,card in enumerate(st.session_state.flashcards):
-            with st.expander(f"🃏 {i+1}. {card.get('front','Flashcard')}"):st.markdown(f"**Answer:** {card.get('back','Review this concept in your notes.')}")
+        status_banner(st.session_state.get("flash_demo", True))
+        for i, card in enumerate(st.session_state.flashcards):
+            with st.expander(f"🃏 {i+1}. {card.get('front', 'Card')}"):
+                st.markdown(card.get("back", ""))
 
-# -------------------- Mind maps --------------------
-elif page=='AI Mind Maps':
-    page_header('AI Mind Maps & Diagrams','Create visual mind maps, concept maps and step-by-step flowcharts from any study topic.','🗺️')
-    topic,level=topic_controls('mind_topic')
-    diagram_style=st.selectbox('Visual style',['Mind map','Flowchart','Concept map'],key='diagram_style')
-    if st.button('Generate visual diagram',use_container_width=True):
-        if not topic.strip():st.warning('Enter a topic first.')
+elif page == "AI Mind Maps":
+    page_header("AI Mind Maps & Diagrams", "Generate nested outlines and downloadable NetworkX diagrams.", "🗺️")
+    topic, level = topic_controls("mind_topic")
+    style = st.selectbox("Style", ["Mind map", "Flowchart"])
+    if st.button("Generate diagram", use_container_width=True):
+        if not topic.strip():
+            st.warning("Enter a topic first.")
         else:
-            prompt=f'Create a university-level {diagram_style.lower()} outline about {topic}, difficulty {level}. Return a clean nested Markdown outline only. Use one top-level heading, 4-6 main branches, and 1-3 short subpoints under each. For a flowchart, order the steps from beginning to end. Keep labels concise and factually accurate.'
-            fallback='## '+topic+'\n- Definition and purpose\n  - Key terms\n  - Main principles\n- Components\n  - Structure\n  - Functions\n- Process\n  - Stages\n  - Inputs and outputs\n- Applications\n  - Real-world examples\n- Revision\n  - Common mistakes\n  - Practice questions'
-            out,demo=ai_or_demo(prompt,fallback)
-            st.session_state.mind_output=out;st.session_state.mind_demo=demo;st.session_state.mind_title=topic;st.session_state.mind_style='Flowchart' if diagram_style=='Flowchart' else 'Mind map';record_activity()
-    if st.session_state.get('mind_output'):
-        status(st.session_state.mind_demo)
-        st.markdown('### Diagram outline')
-        st.markdown(st.session_state.mind_output)
-        try:
-            diagram=render_topic_diagram(st.session_state.mind_output,st.session_state.get('mind_title',topic or 'Study topic'),st.session_state.get('mind_style','Mind map'))
-            st.markdown('### Visual diagram')
-            st.image(diagram,use_container_width=True)
-            st.download_button('⬇️ Download diagram as PNG',data=diagram.getvalue(),file_name='smartstudy_diagram.png',mime='image/png',use_container_width=True)
-        except Exception as e:
-            st.info('The text outline is ready, but the diagram renderer could not display this result. '+str(e)[:160])
+            fallback = f"## {topic}\n- Overview\n  - Definition\n- Core parts\n  - Component A\n  - Component B\n- Applications\n  - Example"
+            out, demo = ai_or_demo(
+                f"Create a {style.lower()} outline on {topic} ({level}) as nested Markdown bullets.",
+                fallback,
+            )
+            st.session_state.mind_out = out
+            st.session_state.mind_demo = demo
+            st.session_state.mind_title = topic
+            st.session_state.mind_style = style
+            record_activity()
+    if st.session_state.get("mind_out"):
+        status_banner(st.session_state.mind_demo)
+        st.markdown(st.session_state.mind_out)
+        img = render_topic_diagram(st.session_state.mind_out, st.session_state.mind_title, st.session_state.mind_style)
+        st.image(img, use_container_width=True)
+        st.download_button("⬇️ Download PNG", data=img.getvalue(), file_name="mindmap.png", mime="image/png", use_container_width=True)
 
+elif page == "Study Planner":
+    page_header("Study Planner", "Build a day-by-day study schedule around your deadline.", "📅")
+    with st.form("plan_form"):
+        subj = st.text_input("Subject")
+        topics = st.text_area("Topics")
+        days = st.slider("Days", 1, 30, 7)
+        hours = st.slider("Hours/day", 1, 8, 2)
+        if st.form_submit_button("Create plan", use_container_width=True):
+            if not subj.strip() or not topics.strip():
+                st.warning("Enter subject and topics.")
+            else:
+                out, demo = ai_or_demo(f"Create a {days}-day plan ({hours}h/day) for {subj}: {topics}", demo_summary(subj))
+                status_banner(demo)
+                st.markdown(out)
+                record_activity()
 
-# -------------------- Planner --------------------
-elif page=='Study Planner':
-    page_header('Study Planner','Build a realistic study schedule around your subject, deadline, and available time.','📅')
-    with st.form('planner_form'):
-        subject=st.text_input('Subject or goal');topics=st.text_area('Topics to cover');days=st.slider('Days available',1,30,7);hours=st.slider('Study time per day (hours)',1,8,2);go=st.form_submit_button('Create my study plan',use_container_width=True)
-    if go:
-        if not subject.strip() or not topics.strip():st.warning('Enter your subject and topics.')
-        else:
-            out,demo=ai_or_demo(f'Create a practical {days}-day plan for {subject}. Topics: {topics}. Available: {hours} hours/day. Include day-by-day tasks, active recall, breaks, revision, and a final self-test.','## Study plan\n\n1. Divide the topic list into manageable sections.\n2. Study one section each day and write concise notes.\n3. Practise retrieval questions after each section.\n4. Reserve the final sessions for mixed practice and revision.')
-            status(demo);st.markdown(out);record_activity()
+elif page == "Focus Mode":
+    page_header("Focus Mode", "Log completed study blocks to your progress charts.", "⏱️")
+    subj = st.text_input("Subject", placeholder="e.g. Computer Science")
+    mins = st.select_slider("Session length", [15, 20, 25, 30, 45, 60], value=25)
+    st.markdown(
+        f'<div class="glass" style="text-align:center"><div style="font-size:3.5rem;font-weight:800">{mins}:00</div>'
+        '<p>Record your completed session below to update XP, streak, and charts.</p></div>',
+        unsafe_allow_html=True,
+    )
+    if st.button("Record completed session", use_container_width=True):
+        save_study_session(st.session_state.username, mins, subj or "General")
+        record_activity()
+        st.success(f"Logged {mins} minutes.")
 
-# -------------------- Focus --------------------
-elif page=='Focus Mode':
-    page_header('Focus Mode','Choose a focus block, minimise distractions, and record completed study time.','⏱️')
-    focus_subject=st.text_input('Study subject (for your progress charts)',placeholder='e.g. Biology, Mathematics, Computer Science')
-    minutes=st.select_slider('Focus session length',options=[15,20,25,30,45,60],value=25,format_func=lambda x:f'{x} minutes')
-    st.markdown(f'<div class="glass" style="text-align:center"><div class="eyebrow">FOCUS BLOCK</div><div style="font-size:4rem;font-weight:800;color:#22D3EE">{minutes}:00</div><p>Keep this page open while you work. Use your device timer; then record the completed session.</p></div>',unsafe_allow_html=True)
-    if st.button('Record completed focus session',use_container_width=True):
-        st.session_state.study_minutes+=minutes
-        st.session_state.study_sessions.append({'date':date.today().isoformat(),'minutes':minutes,'subject':focus_subject.strip() or 'General'})
-        save_study_session(st.session_state.username,minutes,focus_subject.strip() or 'General')
-        record_activity();st.success(f'{minutes} minutes added to your study record.')
-    st.caption('This records completed sessions; it is not a background countdown timer.')
-
-# -------------------- Videos --------------------
-elif page=='Video Recommendations':
-    page_header('Video Recommendations','Find topic-specific learning videos on YouTube without using fabricated video links.','🎬')
-    topic=st.text_input('What topic do you want to learn?',value=st.session_state.last_topic)
-    kind=st.selectbox('Video style',['Beginner explanation','University lecture','Worked examples','Quick revision'])
+elif page == "Video Recommendations":
+    page_header("Video Recommendations", "Open topic-specific YouTube searches.", "🎬")
+    topic = st.text_input("Topic", value=st.session_state.last_topic)
+    style = st.selectbox("Style", ["Beginner explanation", "University lecture", "Worked examples"])
     if topic.strip():
-        q=urllib.parse.quote_plus(topic+' '+kind+' educational');st.link_button('Search learning videos on YouTube ↗',f'https://www.youtube.com/results?search_query={q}',use_container_width=True)
-        st.info('Choose reputable educators or university channels and check that the video matches your course syllabus.')
-    else:st.info('Enter a topic to create a YouTube search.')
+        q = urllib.parse.quote_plus(f"{topic} {style} educational")
+        st.link_button("Search on YouTube ↗", f"https://www.youtube.com/results?search_query={q}", use_container_width=True)
 
-# -------------------- Analytics --------------------
-elif page=='My Performance & Analytics':
+elif page == "My Performance & Analytics":
     import matplotlib.pyplot as plt
-    page_header('My Progress','Explore your real study time, quiz results, consistency and assignment completion.','📊')
-    study_rows,quiz_rows=load_progress(st.session_state.username)
-    today=date.today();last7=[(today-timedelta(days=i)).isoformat() for i in range(6,-1,-1)]
-    daily_minutes={d:0 for d in last7}
-    for day_value,mins,subject_value in study_rows:
-        if day_value in daily_minutes:daily_minutes[day_value]+=mins
-    total_minutes=sum(int(r[1]) for r in study_rows)
-    total_quizzes=len(quiz_rows)
-    avg_score=(sum((r[1]/r[2]) for r in quiz_rows if r[2]) / max(1,len([r for r in quiz_rows if r[2]]))) if quiz_rows else 0
-    assignments=st.session_state.assignments
-    done_count=sum(1 for a in assignments if a.get('done'))
-    a,b,c,d=st.columns(4)
-    a.metric('Study streak',f'{streak()} days');b.metric('Recorded study time',f'{total_minutes//60}h {total_minutes%60}m');c.metric('Quiz attempts',total_quizzes);d.metric('Average quiz score',f'{avg_score*100:.0f}%' if quiz_rows else '—')
+    page_header("My Progress", "Study time, quiz trends, and subject breakdowns.", "📊")
+    study_rows, quiz_rows = load_progress(st.session_state.username)
+    today_d = date.today()
+    last7 = [(today_d - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+    daily = {d: 0 for d in last7}
+    for d_v, m_v, _ in study_rows:
+        if d_v in daily:
+            daily[d_v] += int(m_v)
+    valid_q = [r for r in quiz_rows if int(r[2]) > 0]
+    avg_q = (sum(r[1] / r[2] for r in valid_q) / len(valid_q) * 100) if valid_q else None
 
-    st.markdown('### Weekly study activity')
-    if any(daily_minutes.values()):
-        fig,ax=plt.subplots(figsize=(10,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-        ax.bar([datetime.strptime(x,'%Y-%m-%d').strftime('%a') for x in last7],[daily_minutes[x] for x in last7],color='#8B5CF6',width=.62)
-        ax.set_ylabel('Minutes studied',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
-    else:st.info('No focus sessions recorded yet. Use Focus Mode and record a completed session to start this graph.')
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Streak", f"{compute_streak(study_rows, quiz_rows)} days")
+    c2.metric("Total minutes", sum(int(r[1]) for r in study_rows))
+    c3.metric("Quizzes", len(quiz_rows))
+    c4.metric("Average score", f"{avg_q:.0f}%" if avg_q is not None else "—")
 
-    left,right=st.columns(2)
-    with left:
-        st.markdown('### Quiz performance over time')
-        if quiz_rows:
-            dates=[r[3] for r in quiz_rows];values=[(r[1]/r[2])*100 for r in quiz_rows if r[2]]
-            labels=[datetime.strptime(x,'%Y-%m-%d').strftime('%d %b') if re.fullmatch(r'\d{4}-\d{2}-\d{2}',x) else x for x in dates[:len(values)]]
-            fig,ax=plt.subplots(figsize=(6,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-            ax.plot(labels,values,marker='o',linewidth=2.5,color='#8B5CF6');ax.set_ylim(0,100);ax.set_ylabel('Score (%)',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
-        else:st.caption('Quiz score trends will appear after you use Quiz Checker.')
-    with right:
-        st.markdown('### Assignment completion')
-        if assignments:
-            fig,ax=plt.subplots(figsize=(6,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-            ax.bar(['Completed','Pending'],[done_count,len(assignments)-done_count],color=['#10B981','#F59E0B'],width=.55)
-            ax.set_ylabel('Assignments',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
-            st.caption(f'{done_count} of {len(assignments)} assignments completed in this session.')
-        else:st.caption('Add assignments on the Dashboard to see completion progress.')
+    is_light = st.session_state.theme == "Light"
+    bg_col = "#f4f7fc" if is_light else "#0e1636"
+    if any(daily.values()):
+        fig, ax = plt.subplots(figsize=(10, 3.0))
+        fig.patch.set_facecolor(bg_col)
+        ax.bar([datetime.strptime(d, "%Y-%m-%d").strftime("%a") for d in last7], [daily[d] for d in last7], color=ac1)
+        ax.set_ylabel("Minutes")
+        chart_style(ax)
+        fig.tight_layout()
+        st.pyplot(fig, use_container_width=True)
+        plt.close(fig)
+    else:
+        st.info("Log a focus session to see weekly study activity.")
 
-    st.markdown('### Subject-wise study time')
-    subject_totals=defaultdict(int)
-    for _,mins,subject_value in study_rows:subject_totals[subject_value]+=int(mins)
-    if subject_totals:
-        ordered=sorted(subject_totals.items(),key=lambda x:x[1],reverse=True)[:8]
-        fig,ax=plt.subplots(figsize=(9,3.4));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-        ax.barh([x[0] for x in ordered][::-1],[x[1] for x in ordered][::-1],color='#06B6D4');ax.set_xlabel('Minutes studied',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
-    else:st.caption('Enter a subject when recording focus sessions to compare study time by subject.')
-
-    st.markdown('### Subject-wise quiz performance')
-    quiz_subjects=defaultdict(list)
-    for topic_value,score_value,total_value,date_value in quiz_rows:
-        if total_value and topic_value!='Answer check':quiz_subjects[topic_value].append((score_value/total_value)*100)
-    if quiz_subjects:
-        subject_scores=sorted(((name,sum(vals)/len(vals)) for name,vals in quiz_subjects.items()),key=lambda x:x[1],reverse=True)[:8]
-        fig,ax=plt.subplots(figsize=(9,3.4));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-        ax.barh([x[0] for x in subject_scores][::-1],[x[1] for x in subject_scores][::-1],color='#A78BFA')
-        ax.set_xlim(0,100);ax.set_xlabel('Average score (%)',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
-    else:st.caption('Enter a subject or topic when checking a quiz to build this comparison.')
-
-    with st.expander('View recorded quiz results'):
-        if quiz_rows:
-            for topic_value,score_value,total_value,date_value in reversed(quiz_rows[-30:]):
-                st.write(f'**{topic_value}** — {score_value}/{total_value} ({round(score_value/total_value*100)}%) · {date_value}')
-        else:st.caption('No quiz results recorded yet.')
-    st.caption('Study sessions and quiz results are saved in this app’s local SQLite database. Assignment status is tracked for the active session. On Streamlit Cloud, local database files may reset after a rebuild or restart; durable cloud backup would require an external database.')
-
-# -------------------- Settings --------------------
-elif page=='Settings':
-    page_header('Settings','Personalise your SmartStudy AI experience.','⚙️')
-    st.radio('Appearance',['Dark','Light'],key='theme_widget',horizontal=True,on_change=apply_theme_choice)
-    st.markdown('**Menu and button accent**')
-    _accent_to_dot = {'Blue':'🔵 Blue','Cyan':'🩵 Cyan','Purple':'🟣 Purple','Pink':'🩷 Pink'}
-    if 'accent_dot_widget' not in st.session_state:
-        st.session_state.accent_dot_widget = _accent_to_dot.get(st.session_state.accent_choice, '🔵 Blue')
-    st.radio('Choose an accent colour', ['🔵 Blue', '🩵 Cyan', '🟣 Purple', '🩷 Pink'], key='accent_dot_widget', horizontal=True, label_visibility='collapsed', on_change=apply_accent_choice)
+elif page == "Settings":
+    page_header("Settings", "Theme, accent colour, and account controls.", "⚙️")
+    st.radio("Appearance", ["Dark", "Light"], key="theme_widget", horizontal=True, on_change=apply_theme_choice)
+    dots = ["🔵 Blue", "🩵 Cyan", "🟣 Purple", "🩷 Pink"]
+    rev_dot = {"Blue": "🔵 Blue", "Cyan": "🩵 Cyan", "Purple": "🟣 Purple", "Pink": "🩷 Pink"}
+    st.session_state.setdefault("accent_dot_widget", rev_dot.get(st.session_state.accent_choice, "🔵 Blue"))
+    st.radio("Accent", dots, key="accent_dot_widget", horizontal=True, on_change=apply_accent_choice)
 
     st.divider()
-    st.markdown('### Account management')
-    st.caption('You can permanently remove your account and the study data saved under it.')
-    with st.expander('Delete my account permanently'):
-        st.warning('This action cannot be undone. It permanently deletes your account, recorded study sessions, quiz results, and pictures saved in this app.')
-        st.caption('Type DELETE below and confirm to continue.')
-        with st.form('permanent_account_deletion_form'):
-            delete_confirmation = st.text_input('Type DELETE to confirm', placeholder='DELETE')
-            submitted_delete = st.form_submit_button('Permanently delete my account', use_container_width=True)
-        if submitted_delete:
-            if delete_confirmation.strip() != 'DELETE':
-                st.error('Confirmation did not match. Type DELETE exactly to continue.')
-            else:
-                current_username = st.session_state.username
-                delete_account_data(current_username)
-                # Preserve appearance preferences, but clear all account/session data.
-                keep_keys = {'theme', 'theme_widget', 'accent_choice', 'accent_dot_widget'}
-                for state_key in list(st.session_state.keys()):
-                    if state_key not in keep_keys:
-                        del st.session_state[state_key]
-                st.session_state.logged = False
-                st.session_state.auth_mode = 'Login'
-                st.session_state.page = 'Dashboard'
-                st.success('Your account and its saved study data have been deleted.')
-                st.rerun()
+    with st.expander("Delete my account permanently"):
+        with st.form("delete_acct"):
+            conf = st.text_input("Type DELETE to confirm")
+            if st.form_submit_button("Permanently delete my account", use_container_width=True):
+                if conf.strip() != "DELETE":
+                    st.error("Type DELETE exactly.")
+                else:
+                    delete_account_data(st.session_state.username)
+                    keep = {"theme", "theme_widget", "accent_choice", "accent_dot_widget"}
+                    for k in list(st.session_state.keys()):
+                        if k not in keep:
+                            del st.session_state[k]
+                    st.session_state.logged = False
+                    st.session_state.auth_mode = "Login"
+                    st.session_state.page = "Dashboard"
+                    st.rerun()
 
-# -------------------- Floating AI shortcut --------------------
-with st.popover('🤖',help='Open the full SmartStudy AI chat'):
-    st.markdown('### SmartStudy AI')
-    st.caption('Open the full chat assistant to ask questions and continue a conversation.')
-    if st.button('Open AI Study Assistant',key='open_full_ai_chat',use_container_width=True):
-        st.session_state.page='AI Study Assistant'
+with st.popover("🤖", help="Open SmartStudy AI"):
+    st.markdown("### SmartStudy AI")
+    st.caption("Jump to the full assistant.")
+    if st.button("Open AI Study Assistant", key="pop_chat", use_container_width=True):
+        st.session_state.page = "AI Study Assistant"
         st.rerun()
 
-st.markdown('<div class="footer">Built with Streamlit + AI · Verify important academic facts with your course material.</div>',unsafe_allow_html=True)
-
-
-# -------------------- Final component color consistency --------------------
-# Catch Streamlit/BaseWeb elements that can retain their default colors in either theme.
-if _theme_light:
-    _component_css = r"""
-    [data-testid="stVerticalBlockBorderWrapper"]>div,
-    [data-testid="stForm"], [data-testid="stExpander"],
-    [data-testid="stMetric"], [data-testid="stTable"],
-    [data-testid="stDataFrame"], [data-testid="stDataEditor"],
-    [data-testid="stFileUploader"], [data-testid="stCameraInput"],
-    [data-testid="stChatMessage"], [data-testid="stChatInput"],
-    [data-testid="stAlert"], [data-testid="stNotification"],
-    [data-testid="stStatusWidget"] {
-      background:#FFFFFF!important; color:#334155!important;
-      border-color:#D6DFEF!important;
-    }
-    [data-testid="stMetricLabel"], [data-testid="stMetricValue"],
-    [data-testid="stMetricDelta"], [data-testid="stTable"] *,
-    [data-testid="stDataFrame"] *, [data-testid="stDataEditor"] *,
-    [data-testid="stFileUploader"] *, [data-testid="stCameraInput"] *,
-    [data-testid="stChatMessage"] *, [data-testid="stChatInput"] *,
-    [data-testid="stForm"] label, [data-testid="stExpander"] summary * {
-      color:#334155!important;
-    }
-    input, textarea, [data-baseweb="input"] input,
-    [data-baseweb="textarea"] textarea, [data-baseweb="select"] input,
-    [data-baseweb="select"]>div, [data-baseweb="datepicker"] input,
-    [data-baseweb="timepicker"] input {
-      background:#FFFFFF!important; color:#111827!important;
-      border-color:#C7D3E6!important;
-    }
-    [data-baseweb="menu"], [data-baseweb="popover"],
-    [role="listbox"], [role="option"],
-    [data-testid="stPopoverContent"] {
-      background:#FFFFFF!important; color:#1F2937!important;
-    }
-    [role="option"] *, [data-baseweb="menu"] * {color:#1F2937!important;}
-    [data-testid="stRadio"] label, [data-testid="stCheckbox"] label,
-    [data-testid="stToggle"] label, [data-testid="stSlider"] label,
-    [data-testid="stSelectbox"] label, [data-testid="stMultiSelect"] label,
-    [data-testid="stDateInput"] label, [data-testid="stTimeInput"] label {
-      color:#334155!important;
-    }
-    [data-testid="stTabs"] button {color:#64748B!important;}
-    [data-testid="stTabs"] button[aria-selected="true"] {color:#4338CA!important;}
-    [data-testid="stProgressBar"]>div {background:#E8EEF8!important;}
-    [data-testid="stAlert"] p, [data-testid="stAlert"] div {color:inherit!important;}
-    [data-testid="stFileUploader"] section {background:#F8FAFC!important;border-color:#C7D3E6!important;}
-    """
-else:
-    _component_css = r"""
-    [data-testid="stVerticalBlockBorderWrapper"]>div,
-    [data-testid="stForm"], [data-testid="stExpander"],
-    [data-testid="stMetric"], [data-testid="stTable"],
-    [data-testid="stDataFrame"], [data-testid="stDataEditor"],
-    [data-testid="stFileUploader"], [data-testid="stCameraInput"],
-    [data-testid="stChatMessage"], [data-testid="stChatInput"],
-    [data-testid="stAlert"], [data-testid="stNotification"],
-    [data-testid="stStatusWidget"] {
-      background:#151D3D!important; color:#E7ECFA!important;
-      border-color:#344365!important;
-    }
-    [data-testid="stMetricLabel"], [data-testid="stMetricValue"],
-    [data-testid="stMetricDelta"], [data-testid="stTable"] *,
-    [data-testid="stDataFrame"] *, [data-testid="stDataEditor"] *,
-    [data-testid="stFileUploader"] *, [data-testid="stCameraInput"] *,
-    [data-testid="stChatMessage"] *, [data-testid="stChatInput"] *,
-    [data-testid="stForm"] label, [data-testid="stExpander"] summary * {
-      color:#E7ECFA!important;
-    }
-    input, textarea, [data-baseweb="input"] input,
-    [data-baseweb="textarea"] textarea, [data-baseweb="select"] input,
-    [data-baseweb="select"]>div, [data-baseweb="datepicker"] input,
-    [data-baseweb="timepicker"] input {
-      background:#0D1733!important; color:#F8FAFC!important;
-      border-color:#475569!important;
-    }
-    [data-baseweb="menu"], [data-baseweb="popover"],
-    [role="listbox"], [role="option"],
-    [data-testid="stPopoverContent"] {
-      background:#151D3D!important; color:#F8FAFC!important;
-    }
-    [role="option"] *, [data-baseweb="menu"] * {color:#F8FAFC!important;}
-    [data-testid="stRadio"] label, [data-testid="stCheckbox"] label,
-    [data-testid="stToggle"] label, [data-testid="stSlider"] label,
-    [data-testid="stSelectbox"] label, [data-testid="stMultiSelect"] label,
-    [data-testid="stDateInput"] label, [data-testid="stTimeInput"] label {
-      color:#CBD5E1!important;
-    }
-    [data-testid="stTabs"] button {color:#AAB6D0!important;}
-    [data-testid="stTabs"] button[aria-selected="true"] {color:#67E8F9!important;}
-    [data-testid="stProgressBar"]>div {background:#263452!important;}
-    [data-testid="stAlert"] p, [data-testid="stAlert"] div {color:inherit!important;}
-    [data-testid="stFileUploader"] section {background:#0D1733!important;border-color:#475569!important;}
-    """
-st.markdown(f"<style>{_component_css}</style>", unsafe_allow_html=True)
+st.markdown('<div class="footer">Built with Streamlit + AI · Verify academic facts with course sources.</div>', unsafe_allow_html=True)
