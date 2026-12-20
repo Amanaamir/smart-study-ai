@@ -106,6 +106,21 @@ def init_db():
             added_at TEXT NOT NULL,
             UNIQUE(username, content_hash)
         )''')
+def delete_account_data(username):
+    """Permanently delete the signed-in account and all database rows owned by it."""
+    username = username.strip().lower()
+    with sqlite3.connect(DB) as c:
+        c.execute('DELETE FROM study_sessions WHERE username=?', (username,))
+        c.execute('DELETE FROM quiz_results WHERE username=?', (username,))
+        c.execute('DELETE FROM user_pictures WHERE username=?', (username,))
+        c.execute('DELETE FROM users WHERE username=?', (username,))
+    # Prevent cached records from remaining visible after deletion.
+    try:
+        load_progress.clear()
+        load_user_pictures.clear()
+    except Exception:
+        pass
+
 def digest(p,s):return hashlib.pbkdf2_hmac('sha256',p.encode(),bytes.fromhex(s),180000).hex()
 def signup(n,u,p):
     salt=secrets.token_hex(16)
@@ -1442,9 +1457,9 @@ elif page=='AI Study Assistant':
             st.session_state.chat_history.append(('assistant',answer))
         else:
             if not api_key():
-                fallback='Live AI is not connected yet. Add GROQ_API_KEY in Streamlit Cloud → Manage app → Settings → Secrets, then restart the app. Your message is saved in this conversation; try again after connecting the key.'
+                fallback='Live AI is temporarily unavailable. Your message is still in this conversation; please try again later.'
             else:
-                fallback='I could not get a response from Groq. Please open Settings → Test AI connection to check the connection and model. Your message is still in this conversation.'
+                fallback='I could not get an AI response just now. Your message is still in this conversation; please try again later.'
             st.session_state.chat_history.append(('assistant',fallback))
         st.rerun()
     st.caption('SmartStudy AI · Powered by Groq when the API connection is active.')
@@ -1739,41 +1754,39 @@ elif page=='My Performance & Analytics':
 
 # -------------------- Settings --------------------
 elif page=='Settings':
-    page_header('Settings','Adjust the appearance and check the AI connection status.','⚙️')
+    page_header('Settings','Personalise your SmartStudy AI experience.','⚙️')
     st.radio('Appearance',['Dark','Light'],key='theme_widget',horizontal=True,on_change=apply_theme_choice)
     st.markdown('**Menu and button accent**')
     _accent_to_dot = {'Blue':'🔵 Blue','Cyan':'🩵 Cyan','Purple':'🟣 Purple','Pink':'🩷 Pink'}
     if 'accent_dot_widget' not in st.session_state:
         st.session_state.accent_dot_widget = _accent_to_dot.get(st.session_state.accent_choice, '🔵 Blue')
     st.radio('Choose an accent colour', ['🔵 Blue', '🩵 Cyan', '🟣 Purple', '🩷 Pink'], key='accent_dot_widget', horizontal=True, label_visibility='collapsed', on_change=apply_accent_choice)
-    if api_key():
-        st.success('GROQ_API_KEY detected. Run a connection test below to confirm that Groq can answer.')
-    else:
-        st.warning('No GROQ_API_KEY detected. Live AI cannot work until the key is added in Streamlit Cloud → App settings → Secrets.')
-    if st.button('Test AI connection',key='test_ai_connection',use_container_width=True):
-        if not api_key():
-            st.error('No API key was found. Add GROQ_API_KEY in Streamlit Cloud Secrets, then restart the app.')
-        else:
-            with st.spinner('Testing the Groq connection...'):
-                test_answer=ai('Reply with exactly: SmartStudy AI connection successful.')
-            if test_answer:
-                st.success('AI connection works. Groq returned a live response.')
-                st.caption(test_answer)
+
+    st.divider()
+    st.markdown('### Account management')
+    st.caption('You can permanently remove your account and the study data saved under it.')
+    with st.expander('Delete my account permanently'):
+        st.warning('This action cannot be undone. It permanently deletes your account, recorded study sessions, quiz results, and pictures saved in this app.')
+        st.caption('Type DELETE below and confirm to continue.')
+        with st.form('permanent_account_deletion_form'):
+            delete_confirmation = st.text_input('Type DELETE to confirm', placeholder='DELETE')
+            submitted_delete = st.form_submit_button('Permanently delete my account', use_container_width=True)
+        if submitted_delete:
+            if delete_confirmation.strip() != 'DELETE':
+                st.error('Confirmation did not match. Type DELETE exactly to continue.')
             else:
-                st.error('The API key was found, but Groq rejected or could not complete the request.')
-                error_text=st.session_state.get('last_ai_error','No detailed error was returned.')
-                if 'model_not_found' in error_text or 'does not exist' in error_text:
-                    st.info(f'The configured model ({MODEL}) is unavailable to this API key. Check the model ID in app.py and your Groq account access.')
-                elif '401' in error_text or 'authentication' in error_text.lower():
-                    st.info('Groq rejected the API key. Check that GROQ_API_KEY in Streamlit Secrets is correct and active.')
-                elif '429' in error_text or 'rate_limit' in error_text.lower():
-                    st.info('Groq rate limit reached. Wait briefly and try again, or review your Groq account limits.')
-                st.code(error_text,language='text')
-    if st.session_state.get('last_ai_error'):
-        with st.expander('Last AI connection error'):
-            st.code(st.session_state.last_ai_error,language='text')
-    st.code('GROQ_API_KEY = "your_actual_key_here"',language='toml')
-    st.caption('Add the real key in Streamlit Cloud → Manage app → Settings → Secrets. Never paste it into app.py or GitHub.')
+                current_username = st.session_state.username
+                delete_account_data(current_username)
+                # Preserve appearance preferences, but clear all account/session data.
+                keep_keys = {'theme', 'theme_widget', 'accent_choice', 'accent_dot_widget'}
+                for state_key in list(st.session_state.keys()):
+                    if state_key not in keep_keys:
+                        del st.session_state[state_key]
+                st.session_state.logged = False
+                st.session_state.auth_mode = 'Login'
+                st.session_state.page = 'Dashboard'
+                st.success('Your account and its saved study data have been deleted.')
+                st.rerun()
 
 # -------------------- Floating AI shortcut --------------------
 with st.popover('🤖',help='Open the full SmartStudy AI chat'):
