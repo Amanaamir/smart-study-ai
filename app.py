@@ -18,7 +18,7 @@ p,li,label,.stMarkdown{color:#CBD5E1}.stCaption{color:#AEBBD0}[data-testid="stHe
 [data-testid="stSidebar"]{background:#0B1430;border-right:1px solid #ffffff20}[data-testid="stSidebar"]>div{padding-top:1.2rem}
 .brand{font:700 1.35rem 'Space Grotesk';color:#fff}.brand span{color:#22D3EE}.profile-chip{background:#ffffff10;border:1px solid #ffffff20;border-radius:15px;padding:12px;margin:14px 0}
 .sidebar-label{font-size:.68rem;letter-spacing:1.8px;font-weight:800;color:#9CA3AF;margin:1rem 0 .45rem}
-[data-testid="stSidebar"] .stButton>button{width:100%;text-align:left;justify-content:flex-start;border-radius:12px!important;min-height:2.7rem;background:#ffffff09!important;border:1px solid #ffffff12!important;color:#E5E7EB!important;font-weight:650!important;transition:all .25s ease;position:relative;overflow:hidden}
+[data-testid="stSidebar"] .stButton>button{width:100%;text-align:left;justify-content:flex-start;border-radius:15px!important;min-height:2.7rem;background:transparent!important;border:1px solid transparent!important;color:#E5E7EB!important;font-weight:650!important;transition:all .25s ease;position:relative;overflow:hidden}
 [data-testid="stSidebar"] .stButton>button:hover{background:linear-gradient(105deg,#2563EB,#06B6D4)!important;color:white!important;transform:translateX(3px);box-shadow:0 8px 22px #0891B255!important}
 [data-testid="stSidebar"] .stButton>button[kind="primary"]{background:linear-gradient(105deg,#2563EB,#06B6D4)!important;color:#fff!important;border-color:#38BDF8!important;box-shadow:0 8px 24px #0891B255!important}
 [data-testid="stSidebar"] .stButton>button[kind="primary"]:after{content:'';width:7px;height:7px;border-radius:50%;background:#fff;display:inline-block;margin-left:auto;box-shadow:0 0 10px #fff}
@@ -427,9 +427,83 @@ def make_quiz(topic,level,count):
 
 # -------------------- Navigation --------------------
 # Keep every destination at one level: no expandable menus or nested options.
-_accent_values_global = {'Blue':('#2563EB','#06B6D4'),'Cyan':('#0891B2','#22D3EE'),'Purple':('#7C3AED','#A855F7'),'Pink':('#DB2777','#F472B6')}
+_accent_values_global = {'Blue':('#633BFF','#2878F0'),'Cyan':('#2878F0','#25B8D5'),'Purple':('#5136D9','#2878F0'),'Pink':('#7546E8','#27AFCB')}
 _accent_1,_accent_2 = _accent_values_global.get(st.session_state.accent_choice, _accent_values_global['Blue'])
 st.markdown(f"<style>[data-testid='stSidebar'] .stButton>button:hover,[data-testid='stSidebar'] .stButton>button[kind='primary'],.stButton>button:hover{{background:linear-gradient(105deg,{_accent_1},{_accent_2})!important;border-color:{_accent_2}!important}}[data-testid='stSidebar'] .stButton>button[kind='primary']{{box-shadow:0 8px 24px {_accent_1}66!important}}</style>",unsafe_allow_html=True)
+
+
+st.markdown("""
+<style>
+/* Requested purple-blue-cyan gradient and compact circular menu markers */
+:root {
+  --ss-purple:#633BFF;
+  --ss-blue:#2878F0;
+  --ss-cyan:#25B8D5;
+}
+[data-testid="stSidebar"] .stButton>button {
+  position:relative!important;
+  border-radius:15px!important;
+  min-height:2.85rem!important;
+  padding-left:2.75rem!important;
+  background:transparent!important;
+  border:1px solid transparent!important;
+  color:#F2F4FF!important;
+  transition:background .22s ease, box-shadow .22s ease, transform .22s ease!important;
+}
+[data-testid="stSidebar"] .stButton>button:before {
+  content:"";
+  position:absolute;
+  left:13px;
+  top:50%;
+  width:17px;
+  height:17px;
+  transform:translateY(-50%);
+  border-radius:50%;
+  border:1.5px solid rgba(179,190,235,.42);
+  background:rgba(255,255,255,.025);
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.015);
+}
+[data-testid="stSidebar"] .stButton>button:hover {
+  background:linear-gradient(105deg,rgba(99,59,255,.30),rgba(40,120,240,.25))!important;
+  border-color:rgba(111,128,255,.20)!important;
+  color:#fff!important;
+  transform:translateX(2px);
+  box-shadow:0 7px 22px rgba(65,76,210,.18)!important;
+}
+[data-testid="stSidebar"] .stButton>button[kind="primary"] {
+  background:linear-gradient(105deg,#633BFF 0%,#2878F0 68%,#25B8D5 100%)!important;
+  border-color:rgba(174,190,255,.22)!important;
+  color:#fff!important;
+  box-shadow:0 8px 24px rgba(77,81,235,.35)!important;
+}
+[data-testid="stSidebar"] .stButton>button[kind="primary"]:before {
+  background:#fff!important;
+  border:4px solid rgba(255,255,255,.24)!important;
+  box-shadow:0 0 12px rgba(255,255,255,.9)!important;
+}
+[data-testid="stSidebar"] .stButton>button[kind="primary"]:after {
+  content:none!important;
+}
+.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button {
+  background:linear-gradient(110deg,#633BFF 0%,#2878F0 65%,#25B8D5 100%)!important;
+  border-color:rgba(153,169,255,.38)!important;
+}
+.stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover {
+  background:linear-gradient(110deg,#765BFF 0%,#3989FF 65%,#35C9E0 100%)!important;
+  box-shadow:0 9px 25px rgba(69,91,230,.32)!important;
+}
+/* Analytics-style gradient title banner for the progress page */
+.ss-analytics-banner {
+  background:linear-gradient(105deg,#5136D9 0%,#286FE8 57%,#27AFCB 100%);
+  border-radius:0 0 8px 8px;
+  padding:18px 20px 22px;
+  color:#fff;
+  margin:0 0 18px;
+}
+.ss-analytics-banner h1,.ss-analytics-banner p {color:#fff!important;margin:0!important}
+.ss-analytics-banner p {font-size:16px;margin-top:10px!important;opacity:.94}
+</style>
+""", unsafe_allow_html=True)
 
 menu_items = [
     ("🏠", "Dashboard"),
@@ -524,18 +598,75 @@ if page=='Dashboard':
     xp_into_level = xp % 60
     xp_to_next = 60 - xp_into_level
 
-    st.markdown('### 📊 Overall performance')
-    metric_cols = st.columns(4)
-    metric_cols[0].metric('Average quiz marks', f'{average_pct:.1f}%' if average_pct is not None else '—')
-    metric_cols[1].metric('Quizzes attempted', total_quiz_attempts)
-    metric_cols[2].metric('Notes uploaded', notes_count, help='PDFs uploaded during this app session.')
-    metric_cols[3].metric('Study hours', f'{total_minutes / 60:.1f}')
+    st.markdown("""
+    <style>
+    .ss-metric-card {
+        background: linear-gradient(135deg, rgba(25,35,76,.96), rgba(24,31,65,.96));
+        border: 1px solid rgba(139,157,255,.27);
+        border-radius: 20px;
+        padding: 18px 16px;
+        min-height: 122px;
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        box-shadow: 0 8px 24px rgba(4,8,25,.18);
+        margin-bottom: 10px;
+    }
+    .ss-metric-icon {
+        width: 66px; height: 66px; min-width: 66px;
+        border-radius: 18px;
+        display:flex; align-items:center; justify-content:center;
+        font-size: 30px;
+        background: linear-gradient(135deg,#7357ff,#20b9df);
+        box-shadow: 0 0 22px rgba(83,112,255,.28);
+    }
+    .ss-metric-label {
+        color:#c5cbea; font-size:12px; font-weight:800;
+        letter-spacing:.55px; text-transform:uppercase;
+        margin-bottom:5px;
+    }
+    .ss-metric-value { color:#f7f8ff; font-size:25px; font-weight:800; line-height:1.1; }
+    .ss-metric-note { color:#c3cbe3; font-size:13px; margin-top:5px; }
+    .ss-badge-card {
+        border-radius:17px; padding:15px 7px 13px; text-align:center;
+        min-height:112px; background:rgba(23,27,49,.88);
+        border:1px solid rgba(145,157,196,.20);
+        box-shadow:0 7px 20px rgba(3,7,22,.14);
+    }
+    .ss-badge-card.unlocked {
+        border-color:rgba(116,130,255,.68);
+        background:linear-gradient(145deg,rgba(89,73,180,.24),rgba(19,37,73,.88));
+        box-shadow:0 0 18px rgba(95,110,255,.12);
+    }
+    .ss-badge-icon { font-size:29px; margin-bottom:8px; filter:grayscale(1); opacity:.48; }
+    .ss-badge-card.unlocked .ss-badge-icon { filter:none; opacity:1; }
+    .ss-badge-name { color:#e7eafa; font-weight:750; font-size:12px; line-height:1.25; }
+    .ss-badge-state { color:#aab5d2; font-size:10px; margin-top:5px; }
+    </style>
+    """, unsafe_allow_html=True)
 
-    detail_cols = st.columns(4)
-    detail_cols[0].metric('Study streak', f'{active_streak} days')
-    detail_cols[1].metric('Strongest subject', strongest_subject)
-    detail_cols[2].metric('Weakest subject', weakest_subject)
-    detail_cols[3].metric(f'Level {level}', f'{xp} XP', f'{xp_to_next} XP to next level')
+    st.markdown('### 📊 Overall performance')
+    metric_data = [
+        ('📊', 'Overall performance', f'{average_pct:.1f}%' if average_pct is not None else '—', 'average quiz marks'),
+        ('📝', 'Quizzes attempted', str(total_quiz_attempts), 'total attempts'),
+        ('📄', 'Notes uploaded', str(notes_count), 'PDF notes · this session'),
+        ('⏱️', 'Study hours', f'{total_minutes / 60:.1f}', 'focus + quizzes'),
+        ('🔥', 'Study streak', f'{active_streak} days', 'consecutive active days'),
+        ('💪', 'Strongest subject', strongest_subject, 'best average quiz score'),
+        ('🎯', 'Weakest subject', weakest_subject, 'area to practise next'),
+        ('🏅', f'Level {level}', f'{xp} XP', f'next at {xp + xp_to_next} XP'),
+    ]
+    for row_start in (0, 4):
+        metric_cols = st.columns(4)
+        for col, (metric_icon, metric_label, metric_value, metric_note) in zip(metric_cols, metric_data[row_start:row_start+4]):
+            with col:
+                st.markdown(
+                    f'<div class="ss-metric-card"><div class="ss-metric-icon">{metric_icon}</div>'
+                    f'<div><div class="ss-metric-label">{metric_label}</div>'
+                    f'<div class="ss-metric-value">{metric_value}</div>'
+                    f'<div class="ss-metric-note">{metric_note}</div></div></div>',
+                    unsafe_allow_html=True
+                )
 
     st.markdown('### 🎯 Target progress')
     current_average = average_pct if average_pct is not None else 0.0
@@ -590,15 +721,16 @@ if page=='Dashboard':
         ('⭐', 'Top Performer', average_pct is not None and average_pct >= 90),
         ('📅', 'Consistent Learner', active_streak >= 3),
     ]
-    badge_cols = st.columns(4)
-    for idx, (badge_icon, badge_name, earned) in enumerate(achievements):
-        with badge_cols[idx % 4]:
-            style = 'border:1px solid #8B7CFF;background:rgba(139,124,255,.13);' if earned else 'border:1px solid rgba(150,160,190,.22);opacity:.62;'
+    badge_cols = st.columns(8)
+    for col, (badge_icon, badge_name, earned) in zip(badge_cols, achievements):
+        with col:
+            state_class = 'unlocked' if earned else ''
             label = 'Unlocked' if earned else 'Locked'
             st.markdown(
-                f'<div style="border-radius:14px;padding:13px;text-align:center;min-height:104px;{style}">'
-                f'<div style="font-size:1.65rem">{badge_icon}</div><b>{badge_name}</b>'
-                f'<div style="font-size:.75rem;opacity:.75;margin-top:4px">{label}</div></div>',
+                f'<div class="ss-badge-card {state_class}">'
+                f'<div class="ss-badge-icon">{badge_icon}</div>'
+                f'<div class="ss-badge-name">{badge_name}</div>'
+                f'<div class="ss-badge-state">{label}</div></div>',
                 unsafe_allow_html=True
             )
 
