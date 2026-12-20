@@ -27,7 +27,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-DB_PATH = "smart_study.db"
+DB_PATH = "smart_study_v2.db"
 DEFAULT_MODELS = [
     "openai/gpt-oss-120b",
     "openai/gpt-oss-20b",
@@ -274,7 +274,8 @@ footer {{ visibility: hidden; }}
 
 # ------------------------------ DATABASE ------------------------------
 def db():
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    db_file = os.getenv("SMART_STUDY_DB_PATH", DB_PATH)
+    conn = sqlite3.connect(db_file, check_same_thread=False)
     conn.execute("""CREATE TABLE IF NOT EXISTS users(
         username TEXT PRIMARY KEY,
         full_name TEXT NOT NULL,
@@ -354,11 +355,62 @@ def create_account(full_name, username, university, pw):
     except sqlite3.IntegrityError:
         return False
 
+def _ensure_username_schema(conn):
+    for tbl, create_sql in (
+        (
+            "users",
+            """CREATE TABLE users(
+                username TEXT PRIMARY KEY,
+                full_name TEXT NOT NULL,
+                university TEXT NOT NULL,
+                degree TEXT NOT NULL,
+                salt TEXT NOT NULL,
+                password_hash TEXT NOT NULL
+            )""",
+        ),
+        (
+            "notes",
+            """CREATE TABLE notes(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                title TEXT NOT NULL,
+                body TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )""",
+        ),
+        (
+            "tasks",
+            """CREATE TABLE tasks(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL,
+                title TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                due TEXT NOT NULL,
+                done INTEGER NOT NULL DEFAULT 0
+            )""",
+        ),
+    ):
+        cols = [r[1] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()]
+        if not cols:
+            conn.execute(create_sql)
+        elif "username" not in cols:
+            conn.execute(f"DROP TABLE IF EXISTS {tbl}")
+            conn.execute(create_sql)
+    conn.commit()
+
 def verify_login(username, pw):
-    row = conn.execute(
-        "SELECT full_name, university, degree, salt, password_hash FROM users WHERE username=?",
-        (username,),
-    ).fetchone()
+    try:
+        row = conn.execute(
+            "SELECT full_name, university, degree, salt, password_hash FROM users WHERE username=?",
+            (username,),
+        ).fetchone()
+    except sqlite3.OperationalError:
+        _ensure_username_schema(conn)
+        row = conn.execute(
+            "SELECT full_name, university, degree, salt, password_hash FROM users WHERE username=?",
+            (username,),
+        ).fetchone()
     if not row:
         return None
     _, actual = hash_pw(pw, row[3])
