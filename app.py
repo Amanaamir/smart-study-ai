@@ -11,51 +11,41 @@ st.set_page_config(page_title='SmartStudy AI', page_icon='🎓', layout='wide', 
 
 # -------------------- Visual system --------------------
 st.markdown(r'''<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-:root{--bg:#F7F6F2;--bg2:#EFECE6;--card:#FFFFFF;--inp:#F2EFE9;--border:rgba(31,41,55,.13);--text:#1F2937;--muted:#5B6573;--accent:#2D6A6A;--accent2:#4A6FA5;--accent-soft:rgba(45,106,106,.12);--shadow:0 6px 22px rgba(31,41,55,.06)}
-html,body,.stApp,[class*="css"]{font-family:Inter,system-ui,sans-serif}.stApp{background:var(--bg);color:var(--text)}
-.block-container{max-width:1440px;padding-top:1.15rem;padding-bottom:3rem}h1,h2,h3,h4,h5,h6{color:var(--text)!important;letter-spacing:-.02em}
-p,li,label,.stMarkdown,[data-testid="stMarkdownContainer"]{color:var(--text)}[data-testid="stCaptionContainer"],.stCaption{color:var(--muted)!important}
-[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!important}[data-testid="stHeader"]{background:transparent}
-.brand{font-weight:800;color:var(--text)}.brand span{color:var(--accent)}
-.top-ai-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:11px 15px;box-shadow:var(--shadow);margin-bottom:14px}
-.right-menu-box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:13px 11px;box-shadow:var(--shadow)}
-.right-menu-hdr{font-size:.7rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:4px 7px 9px}
-.glass,.hero{border-radius:18px;padding:22px 25px;margin-bottom:16px;background:linear-gradient(125deg,var(--accent),var(--accent2));box-shadow:var(--shadow);color:#fff}
-.glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b,.hero h1,.hero p{color:#fff!important}.eyebrow{font-size:.72rem;letter-spacing:1.5px;color:#fff;font-weight:800}
-.panel,.tool-tile{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow);transition:all .2s ease}.panel:hover,.tool-tile:hover{border-color:var(--accent);transform:translateY(-2px)}
-.dash-stat{display:flex;align-items:center;gap:13px;min-height:104px;padding:14px 13px;margin:0 0 12px;background:var(--card);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow)}
-.dash-stat-icon{width:54px;height:54px;min-width:54px;display:flex;align-items:center;justify-content:center;border-radius:15px;background:linear-gradient(135deg,var(--accent),var(--accent2));font-size:1.55rem;box-shadow:0 5px 15px rgba(45,106,106,.2)}
-.dash-stat-copy{min-width:0}.dash-stat-label{font-size:.68rem;font-weight:800;letter-spacing:.045em;color:var(--muted);line-height:1.25}.dash-stat-value{font-size:1.45rem;font-weight:800;line-height:1.35;color:var(--text);overflow-wrap:anywhere}.dash-stat-note{font-size:.76rem;color:var(--muted);line-height:1.25}
-.dash-section-title{font-size:1.2rem;font-weight:800;padding:9px 12px;margin:2px 0 12px;border-left:5px solid var(--accent2);background:var(--card);border-radius:0 12px 12px 0;color:var(--text)}
-@media(max-width:1100px){.dash-stat{min-height:95px;padding:10px;gap:9px}.dash-stat-icon{width:44px;height:44px;min-width:44px;font-size:1.25rem}.dash-stat-value{font-size:1.2rem}}
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
+:root{color-scheme:dark}.stApp{background:linear-gradient(135deg,#080D20 0%,#111A38 58%,#080D20 100%);color:#fff;font-family:'DM Sans',sans-serif}
+.block-container{max-width:1440px;padding-top:1.25rem;padding-bottom:3rem}h1,h2,h3{font-family:'Space Grotesk',sans-serif!important;color:#fff!important}
+p,li,label,.stMarkdown{color:#CBD5E1}.stCaption{color:#AEBBD0}[data-testid="stHeader"]{background:transparent}
+[data-testid="stSidebar"]{background:#101936;border-right:1px solid #ffffff20}[data-testid="stSidebar"]>div{padding-top:1.2rem}
+.brand{font:700 1.35rem 'Space Grotesk';color:#fff}.brand span{color:#22D3EE}.profile-chip{background:#ffffff10;border:1px solid #ffffff20;border-radius:15px;padding:12px;margin:14px 0}
+.sidebar-label{font-size:.68rem;letter-spacing:1.8px;font-weight:800;color:#9CA3AF;margin:1rem 0 .45rem}
+[data-testid="stSidebar"] .stButton>button{width:100%;text-align:left;justify-content:flex-start;border-radius:12px!important;min-height:2.7rem;background:#ffffff09!important;border:1px solid #ffffff12!important;color:#E5E7EB!important;font-weight:650!important;transition:all .25s ease}
+[data-testid="stSidebar"] .stButton>button:hover{background:linear-gradient(105deg,#6045E8,#20A6C6)!important;color:white!important;transform:translateX(3px);box-shadow:0 8px 22px #287BEA44!important}
+[data-testid="stSidebar"] .stButton>button[kind="primary"]{background:linear-gradient(105deg,#6045E8,#20A6C6)!important;color:#fff!important;border-color:#E879F9!important;box-shadow:0 8px 24px #287BEA44!important}
+.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{border-radius:12px!important;background:linear-gradient(110deg,#5538D7,#287BEA)!important;color:white!important;border:1px solid #ffffff26!important;font-weight:700!important;transition:all .25s ease!important}
+.stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{background:linear-gradient(110deg,#6045E8,#20A6C6)!important;transform:translateY(-2px);box-shadow:0 10px 25px #287BEA55!important}
+.stTextInput input,.stTextArea textarea{border-radius:12px!important;background:#101936!important;color:white!important;border:1px solid #ffffff28!important}
+div[data-baseweb="select"]>div{background:#101936;border-color:#ffffff30;border-radius:12px} [data-testid="stRadio"] label{color:#E5E7EB}
+[data-testid="stExpander"]{background:#ffffff0b;border:1px solid #ffffff20;border-radius:15px}
+.glass{background:linear-gradient(120deg,#4B2FD3,#286FE8,#20A6C6);border:1px solid #ffffff2a;border-radius:20px;padding:1.25rem 1.4rem;box-shadow:0 15px 45px #09051f55}
+.panel{background:#151F49;border:1px solid #8295D633;border-radius:18px;padding:1.1rem 1.2rem;box-shadow:0 12px 34px #07051b35;transition:all .3s ease}.panel:hover{border-color:#22D3EE88;box-shadow:0 12px 34px #22D3EE18}
+.tool-tile{background:#151F49;border:1px solid #8295D633;border-radius:17px;padding:1rem;min-height:132px;transition:all .3s ease}.tool-tile:hover{transform:translateY(-4px);border-color:#22D3EE;box-shadow:0 12px 30px #22D3EE22}
+.eyebrow{font-size:.72rem;letter-spacing:1.8px;color:#22D3EE;font-weight:800}.muted{color:#CBD5E1}.successbox{background:#064E3B55;border:1px solid #34D39977;border-radius:13px;padding:12px}.warnbox{background:#78350F55;border:1px solid #FBBF2477;border-radius:13px;padding:12px}
+[data-testid="stProgressBar"]>div>div{background:linear-gradient(90deg,#22D3EE,#287BEA,#6548E8)}.footer{text-align:center;color:#94A3B8;border-top:1px solid #ffffff20;padding:1.5rem;margin-top:3rem;font-size:.82rem}
+/* Fixed floating tutor — top-right */ div[data-testid="stPopover"]{position:fixed!important;right:22px!important;top:68px!important;bottom:auto!important;z-index:99999!important;width:54px!important;pointer-events:auto!important}
+div[data-testid="stPopover"] button{position:relative!important;z-index:100000!important;pointer-events:auto!important;width:54px!important;height:54px!important;min-width:54px!important;border-radius:50%!important;padding:0!important;font-size:23px!important;background:linear-gradient(135deg,#5538D7,#287BEA 65%,#20A6C6)!important;color:#fff!important;border:1px solid #ffffff66!important;box-shadow:0 0 0 0 #A855F766,0 8px 28px #0007!important;animation:botpulse 3s ease-in-out infinite}
+@keyframes botpulse{0%,100%{transform:translateY(0);box-shadow:0 0 0 0 #A855F766,0 8px 28px #0007}50%{transform:translateY(-4px);box-shadow:0 0 0 9px #A855F722,0 8px 32px #A855F755}}
+@media(max-width:700px){.block-container{padding-left:1rem;padding-right:1rem}div[data-testid="stPopover"]{right:12px!important;top:58px!important;bottom:auto!important}}
 
-.profile-chip{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:12px;margin:12px 0}
-/* Minimal, ChatGPT-inspired conversation workspace */
-.ai-chat-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 2px 14px;margin-bottom:10px;border-bottom:1px solid var(--border)}
-.ai-chat-title{font-size:1.35rem;font-weight:750;letter-spacing:-.035em;color:var(--text)}
-.ai-chat-subtitle{font-size:.82rem;color:var(--muted);margin-top:3px}
-.ai-chat-empty{max-width:720px;margin:9vh auto 2rem;text-align:center;padding:0 14px}
-.ai-chat-empty .emoji{font-size:2.2rem;margin-bottom:12px}
-.ai-chat-empty h2{font-size:1.8rem;font-weight:750;letter-spacing:-.04em;margin:0 0 8px}
-.ai-chat-empty p{color:var(--muted);font-size:.95rem}
-[data-testid="stChatMessage"]{max-width:860px;margin-left:auto;margin-right:auto;border-radius:16px!important;padding:13px 16px!important}
+[data-testid="stMetric"]{background:#151F49;border:1px solid #8295D633;border-radius:18px;padding:14px;box-shadow:0 10px 26px #02061755}
+[data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:#F4F6FF!important}
+.right-menu-box{background:#151F49;border:1px solid #8295D633;border-radius:16px;padding:13px 11px;box-shadow:0 10px 26px #02061755}
+.right-menu-heading{font-size:.68rem;letter-spacing:1.5px;font-weight:800;color:#AFC4EE;padding:5px 7px 9px}
+.ai-chat-head{border-bottom:1px solid #8295D633;padding:4px 0 14px;margin-bottom:16px}
+.ai-chat-sub{color:#AEBBDA;font-size:.86rem}
+.ai-empty{max-width:760px;margin:9vh auto 2rem;text-align:center}.ai-empty .bot{font-size:2.5rem}.ai-empty h2{font-size:1.8rem;margin:.5rem 0}.ai-empty p{color:#AEBBDA}
+[data-testid="stChatMessage"]{max-width:860px;margin-left:auto;margin-right:auto;border-radius:16px!important;background:#151F49!important;border:1px solid #8295D633!important;padding:12px 16px!important}
 [data-testid="stChatInput"]{max-width:860px;margin:14px auto 0!important}
-[data-testid="stChatInput"] textarea{border-radius:18px!important}
-.ai-prompt-hint{max-width:860px;margin:0 auto;color:var(--muted);font-size:.78rem;text-align:center}
-@media(max-width:850px){.ai-chat-empty{margin:4vh auto 1.5rem}.ai-chat-empty h2{font-size:1.45rem}}
-.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{border-radius:10px!important;background:var(--accent)!important;color:#fff!important;border:1px solid var(--accent)!important;font-weight:650!important;transition:all .18s ease}
-.stButton>button[kind="secondary"]{background:var(--bg2)!important;color:var(--text)!important;border-color:var(--border)!important}.stButton>button[kind="secondary"]:hover{background:var(--accent-soft)!important;border-color:var(--accent)!important;color:var(--text)!important}.stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{background:var(--accent2)!important;border-color:var(--accent2)!important;transform:translateY(-1px);box-shadow:0 7px 18px rgba(45,106,106,.18)}
-.stTextInput input,.stTextArea textarea,.stNumberInput input,.stDateInput input,.stTimeInput input{background:var(--inp)!important;color:var(--text)!important;border:1px solid var(--border)!important;border-radius:10px!important}
-div[data-baseweb="select"]>div{background:var(--inp)!important;border:1px solid var(--border)!important;border-radius:10px!important}
-[data-testid="stExpander"],[data-testid="stForm"],[data-testid="stVerticalBlockBorderWrapper"]>div{background:var(--card);border:1px solid var(--border);border-radius:13px}
-[data-testid="stMetric"]{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:11px 13px;box-shadow:var(--shadow)}
-[data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:var(--text)!important}
-[data-testid="stProgressBar"]>div>div{background:var(--accent)!important}.successbox{background:#E8F4EE;border:1px solid #B8DCCB;border-radius:13px;padding:12px;color:#1F6E54}.warnbox{background:#FFF5DF;border:1px solid #EBD49A;border-radius:13px;padding:12px;color:#8B6500}
-.footer{text-align:center;color:var(--muted);border-top:1px solid var(--border);padding:1.5rem;margin-top:3rem;font-size:.82rem}
-div[data-testid="stPopover"]{position:fixed!important;right:22px!important;top:15px!important;z-index:99999!important;width:50px!important}
-div[data-testid="stPopover"]>button{width:50px!important;height:50px!important;min-width:50px!important;border-radius:50%!important;padding:0!important;font-size:22px!important;background:linear-gradient(135deg,#2D6A6A,#4A6FA5)!important;color:#fff!important;border:1px solid #ffffff80!important;box-shadow:0 7px 24px #1F293744!important}
-@media(max-width:850px){.block-container{padding-left:1rem;padding-right:1rem}}
+[data-testid="stChatInput"] textarea{background:#101936!important;color:#F4F6FF!important;border:1px solid #8295D655!important;border-radius:18px!important}
 </style>''', unsafe_allow_html=True)
 
 # -------------------- AI service --------------------
@@ -139,7 +129,7 @@ def login(u,p):
     with sqlite3.connect(DB) as c:r=c.execute('SELECT salt,password_hash,full_name FROM users WHERE username=?',(u.lower().strip(),)).fetchone()
     return r if r and secrets.compare_digest(digest(p,r[0]),r[1]) else None
 init_db()
-for k,v in {'logged':False,'auth_mode':'Login','theme':'Light','page':'Dashboard','assignments':[], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'floating_chat':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[],'study_sessions':[],'uploaded_pdf_names':set()}.items():
+for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'floating_chat':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[],'study_sessions':[],'uploaded_pdf_names':set()}.items():
     if k not in st.session_state:st.session_state[k]=v
 # Keep the selected appearance separate from the Settings radio widget.
 # Streamlit cleans up widget state when its page is not rendered, so the
@@ -153,22 +143,90 @@ def apply_theme_choice():
 _example_assignments=[{'subject':'Computer Science','title':'Data structures worksheet','due':'Tomorrow','done':False},{'subject':'Mathematics','title':'Calculus problem set','due':'Friday','done':False},{'subject':'English','title':'Research outline','due':'Next week','done':True}]
 if st.session_state.get('assignments') == _example_assignments:
     st.session_state.assignments=[]
-if st.session_state.theme=='Dark':
+if st.session_state.theme=='Light':
     st.markdown(r'''<style>
-    :root{color-scheme:dark;--bg:#181C22;--bg2:#2A313C;--card:#212730;--inp:#1B2028;--border:rgba(229,233,240,.13);--text:#E5E9F0;--muted:#9AA4B2;--accent:#5FA8A0;--accent2:#7A9CC6;--accent-soft:rgba(95,168,160,.16);--shadow:0 8px 26px rgba(0,0,0,.28)}
-    .stApp{background:var(--bg)!important;color:var(--text)!important}html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"]{color:var(--text)!important}
-    h1,h2,h3,h4,h5,h6,p,li,label,.stMarkdown,[data-testid="stMarkdownContainer"]{color:var(--text)!important}[data-testid="stCaptionContainer"],.stCaption{color:var(--muted)!important}
-    .glass,.hero{background:linear-gradient(125deg,#356F6A,#526F91)!important}
-    .panel,.tool-tile,.right-menu-box,.top-ai-card,[data-testid="stMetric"],[data-testid="stVerticalBlockBorderWrapper"]>div{background:var(--card)!important;border-color:var(--border)!important}
-    .profile-chip{background:var(--bg2)!important;border-color:var(--border)!important}
-    .stTextInput input,.stTextArea textarea,.stNumberInput input,.stDateInput input,.stTimeInput input,div[data-baseweb="select"]>div{background:var(--inp)!important;color:var(--text)!important;border-color:var(--border)!important}
-    [data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:var(--text)!important}
-    [data-testid="stExpander"],[data-testid="stForm"],[data-testid="stVerticalBlockBorderWrapper"]>div{background:var(--card)!important;border-color:var(--border)!important}
-    [data-testid="stChatMessage"]{background:var(--card)!important;border:1px solid var(--border)!important}[data-testid="stChatMessage"] p{color:var(--text)!important}
-    [data-testid="stFileUploader"],[data-testid="stCameraInput"]{background:var(--card)!important;border:1px dashed var(--border)!important}
-    .successbox{background:#193A31!important;color:#A8DCC3!important;border-color:#326B56!important}.warnbox{background:#3A3020!important;color:#F0D28B!important;border-color:#78602D!important}
-    .footer{color:var(--muted)!important;border-color:var(--border)!important}
-    </style>''', unsafe_allow_html=True)
+    :root{color-scheme:light!important}
+    .stApp{background:linear-gradient(135deg,#F8FAFC 0%,#F3E8FF 58%,#EDE9FE 100%)!important;color:#1E293B!important}
+    h1,h2,h3,h4,h5,h6{color:#1E1B4B!important}
+    p,li,label,.stMarkdown,[data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"]{color:#334155!important}
+    [data-testid="stCaptionContainer"] p,.stCaption{color:#64748B!important}
+    .panel,.tool-tile{background:#FFFFFFE8!important;border-color:#C4B5FD!important;box-shadow:0 12px 32px #4C1D950D!important}
+    .glass{background:linear-gradient(120deg,#C7D2FE,#E9D5FF,#CFFAFE)!important;border-color:#A78BFA!important}
+    .eyebrow{color:#4338CA!important}.muted{color:#475569!important}
+    .profile-chip{background:#fff!important;border-color:#DDD6FE!important;color:#312E81!important}
+    [data-testid="stSidebar"]{background:#F5F3FF!important;border-right:1px solid #DDD6FE!important}
+    [data-testid="stSidebar"] :is(p,span,label,div){color:#312E81}
+    [data-testid="stSidebar"] .stButton>button{background:#FFFFFF!important;color:#312E81!important;border-color:#DDD6FE!important}
+    [data-testid="stSidebar"] .stButton>button[kind="primary"]{background:linear-gradient(105deg,#7C3AED,#C026D3)!important;color:#fff!important}
+    .stTextInput input,.stTextArea textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea{background:#fff!important;color:#1E293B!important;border-color:#C4B5FD!important}
+    div[data-baseweb="select"]>div{background:#fff!important;border-color:#C4B5FD!important}
+    div[data-baseweb="select"] span,div[data-baseweb="select"] input{color:#1E293B!important}
+    [data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stMultiSelect"] label{color:#334155!important}
+    [data-testid="stExpander"]{background:#FFFFFFD9!important;border:1px solid #DDD6FE!important}
+    [data-testid="stExpander"] summary,[data-testid="stExpander"] summary p{color:#312E81!important}
+    [data-testid="stMetric"]{background:#FFFFFFB8;border:1px solid #DDD6FE;border-radius:14px;padding:10px}
+    [data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:#1E293B!important}
+    [data-testid="stDataFrame"],[data-testid="stTable"]{background:#fff!important;color:#1E293B!important}
+    [data-testid="stPlotlyChart"] text,[data-testid="stVegaLiteChart"] text,[data-testid="stArrowVegaLiteChart"] text{fill:#334155!important;color:#334155!important}
+    [data-testid="stCodeBlock"]{background:#F1F5F9!important;color:#1E293B!important}
+    [data-testid="stAlert"] p{color:inherit!important}
+    .footer{color:#64748B!important;border-color:#DDD6FE!important}
+    div[data-testid="stPopover"] button{color:#fff!important}
+
+    /* Complete light palette: override Streamlit and BaseWeb dark surfaces */
+    :root{color-scheme:light!important;--ss-ink:#1E1B4B;--ss-text:#334155;--ss-muted:#64748B;--ss-border:#DDD6FE;--ss-surface:#FFFFFF;--ss-soft:#F5F3FF}
+    html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"],.main,.block-container{color:#334155!important}
+    [data-testid="stHeader"],[data-testid="stToolbar"]{background:rgba(248,250,252,.88)!important}
+    [data-testid="stSidebar"]>div{background:#F5F3FF!important}
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"], [data-testid="stSidebar"] .stCaption{color:#475569!important}
+    [data-testid="stSidebar"] .sidebar-label{color:#64748B!important}
+    [data-testid="stSidebar"] .brand{color:#1E1B4B!important}
+    [data-testid="stSidebar"] .profile-chip span{color:#64748B!important}
+    [data-testid="stSidebar"] .stButton>button:not([kind="primary"]){background:#FFFFFF!important;color:#312E81!important;border:1px solid #DDD6FE!important}
+    [data-testid="stSidebar"] .stButton>button:hover{background:#EDE9FE!important;color:#4C1D95!important;border-color:#C4B5FD!important}
+    .stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{background:linear-gradient(110deg,#6D28D9,#9333EA)!important;color:#fff!important;border:1px solid #7C3AED!important}
+    .stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{background:linear-gradient(110deg,#5B21B6,#7E22CE)!important;box-shadow:0 8px 22px #6D28D922!important}
+    input,textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea,[data-baseweb="select"] input{background:#FFFFFF!important;color:#1E293B!important;border-color:#C4B5FD!important;caret-color:#6D28D9!important}
+    input::placeholder,textarea::placeholder{color:#94A3B8!important;opacity:1!important}
+    div[data-baseweb="select"]>div,[data-baseweb="datepicker"]>div,[data-baseweb="timepicker"]>div{background:#FFFFFF!important;border-color:#C4B5FD!important;color:#1E293B!important}
+    [data-baseweb="popover"],[data-baseweb="menu"],[role="listbox"],[data-testid="stPopover"] [data-testid="stPopoverContent"], [data-testid="stDialog"]{background:#FFFFFF!important;color:#1E293B!important;border:1px solid #DDD6FE!important;box-shadow:0 14px 38px #312E811A!important}
+    [role="option"],[role="menuitem"],[data-baseweb="menu"] li{background:#FFFFFF!important;color:#334155!important}
+    [role="option"]:hover,[role="menuitem"]:hover,[data-baseweb="menu"] li:hover{background:#F3E8FF!important;color:#4C1D95!important}
+    [data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stToggle"] label,[data-testid="stMultiSelect"] label,[data-testid="stSelectbox"] label,[data-testid="stSlider"] label,[data-testid="stDateInput"] label,[data-testid="stTimeInput"] label{color:#334155!important}
+    [data-testid="stRadio"] [role="radiogroup"] label,[data-testid="stCheckbox"] label p{color:#334155!important}
+    [data-testid="stExpander"], [data-testid="stForm"], [data-testid="stVerticalBlockBorderWrapper"]>div{background:#FFFFFF!important;border-color:#E2D9F8!important}
+    [data-testid="stExpander"] summary,[data-testid="stExpander"] summary *,[data-testid="stExpander"] details{color:#312E81!important}
+    [data-testid="stMetric"],[data-testid="stMetric"]>div{background:#FFFFFF!important;border-color:#DDD6FE!important}
+    [data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:#1E293B!important}
+    [data-testid="stAlert"],[data-testid="stNotification"],[data-testid="stStatusWidget"]{background:#FFFFFF!important;color:#334155!important;border-color:#DDD6FE!important}
+    [data-testid="stAlert"] p,[data-testid="stAlert"] div{color:#334155!important}
+    [data-testid="stChatMessage"]{background:#FFFFFF!important;border:1px solid #E9D5FF!important;border-radius:14px!important}
+    [data-testid="stChatMessage"] p,[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"]{color:#334155!important}
+    [data-testid="stChatInput"] textarea{background:#FFFFFF!important;color:#1E293B!important}
+    [data-testid="stFileUploader"],[data-testid="stCameraInput"]{background:#FFFFFF!important;border:1px dashed #C4B5FD!important;border-radius:14px!important}
+    [data-testid="stFileUploader"] section,[data-testid="stFileUploader"] small,[data-testid="stFileUploader"] span{color:#475569!important}
+    [data-testid="stDataFrame"],[data-testid="stTable"],[data-testid="stDataEditor"]{background:#FFFFFF!important;color:#334155!important}
+    [data-testid="stDataFrame"] *,[data-testid="stDataEditor"] *{color:#334155!important}
+    [data-testid="stCodeBlock"],[data-testid="stCode"]{background:#F1F5F9!important;color:#1E293B!important;border:1px solid #E2E8F0!important}
+    pre,code{color:#334155!important}
+    a{color:#6D28D9!important}
+    hr{border-color:#E2D9F8!important}
+    [data-testid="stTabs"] button{color:#64748B!important}
+    [data-testid="stTabs"] button[aria-selected="true"]{color:#6D28D9!important;border-bottom-color:#7C3AED!important}
+    [data-testid="stProgressBar"]>div{background:#EDE9FE!important}
+    [data-testid="stProgressBar"]>div>div{background:linear-gradient(90deg,#7C3AED,#C026D3)!important}
+    .glass{color:#312E81!important;box-shadow:0 12px 30px #4C1D9512!important}
+    .glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b{color:#312E81!important}
+    .panel,.tool-tile{color:#334155!important}
+    .panel h1,.panel h2,.panel h3,.panel h4,.panel b,.tool-tile b{color:#1E1B4B!important}
+    .panel p,.tool-tile p{color:#475569!important}
+    .successbox{background:#ECFDF5!important;border:1px solid #A7F3D0!important;color:#065F46!important}
+    .warnbox{background:#FFFBEB!important;border:1px solid #FDE68A!important;color:#92400E!important}
+    .successbox *{color:#065F46!important}.warnbox *{color:#92400E!important}
+    .footer{color:#64748B!important}
+    /* Keep the floating AI tutor vivid and legible in either appearance */
+    div[data-testid="stPopover"] button{background:linear-gradient(135deg,#5538D7,#287BEA 65%,#20A6C6)!important;color:#fff!important}
+    </style>''',unsafe_allow_html=True)
 
 # -------------------- Authentication --------------------
 if not st.session_state.logged:
@@ -312,8 +370,8 @@ def render_topic_diagram(markdown_text, title, style='Mind map'):
         for idx,label in enumerate(['Definition','Key concepts','Examples','Applications','Revision'],1):
             graph.add_node(idx,label=label,depth=1);graph.add_edge(0,idx)
     fig,ax=plt.subplots(figsize=(12, max(6, min(10, graph.number_of_nodes()*.34))))
-    fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-    ax.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+    fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#101936')
+    ax.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#101936')
     if style=='Flowchart':
         # Arrange the outline as a readable top-to-bottom process.
         pos=nx.multipartite_layout(graph,subset_key='depth',align='vertical',scale=2)
@@ -374,6 +432,7 @@ def make_quiz(topic,level,count):
 # Keep every destination at one level: no expandable menus or nested options.
 menu_items = [
     ("🏠", "Dashboard"),
+    ("✨", "AI Study Studio"),
     ("🤖", "AI Study Assistant"),
     ("📝", "Assignment Helper"),
     ("📚", "AI Notes Generator"),
@@ -393,38 +452,36 @@ all_pages = [label for _, label in menu_items] + [
 if st.session_state.page not in all_pages:
     st.session_state.page = "Dashboard"
 
-# Right-side navigation inspired by the classmate's interface.
 page = st.session_state.page
 if page in ("Question Bank", "Quiz Generator", "Exam Paper Generator"):
     page = "Practice & Exams"
     st.session_state.page = page
 
-content_col, nav_col = st.columns([5.15, 1.45], gap="large")
+# Keep the main workspace on the left and navigation on the right.
+content_col, nav_col = st.columns([5.2, 1.45], gap="large")
 with nav_col:
-    st.markdown('<div style="height:54px"></div>', unsafe_allow_html=True)
-    st.markdown('<div class="right-menu-box"><div class="right-menu-hdr">SMARTSTUDY AI</div><div style="font-weight:800;font-size:1.05rem">🎓 SmartStudy</div><div style="font-size:.75rem;opacity:.75">Your learning space</div></div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="profile-chip"><b>👩‍🎓 {st.session_state.full_name}</b><br><span style="font-size:.76rem;color:var(--muted)">Student workspace</span></div>', unsafe_allow_html=True)
-    st.markdown('<div class="right-menu-hdr">YOUR MENU</div>', unsafe_allow_html=True)
+    st.markdown('<div style="height:58px"></div>', unsafe_allow_html=True)
+    st.markdown('<div class="right-menu-box"><div class="right-menu-heading">SMARTSTUDY AI</div><div style="font-weight:800;font-size:1.05rem;color:#F4F6FF">🎓 SmartStudy</div><div style="font-size:.75rem;color:#AEBBDA">Your learning space</div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="profile-chip"><b>👩‍🎓 {st.session_state.full_name}</b><br><span style="font-size:.78rem;color:#AEBBDA">University Student</span></div>', unsafe_allow_html=True)
+    st.markdown('<div class="right-menu-heading">YOUR WORKSPACE</div>', unsafe_allow_html=True)
     for icon, label in menu_items:
-        if st.button(f"{icon} {label}", key="right_nav_"+label, use_container_width=True,
+        if st.button(f"{icon}  {label}", key="right_nav_"+label, use_container_width=True,
                      type="primary" if st.session_state.page==label else "secondary"):
             st.session_state.page=label
             st.rerun()
-    for icon, label, key_name in [("📊", "My Progress", "My Performance & Analytics"), ("👤", "Student Profile", "Student Profile"), ("⚙️", "Settings", "Settings")]:
-        if st.button(f"{icon} {label}", key="right_nav_"+label, use_container_width=True,
-                     type="primary" if st.session_state.page==key_name else "secondary"):
-            st.session_state.page=key_name
+    for icon, label, destination in [("📊", "My Progress", "My Performance & Analytics"), ("👤", "Student Profile", "Student Profile"), ("⚙️", "Settings", "Settings")]:
+        if st.button(f"{icon}  {label}", key="right_nav_"+label, use_container_width=True,
+                     type="primary" if st.session_state.page==destination else "secondary"):
+            st.session_state.page=destination
             st.rerun()
     st.markdown('---')
-    if st.button('↪ Log out', key='right_menu_logout', use_container_width=True):
+    if st.button('↪  Logout', key='right_menu_logout', use_container_width=True):
         st.session_state.logged=False
         st.session_state.auth_mode='Login'
         st.rerun()
 
 with content_col:
     page=st.session_state.page
-    if page != 'AI Study Assistant':
-        st.markdown('<div class="top-ai-card"><b>✨ Your personal learning companion</b><span style="float:right;font-size:.8rem;color:var(--muted)">Learn · Practise · Improve</span></div>', unsafe_allow_html=True)
     if page in ("Question Bank", "Quiz Generator", "Exam Paper Generator"):
         page = "Practice & Exams"
         st.session_state.page = page
@@ -469,42 +526,28 @@ with content_col:
         xp_into_level = xp % 60
         xp_to_next = 60 - xp_into_level
 
-        # Compact KPI cards inspired by the classmate's dashboard, using only
-        # values recorded by this app (no invented activity).
-        import html as _html
-        metric_items = [
-            ("📊", "OVERALL PERFORMANCE", f"{average_pct:.1f}%" if average_pct is not None else "—", "average quiz marks"),
-            ("📝", "QUIZZES ATTEMPTED", str(total_quiz_attempts), "total attempts"),
-            ("📄", "NOTES UPLOADED", str(notes_count), "PDFs in this session"),
-            ("⏱️", "STUDY HOURS", f"{total_minutes / 60:.1f}", "recorded focus time"),
-            ("🔥", "STUDY STREAK", f"{active_streak} days", "consecutive active days"),
-            ("💪", "STRONGEST SUBJECT", strongest_subject, "based on quiz averages"),
-            ("🎯", "WEAKEST SUBJECT", weakest_subject, "based on quiz averages"),
-            ("🏅", f"LEVEL {level}", f"{xp} XP", f"{xp_to_next} XP to next level"),
-        ]
+        st.markdown('### 📊 Overall performance')
         metric_cols = st.columns(4)
-        for idx, (icon, label, value, note) in enumerate(metric_items):
-            with metric_cols[idx % 4]:
-                st.markdown(
-                    f'<div class="dash-stat"><div class="dash-stat-icon">{icon}</div>'
-                    f'<div class="dash-stat-copy"><div class="dash-stat-label">{_html.escape(label)}</div>'
-                    f'<div class="dash-stat-value">{_html.escape(value)}</div>'
-                    f'<div class="dash-stat-note">{_html.escape(note)}</div></div></div>',
-                    unsafe_allow_html=True
-                )
+        metric_cols[0].metric('Average quiz marks', f'{average_pct:.1f}%' if average_pct is not None else '—')
+        metric_cols[1].metric('Quizzes attempted', total_quiz_attempts)
+        metric_cols[2].metric('Notes uploaded', notes_count, help='PDFs uploaded during this app session.')
+        metric_cols[3].metric('Study hours', f'{total_minutes / 60:.1f}')
 
-        current_average = average_pct if average_pct is not None else 0.0
-        target_col, recommendation_col = st.columns(2, gap="large")
-        with target_col:
-            st.markdown('<div class="dash-section-title">🎯 Target progress</div>', unsafe_allow_html=True)
-            st.progress(min(current_average / 80, 1.0))
+        detail_cols = st.columns(4)
+        detail_cols[0].metric('Study streak', f'{active_streak} days')
+        detail_cols[1].metric('Strongest subject', strongest_subject)
+        detail_cols[2].metric('Weakest subject', weakest_subject)
+        detail_cols[3].metric(f'Level {level}', f'{xp} XP', f'{xp_to_next} XP to next level')
+
+        progress_col, recommendation_col = st.columns(2)
+        with progress_col:
+            st.markdown('### 🎯 Target progress')
+            current_average = average_pct if average_pct is not None else 0.0
             st.caption(f'Current average {current_average:.1f}% · target 80%')
+            st.progress(min(current_average / 80, 1.0))
             st.caption(f'{max(0, 80-current_average):.1f} percentage points to your 80% target.' if current_average < 80 else 'You have reached your 80% target. Keep it up!')
-            st.markdown(f'**Progress to level {level + 1}**')
-            st.progress(xp_into_level / 60)
-
         with recommendation_col:
-            st.markdown('<div class="dash-section-title">🤖 AI daily recommendation</div>', unsafe_allow_html=True)
+            st.markdown('### 🤖 AI daily recommendation')
             if not dashboard_quizzes and not notes_count:
                 recommendation = 'Upload your notes in **PDF Notes Reader**, revise them, then use **Practice & Exams** to test your knowledge. Your results will help personalise future recommendations.'
             elif weakest_subject != '—' and weakest_subject != strongest_subject:
@@ -551,9 +594,9 @@ with content_col:
             ('⭐', 'Top Performer', average_pct is not None and average_pct >= 90),
             ('📅', 'Consistent Learner', active_streak >= 3),
         ]
-        badge_cols = st.columns(8)
+        badge_cols = st.columns(4)
         for idx, (badge_icon, badge_name, earned) in enumerate(achievements):
-            with badge_cols[idx]:
+            with badge_cols[idx % 4]:
                 style = 'border:1px solid #8B7CFF;background:rgba(139,124,255,.13);' if earned else 'border:1px solid rgba(150,160,190,.22);opacity:.62;'
                 label = 'Unlocked' if earned else 'Locked'
                 st.markdown(
@@ -591,7 +634,7 @@ with content_col:
                     st.warning('Enter both a subject and assignment title.')
 
         st.markdown('### More study tools')
-        st.caption('All your study tools remain available in the right-hand menu.')
+        st.caption('All your study tools remain available in the right-side menu.')
     # -------------------- Student profile --------------------
     elif page=='Student Profile':
         page_header('Student Profile','Manage your learning identity and study preferences.','👤')
@@ -723,53 +766,54 @@ with content_col:
                             else:
                                 st.error('This picture could not be removed. Refresh and try again.')
 
+    # -------------------- AI Study Studio --------------------
+    elif page=='AI Study Studio':
+        page_header('AI Study Studio','Your workspace for creating notes, organising ideas, and preparing study material.','✨')
+        st.markdown('Choose a study tool. All tools remain independently accessible from the right-side menu.')
+        studio_items=[('📝','Assignment Helper','Plan and improve your assignments.'),('📚','AI Notes Generator','Create structured notes from topics or lecture text.'),('📄','PDF Notes Reader','Upload and work with your PDF notes.'),('🗺️','AI Mind Maps','Turn complex topics into visual mind maps.')]
+        cols=st.columns(2)
+        for i,(icon,title,desc) in enumerate(studio_items):
+            with cols[i%2]:
+                st.markdown(f'<div class="tool-tile"><div style="font-size:1.7rem">{icon}</div><b>{title}</b><p style="margin:.35rem 0 0">{desc}</p></div>',unsafe_allow_html=True)
+                if st.button('Open '+title,key='studio_open_'+str(i),use_container_width=True):
+                    st.session_state.page=title
+                    st.rerun()
+
     # -------------------- AI Study Assistant --------------------
     elif page=='AI Study Assistant':
-        # Keep this workspace deliberately simple: conversation first, tools second.
-        st.markdown('''<div class="ai-chat-top"><div><div class="ai-chat-title">🤖 SmartStudy AI</div><div class="ai-chat-subtitle">Your study partner · Ask questions, explore ideas, and learn step by step</div></div></div>''', unsafe_allow_html=True)
-        head_left, head_right = st.columns([7, 1.35])
+        head_left,head_right=st.columns([5,1])
+        with head_left:
+            st.markdown('<div class="ai-chat-head"><div style="font-size:1.35rem;font-weight:800;color:#F4F6FF">🤖 AI Study Assistant</div><div class="ai-chat-sub">Ask questions and work through ideas with your study assistant.</div></div>',unsafe_allow_html=True)
         with head_right:
-            if st.button('＋ New chat', key='new_main_chat', use_container_width=True):
+            if st.button('＋ New chat',key='new_main_chat',use_container_width=True):
                 st.session_state.chat_history=[]
                 st.rerun()
 
-        suggested_prompt = None
         if not st.session_state.chat_history:
-            st.markdown('''<div class="ai-chat-empty"><div class="emoji">✦</div><h2>What would you like to learn?</h2><p>Ask anything, upload or refer to your study material in the relevant tools, and I’ll help you understand it clearly.</p></div>''', unsafe_allow_html=True)
-            st.caption('TRY A STARTING POINT')
-            suggestions = [
-                'Explain a difficult topic in simple words',
-                'Give me a real-life example',
-                'Test me with 5 practice questions',
-                'Help me make a revision plan',
-            ]
-            prompt_cols = st.columns(2)
-            for idx, suggestion in enumerate(suggestions):
-                with prompt_cols[idx % 2]:
-                    if st.button(suggestion, key=f'ai_prompt_{idx}', use_container_width=True):
-                        suggested_prompt = suggestion
+            st.markdown('''<div class="ai-empty"><div class="bot">🤖</div><h2>What can I help you with?</h2><p>Ask a question, understand a difficult concept, or work through a problem.</p></div>''',unsafe_allow_html=True)
 
-        with st.container():
-            for who, msg in st.session_state.chat_history:
-                with st.chat_message(who, avatar='🧑‍🎓' if who=='user' else '🤖'):
+        chat_area=st.container()
+        with chat_area:
+            for who,msg in st.session_state.chat_history:
+                with st.chat_message(who,avatar='🧑‍🎓' if who=='user' else '🤖'):
                     st.markdown(msg)
 
-        user_message = st.chat_input('Message SmartStudy AI…')
-        submitted_message = user_message or suggested_prompt
-        if submitted_message:
-            st.session_state.chat_history.append(('user', submitted_message.strip()))
-            with st.spinner('Thinking…'):
-                answer = ai_conversation(st.session_state.chat_history)
+        user_message=st.chat_input('Message SmartStudy AI...')
+        if user_message:
+            st.session_state.chat_history.append(('user',user_message.strip()))
+            with st.spinner('Thinking...'):
+                answer=ai_conversation(st.session_state.chat_history)
             if answer:
-                st.session_state.chat_history.append(('assistant', answer))
+                st.session_state.chat_history.append(('assistant',answer))
             else:
                 if not api_key():
-                    fallback = 'Live AI is not connected yet. Add GROQ_API_KEY in Streamlit Cloud → Manage app → Settings → Secrets, then restart the app. Your message is saved in this conversation; try again after connecting the key.'
+                    fallback='Live AI is not connected yet. Add GROQ_API_KEY in Streamlit Cloud → Manage app → Settings → Secrets, then restart the app. Your message is saved in this conversation; try again after connecting the key.'
                 else:
-                    fallback = 'I could not get a response from Groq. Please open Settings → Test AI connection to check the connection and model. Your message is still in this conversation.'
-                st.session_state.chat_history.append(('assistant', fallback))
+                    fallback='I could not get a response from Groq. Please open Settings → Test AI connection to check the connection and model. Your message is still in this conversation.'
+                st.session_state.chat_history.append(('assistant',fallback))
             st.rerun()
-        st.markdown('<div class="ai-prompt-hint">SmartStudy AI can make mistakes. Check important study details against your course material.</div>', unsafe_allow_html=True)
+        st.caption('SmartStudy AI · Powered by Groq when the API connection is active.')
+
     # -------------------- AI notes generator --------------------
     elif page=='AI Notes Generator':
         page_header('AI Notes Generator','Create organised, exam-ready notes from any topic or paste your lecture text for a structured rewrite.','📚')
@@ -1007,7 +1051,7 @@ with content_col:
 
         st.markdown('### Weekly study activity')
         if any(daily_minutes.values()):
-            fig,ax=plt.subplots(figsize=(10,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+            fig,ax=plt.subplots(figsize=(10,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#101936')
             ax.bar([datetime.strptime(x,'%Y-%m-%d').strftime('%a') for x in last7],[daily_minutes[x] for x in last7],color='#8B5CF6',width=.62)
             ax.set_ylabel('Minutes studied',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
         else:st.info('No focus sessions recorded yet. Use Focus Mode and record a completed session to start this graph.')
@@ -1018,13 +1062,13 @@ with content_col:
             if quiz_rows:
                 dates=[r[3] for r in quiz_rows];values=[(r[1]/r[2])*100 for r in quiz_rows if r[2]]
                 labels=[datetime.strptime(x,'%Y-%m-%d').strftime('%d %b') if re.fullmatch(r'\d{4}-\d{2}-\d{2}',x) else x for x in dates[:len(values)]]
-                fig,ax=plt.subplots(figsize=(6,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+                fig,ax=plt.subplots(figsize=(6,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#101936')
                 ax.plot(labels,values,marker='o',linewidth=2.5,color='#8B5CF6');ax.set_ylim(0,100);ax.set_ylabel('Score (%)',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
             else:st.caption('Quiz score trends will appear after you use Quiz Checker.')
         with right:
             st.markdown('### Assignment completion')
             if assignments:
-                fig,ax=plt.subplots(figsize=(6,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+                fig,ax=plt.subplots(figsize=(6,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#101936')
                 ax.bar(['Completed','Pending'],[done_count,len(assignments)-done_count],color=['#10B981','#F59E0B'],width=.55)
                 ax.set_ylabel('Assignments',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
                 st.caption(f'{done_count} of {len(assignments)} assignments completed in this session.')
@@ -1035,7 +1079,7 @@ with content_col:
         for _,mins,subject_value in study_rows:subject_totals[subject_value]+=int(mins)
         if subject_totals:
             ordered=sorted(subject_totals.items(),key=lambda x:x[1],reverse=True)[:8]
-            fig,ax=plt.subplots(figsize=(9,3.4));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+            fig,ax=plt.subplots(figsize=(9,3.4));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#101936')
             ax.barh([x[0] for x in ordered][::-1],[x[1] for x in ordered][::-1],color='#06B6D4');ax.set_xlabel('Minutes studied',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
         else:st.caption('Enter a subject when recording focus sessions to compare study time by subject.')
 
@@ -1045,7 +1089,7 @@ with content_col:
             if total_value and topic_value!='Answer check':quiz_subjects[topic_value].append((score_value/total_value)*100)
         if quiz_subjects:
             subject_scores=sorted(((name,sum(vals)/len(vals)) for name,vals in quiz_subjects.items()),key=lambda x:x[1],reverse=True)[:8]
-            fig,ax=plt.subplots(figsize=(9,3.4));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+            fig,ax=plt.subplots(figsize=(9,3.4));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#101936')
             ax.barh([x[0] for x in subject_scores][::-1],[x[1] for x in subject_scores][::-1],color='#A78BFA')
             ax.set_xlim(0,100);ax.set_xlabel('Average score (%)',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
         else:st.caption('Enter a subject or topic when checking a quiz to build this comparison.')
@@ -1090,12 +1134,12 @@ with content_col:
         st.code('GROQ_API_KEY = "your_actual_key_here"',language='toml')
         st.caption('Add the real key in Streamlit Cloud → Manage app → Settings → Secrets. Never paste it into app.py or GitHub.')
 
-    # -------------------- Floating AI shortcut --------------------
-    with st.popover('🤖',help='Open the full SmartStudy AI chat'):
-        st.markdown('### SmartStudy AI')
-        st.caption('Open the full chat assistant to ask questions and continue a conversation.')
-        if st.button('Open AI Study Assistant',key='open_full_ai_chat',use_container_width=True):
-            st.session_state.page='AI Study Assistant'
-            st.rerun()
+# -------------------- Floating AI shortcut --------------------
+with st.popover('🤖',help='Open the full SmartStudy AI chat'):
+    st.markdown('### SmartStudy AI')
+    st.caption('Open the full chat assistant to ask questions and continue a conversation.')
+    if st.button('Open AI Study Assistant',key='open_full_ai_chat',use_container_width=True):
+        st.session_state.page='AI Study Assistant'
+        st.rerun()
 
-    st.markdown('<div class="footer">Built with Streamlit + AI · Verify important academic facts with your course material.</div>',unsafe_allow_html=True)
+st.markdown('<div class="footer">Built with Streamlit + AI · Verify important academic facts with your course material.</div>',unsafe_allow_html=True)
