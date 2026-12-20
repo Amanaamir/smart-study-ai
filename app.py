@@ -1,37 +1,22 @@
 import os
 import re
-import json
-import time
 import hmac
 import hashlib
 import sqlite3
-from datetime import date, datetime, timedelta
-from pathlib import Path
+import secrets
+from datetime import datetime, date, timedelta
 
 import streamlit as st
-import pandas as pd
-import plotly.express as px
-
-try:
-    import fitz  # PyMuPDF
-except ImportError:
-    fitz = None
 
 try:
     from groq import Groq
-except ImportError:
+except Exception:
     Groq = None
 
-
-# -------------------------------------------------------------------
-# Smart Study AI — Your Intelligent Student Companion
-# -------------------------------------------------------------------
-APP_DIR = Path(__file__).parent
-DB_PATH = APP_DIR / "smart_study.db"
-ASSET_DIR = APP_DIR / "assets"
-ASSET_DIR.mkdir(exist_ok=True)
-BOT_IMAGE = ASSET_DIR / "study_bot.png"
-DEFAULT_MODEL = "openai/gpt-oss-120b"
+try:
+    import fitz
+except Exception:
+    fitz = None
 
 st.set_page_config(
     page_title="Smart Study AI",
@@ -40,673 +25,541 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# A compact, consistent theme. Streamlit's own theme can also be set in
-# .streamlit/config.toml if desired.
-st.markdown(
-    """
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
-    html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
-    .stApp { background: linear-gradient(135deg, #0b1020 0%, #11152b 55%, #17132d 100%); color: #f4f6ff; }
-    [data-testid="stSidebar"] { background: #10162a; border-right: 1px solid #273252; }
-    h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; color: #f4f6ff; }
-    .hero { padding: 1.4rem 1.6rem; border: 1px solid #2d3b60; border-radius: 20px;
-            background: linear-gradient(120deg, rgba(33,48,88,.95), rgba(38,28,75,.92)); }
-    .muted { color: #aab5d1; }
-    .mini-card { background: #171f38; border: 1px solid #2a385b; border-radius: 16px;
-                 padding: 1rem 1.1rem; min-height: 110px; }
-    .mini-card .number { font-size: 1.8rem; font-weight: 700; color: #72e3ee; }
-    .mini-card .caption { color: #aab5d1; font-size: .9rem; }
-    div.stButton > button { border-radius: 11px; border: 1px solid #43547d; }
-    div.stButton > button[kind="primary"] { background: #35bfd0; color: #071321; border: 0; font-weight: 700; }
-    div[data-testid="stMetric"] { background: #171f38; border: 1px solid #2a385b; padding: 14px; border-radius: 14px; }
-    .stTextInput input, .stTextArea textarea, .stSelectbox div[data-baseweb="select"] { border-radius: 10px; }
-    .stTabs [data-baseweb="tab"] { color: #cbd5ef; }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+DB_PATH = "smart_study.db"
+MODEL_NAME = "openai/gpt-oss-120b"
 
+# ------------------------------ THEME ---------------------------------
+if "theme" not in st.session_state:
+    st.session_state.theme = "Dark"
 
-# ------------------------------- Database -------------------------------
+DARK = st.session_state.theme == "Dark"
+if DARK:
+    C = {
+        "bg": "#090D1B", "surface": "#11182B", "surface2": "#17213A",
+        "text": "#F3F6FF", "muted": "#9AA8C7", "border": "rgba(151,170,220,.15)",
+        "primary": "#8B7CFF", "accent": "#39D8E8", "input": "#0D1426",
+        "shadow": "0 18px 55px rgba(0,0,0,.24)"
+    }
+else:
+    C = {
+        "bg": "#F4F6FC", "surface": "#FFFFFF", "surface2": "#EEF1FA",
+        "text": "#202642", "muted": "#69738F", "border": "rgba(58,75,125,.14)",
+        "primary": "#6757E8", "accent": "#079FB4", "input": "#FFFFFF",
+        "shadow": "0 16px 42px rgba(40,52,100,.08)"
+    }
+
+st.markdown(f"""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap');
+:root {{
+ --bg:{C['bg']}; --surface:{C['surface']}; --surface2:{C['surface2']};
+ --text:{C['text']}; --muted:{C['muted']}; --border:{C['border']};
+ --primary:{C['primary']}; --accent:{C['accent']}; --input:{C['input']};
+}}
+html, body, [class*="css"] {{ font-family:'DM Sans',sans-serif; }}
+.stApp {{ background:var(--bg); color:var(--text); }}
+[data-testid="stHeader"] {{ background:transparent; }}
+[data-testid="stSidebar"] {{ background:var(--surface); border-right:1px solid var(--border); }}
+[data-testid="stSidebar"] > div {{ padding-top:1.5rem; }}
+h1,h2,h3 {{ font-family:'Manrope',sans-serif !important; color:var(--text) !important; letter-spacing:-.035em; }}
+p, label, li, .stMarkdown {{ color:var(--text); }}
+small,.muted {{ color:var(--muted) !important; }}
+.block-container {{ max-width:1440px; padding-top:2rem; padding-bottom:3rem; }}
+div[data-testid="stVerticalBlock"] > div:has(> .hero-card) {{ gap:0; }}
+.hero-card {{
+ background:linear-gradient(120deg, #171D3A 0%, #29245B 55%, #123D54 100%);
+ border:1px solid rgba(255,255,255,.12); border-radius:26px; padding:32px 34px;
+ color:white; box-shadow:0 22px 60px rgba(28,24,75,.22); position:relative; overflow:hidden;
+}}
+.hero-card:after {{ content:""; position:absolute; width:270px;height:270px;border-radius:50%;
+ right:-70px;top:-140px;background:rgba(70,220,238,.13);filter:blur(2px); }}
+.hero-card h1,.hero-card h2,.hero-card p {{ color:white !important; }}
+.eyebrow {{ color:#76E6F0 !important; text-transform:uppercase; letter-spacing:.16em;
+ font-size:.72rem;font-weight:800;margin-bottom:12px; }}
+.stat-card,.feature-card,.panel {{
+ background:var(--surface); border:1px solid var(--border); border-radius:20px;
+ padding:20px 22px; box-shadow:var(--shadow); transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;
+}}
+.stat-card:hover,.feature-card:hover,.panel:hover {{
+ transform:translateY(-4px); border-color:var(--primary); box-shadow:0 18px 40px rgba(85,78,180,.13);
+}}
+.stat-number {{ font-family:'Manrope';font-size:2rem;font-weight:800;color:var(--text); }}
+.stat-label {{ color:var(--muted);font-size:.86rem;font-weight:600; }}
+.feature-icon {{ width:44px;height:44px;border-radius:14px;display:flex;align-items:center;
+ justify-content:center;background:rgba(139,124,255,.15);font-size:1.35rem;margin-bottom:15px; }}
+.feature-title {{ font-weight:800;font-size:1.02rem;margin-bottom:6px;color:var(--text); }}
+.feature-desc {{ color:var(--muted);font-size:.86rem;line-height:1.55; }}
+.brand-mark {{ display:flex;align-items:center;gap:10px;font-family:'Manrope';font-size:1.25rem;font-weight:800; }}
+.brand-icon {{ width:42px;height:42px;display:grid;place-items:center;border-radius:14px;
+ background:linear-gradient(135deg,var(--primary),var(--accent));color:white;font-size:1.3rem; }}
+div.stButton > button, div.stDownloadButton > button {{
+ border-radius:12px; border:1px solid var(--border); min-height:2.75rem; font-weight:700;
+ transition:all .2s ease; background:var(--surface2); color:var(--text);
+}}
+div.stButton > button:hover, div.stDownloadButton > button:hover {{
+ transform:translateY(-2px); border-color:var(--primary); color:var(--primary);
+ box-shadow:0 8px 22px rgba(100,90,220,.15);
+}}
+div.stButton > button[kind="primary"] {{
+ background:linear-gradient(100deg,var(--primary),#6A9BFF);color:white;border:0;
+}}
+div.stButton > button[kind="primary"]:hover {{ color:white;filter:brightness(1.08); }}
+.stTextInput input,.stTextArea textarea,.stNumberInput input,.stDateInput input {{
+ background:var(--input) !important;color:var(--text) !important;border:1px solid var(--border) !important;border-radius:12px !important;
+}}
+[data-baseweb="select"] > div {{ background:var(--input);border-color:var(--border);border-radius:12px; }}
+.stTabs [data-baseweb="tab-list"] {{ gap:8px;border-bottom:1px solid var(--border); }}
+.stTabs [data-baseweb="tab"] {{ border-radius:10px 10px 0 0;padding:10px 16px; }}
+hr {{ border-color:var(--border); }}
+div[data-testid="stMetric"] {{ background:var(--surface);border:1px solid var(--border);padding:16px;border-radius:16px; }}
+[data-testid="stChatMessage"] {{ background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px; }}
+.stProgress > div > div > div > div {{ background:linear-gradient(90deg,var(--primary),var(--accent)); }}
+.auth-wrap {{ max-width:520px;margin:3vh auto 0 auto; }}
+.auth-panel {{ background:var(--surface);border:1px solid var(--border);border-radius:26px;padding:30px;
+ box-shadow:var(--shadow); }}
+.sidebar-note {{ background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:13px;
+ color:var(--muted);font-size:.82rem; }}
+footer {{visibility:hidden;}}
+</style>
+""", unsafe_allow_html=True)
+
+# ------------------------------ DATABASE -----------------------------
 def db():
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
-    conn.row_factory = sqlite3.Row
+    conn.execute("""CREATE TABLE IF NOT EXISTS users(
+        username TEXT PRIMARY KEY, full_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL
+    )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS notes(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, title TEXT, body TEXT, created_at TEXT
+    )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS tasks(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT, task TEXT, due TEXT, done INTEGER DEFAULT 0
+    )""")
+    conn.commit()
     return conn
 
-
-def init_db():
-    with db() as conn:
-        conn.execute("""CREATE TABLE IF NOT EXISTS users (
-            username TEXT PRIMARY KEY, display_name TEXT NOT NULL,
-            salt TEXT NOT NULL, password_hash TEXT NOT NULL,
-            created_at TEXT NOT NULL
-        )""")
-        conn.execute("""CREATE TABLE IF NOT EXISTS tasks (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL,
-            task TEXT NOT NULL, due_date TEXT, priority TEXT DEFAULT 'Medium',
-            done INTEGER DEFAULT 0, created_at TEXT NOT NULL
-        )""")
-        conn.execute("""CREATE TABLE IF NOT EXISTS activity (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL,
-            activity_type TEXT NOT NULL, details TEXT, minutes INTEGER DEFAULT 0,
-            created_at TEXT NOT NULL
-        )""")
-        conn.execute("""CREATE TABLE IF NOT EXISTS user_settings (
-            username TEXT PRIMARY KEY, appearance TEXT DEFAULT 'Dark'
-        )""")
-
+conn = db()
 
 def hash_password(password, salt=None):
-    salt_bytes = bytes.fromhex(salt) if salt else os.urandom(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt_bytes, 200_000)
-    return salt_bytes.hex(), digest.hex()
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 200_000).hex()
+    return salt, digest
 
+def verify_password(password, salt, expected):
+    _, actual = hash_password(password, salt)
+    return hmac.compare_digest(actual, expected)
 
-def verify_password(password, salt, expected_hash):
-    _, candidate = hash_password(password, salt)
-    return hmac.compare_digest(candidate, expected_hash)
-
-
-def create_account(username, display_name, password):
-    salt, password_hash = hash_password(password)
+def create_user(full_name, username, password):
+    salt, digest = hash_password(password)
     try:
-        with db() as conn:
-            conn.execute(
-                "INSERT INTO users(username, display_name, salt, password_hash, created_at) VALUES(?,?,?,?,?)",
-                (username.lower().strip(), display_name.strip(), salt, password_hash, datetime.now().isoformat()),
-            )
-            conn.execute("INSERT OR IGNORE INTO user_settings(username) VALUES(?)", (username.lower().strip(),))
-        return True, "Account created. You can now log in."
+        conn.execute("INSERT INTO users VALUES(?,?,?,?)", (username, full_name, salt, digest))
+        conn.commit()
+        return True
     except sqlite3.IntegrityError:
-        return False, "That username is already taken."
-
+        return False
 
 def login_user(username, password):
-    with db() as conn:
-        row = conn.execute("SELECT * FROM users WHERE username=?", (username.lower().strip(),)).fetchone()
-    if row and verify_password(password, row["salt"], row["password_hash"]):
-        return row["display_name"]
-    return None
+    row = conn.execute("SELECT full_name,salt,password_hash FROM users WHERE username=?", (username,)).fetchone()
+    return row[0] if row and verify_password(password, row[1], row[2]) else None
 
+# ------------------------------ HELPERS ------------------------------
+def section_heading(kicker, title, subtitle=""):
+    st.markdown(f"<div class='eyebrow'>{kicker}</div><h1 style='margin:0 0 6px 0'>{title}</h1>", unsafe_allow_html=True)
+    if subtitle:
+        st.markdown(f"<p style='color:var(--muted);margin-top:0'>{subtitle}</p>", unsafe_allow_html=True)
 
-def current_user():
-    return st.session_state.get("username")
+def card(icon, title, desc):
+    st.markdown(f"""<div class="feature-card"><div class="feature-icon">{icon}</div>
+    <div class="feature-title">{title}</div><div class="feature-desc">{desc}</div></div>""", unsafe_allow_html=True)
 
-
-def log_activity(kind, details="", minutes=0):
-    user = current_user()
-    if not user:
-        return
-    with db() as conn:
-        conn.execute(
-            "INSERT INTO activity(username, activity_type, details, minutes, created_at) VALUES(?,?,?,?,?)",
-            (user, kind, details[:500], int(minutes), datetime.now().isoformat()),
-        )
-
-
-def get_activity():
-    with db() as conn:
-        return pd.read_sql_query(
-            "SELECT activity_type, details, minutes, created_at FROM activity WHERE username=? ORDER BY created_at DESC",
-            conn, params=(current_user(),)
-        )
-
-
-def get_tasks():
-    with db() as conn:
-        return pd.read_sql_query(
-            "SELECT id, task, due_date, priority, done FROM tasks WHERE username=? ORDER BY done, due_date",
-            conn, params=(current_user(),)
-        )
-
-
-def add_task(task, due_date, priority):
-    with db() as conn:
-        conn.execute(
-            "INSERT INTO tasks(username, task, due_date, priority, created_at) VALUES(?,?,?,?,?)",
-            (current_user(), task.strip(), str(due_date), priority, datetime.now().isoformat()),
-        )
-
-
-def set_task_done(task_id, done):
-    with db() as conn:
-        conn.execute("UPDATE tasks SET done=? WHERE id=? AND username=?", (int(done), task_id, current_user()))
-
-
-def get_appearance():
-    with db() as conn:
-        row = conn.execute("SELECT appearance FROM user_settings WHERE username=?", (current_user(),)).fetchone()
-    return row["appearance"] if row else "Dark"
-
-
-def save_appearance(value):
-    with db() as conn:
-        conn.execute(
-            "INSERT INTO user_settings(username, appearance) VALUES(?,?) "
-            "ON CONFLICT(username) DO UPDATE SET appearance=excluded.appearance",
-            (current_user(), value),
-        )
-
-
-init_db()
-
-
-# ------------------------------- AI helpers -------------------------------
-def get_api_key():
+def get_groq_client():
+    key = None
     try:
-        return st.secrets.get("GROQ_API_KEY") or st.secrets.get("SMART_STUDY_GROQ_KEY") or os.getenv("GROQ_API_KEY")
+        key = st.secrets.get("GROQ_API_KEY") or st.secrets.get("SMART_STUDY_GROQ_KEY")
     except Exception:
-        return os.getenv("GROQ_API_KEY")
-
-
-def ai_response(system_prompt, user_prompt, temperature=0.4):
-    api_key = get_api_key()
-    if not api_key:
-        raise RuntimeError(
-            "Groq API key is not configured. Add GROQ_API_KEY to Streamlit Cloud → App settings → Secrets."
-        )
-    if Groq is None:
-        raise RuntimeError("The Groq package is missing. Add groq to requirements.txt and redeploy.")
-    client = Groq(api_key=api_key)
-    response = client.chat.completions.create(
-        model=DEFAULT_MODEL,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
-        temperature=temperature,
-    )
-    return response.choices[0].message.content.strip()
-
-
-def safe_ai(system_prompt, user_prompt, temperature=0.4):
-    try:
-        return ai_response(system_prompt, user_prompt, temperature)
-    except Exception as exc:
-        st.error(f"AI request could not be completed: {exc}")
+        key = os.getenv("GROQ_API_KEY") or os.getenv("SMART_STUDY_GROQ_KEY")
+    if not key:
         return None
+    if Groq is None:
+        st.error("The Groq package is missing. Please check requirements.txt.")
+        return None
+    return Groq(api_key=key)
 
+def ask_ai(prompt, system="You are Smart Study AI, a friendly, accurate study coach. Explain clearly, use headings and examples when useful, and adapt to a student."):
+    client = get_groq_client()
+    if client is None:
+        return None, "AI is not connected yet. Add GROQ_API_KEY in Streamlit Cloud → Manage app → Settings → Secrets, then save."
+    try:
+        response = client.chat.completions.create(
+            model=MODEL_NAME,
+            messages=[{"role":"system","content":system},{"role":"user","content":prompt}],
+            temperature=0.65,
+            max_tokens=1800,
+        )
+        return response.choices[0].message.content, None
+    except Exception as exc:
+        return None, f"Groq request failed: {exc}"
 
-def extract_pdf_text(uploaded_file):
-    if fitz is None:
-        raise RuntimeError("PDF support is unavailable. Install PyMuPDF.")
-    doc = fitz.open(stream=uploaded_file.read(), filetype="pdf")
-    text = "\n".join(page.get_text() for page in doc)
-    doc.close()
-    if not text.strip():
-        raise ValueError("No selectable text was found in this PDF. It may be a scanned document.")
-    return text[:30000]
+def youtube_search(query):
+    from urllib.parse import quote_plus
+    return "https://www.youtube.com/results?search_query=" + quote_plus(query)
 
+# ------------------------------ SESSION ------------------------------
+for key, default in {
+    "authenticated": False, "username": "", "full_name": "", "page": "Dashboard",
+    "chat_history": [], "focus_seconds": 25*60, "focus_running": False,
+    "quiz_result": None, "login_username": "", "auth_mode": "Login",
+}.items():
+    if key not in st.session_state:
+        st.session_state[key] = default
 
-# ------------------------------- Session / login -------------------------------
-if "authenticated" not in st.session_state:
-    st.session_state.authenticated = False
-if "chat_messages" not in st.session_state:
-    st.session_state.chat_messages = []
-if "notes_text" not in st.session_state:
-    st.session_state.notes_text = ""
-if "quiz_data" not in st.session_state:
-    st.session_state.quiz_data = None
-if "flashcards" not in st.session_state:
-    st.session_state.flashcards = None
-
-
-def login_screen():
-    left, center, right = st.columns([1, 1.25, 1])
-    with center:
-        st.markdown("<div style='height:7vh'></div>", unsafe_allow_html=True)
-        st.markdown("<div class='hero'>", unsafe_allow_html=True)
-        st.markdown("<h1 style='text-align:center'>🎓 Smart Study AI</h1>", unsafe_allow_html=True)
-        st.markdown("<p class='muted' style='text-align:center'>Your intelligent student companion</p>", unsafe_allow_html=True)
-        st.markdown("</div>", unsafe_allow_html=True)
-        login_tab, signup_tab = st.tabs(["Login", "Create account"])
-        with login_tab:
-            with st.form("login_form"):
-                username = st.text_input("Username", key="login_username")
-                password = st.text_input("Password", type="password", key="login_password")
-                submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
-            if submitted:
-                if not username.strip() or not password:
-                    st.warning("Please enter both username and password.")
-                else:
-                    display_name = login_user(username, password)
-                    if display_name:
-                        st.session_state.authenticated = True
-                        st.session_state.username = username.lower().strip()
-                        st.session_state.display_name = display_name
-                        st.rerun()
-                    else:
-                        st.error("Incorrect username or password.")
-        with signup_tab:
-            with st.form("signup_form"):
-                display_name = st.text_input("Your name")
-                new_username = st.text_input("Choose a username")
-                new_password = st.text_input("Create password", type="password")
-                confirm_password = st.text_input("Confirm password", type="password")
-                submitted = st.form_submit_button("Create account", type="primary", use_container_width=True)
-            if submitted:
-                if not display_name.strip() or not new_username.strip() or not new_password:
-                    st.warning("Please complete all fields.")
-                elif len(new_username.strip()) < 3:
-                    st.warning("Username must contain at least 3 characters.")
-                elif len(new_password) < 8:
-                    st.warning("Use a password with at least 8 characters.")
-                elif new_password != confirm_password:
-                    st.error("The passwords do not match.")
-                elif not re.fullmatch(r"[A-Za-z0-9_.-]+", new_username.strip()):
-                    st.warning("Username can use letters, numbers, dots, dashes and underscores.")
-                else:
-                    ok, message = create_account(new_username, display_name, new_password)
-                    (st.success if ok else st.error)(message)
-        st.caption("Your password is stored as a secure hash, not plain text.")
-
-
+# ------------------------------ AUTH ---------------------------------
 if not st.session_state.authenticated:
-    login_screen()
+    left, right = st.columns([1.05, 1], gap="large")
+    with left:
+        st.markdown("""<div class="hero-card" style="min-height:500px;display:flex;flex-direction:column;justify-content:space-between">
+        <div><div class="eyebrow">YOUR PERSONAL STUDY SPACE</div>
+        <h1 style="font-size:2.7rem;line-height:1.12">Make every study session <span style="color:#65E4F0">count.</span></h1>
+        <p style="font-size:1.03rem;opacity:.86;max-width:440px">Plan smarter, understand faster and stay focused with your AI-powered study companion.</p></div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div style="background:rgba(255,255,255,.10);padding:12px 15px;border-radius:14px">✦ AI study help</div>
+        <div style="background:rgba(255,255,255,.10);padding:12px 15px;border-radius:14px">◷ Focus sessions</div>
+        <div style="background:rgba(255,255,255,.10);padding:12px 15px;border-radius:14px">▤ Smart notes</div></div></div>""", unsafe_allow_html=True)
+    with right:
+        st.markdown("<div class='auth-wrap'><div class='brand-mark'><div class='brand-icon'>✦</div> Smart Study AI</div><br>", unsafe_allow_html=True)
+        st.markdown("<div class='auth-panel'>", unsafe_allow_html=True)
+        mode = st.radio(" ", ["Login", "Create account"], horizontal=True, label_visibility="collapsed",
+                        index=0 if st.session_state.auth_mode == "Login" else 1)
+        st.session_state.auth_mode = mode
+        if mode == "Login":
+            st.markdown("### Welcome back")
+            st.caption("Pick up where your learning left off.")
+            with st.form("login_form"):
+                username = st.text_input("Username", value=st.session_state.login_username, placeholder="Your username")
+                password = st.text_input("Password", type="password", placeholder="Your password")
+                submitted = st.form_submit_button("Log in →", type="primary", use_container_width=True)
+            if submitted:
+                name = login_user(username.strip().lower(), password)
+                if name:
+                    st.session_state.authenticated = True
+                    st.session_state.username = username.strip().lower()
+                    st.session_state.full_name = name
+                    st.session_state.page = "Dashboard"
+                    st.rerun()
+                else:
+                    st.error("That username or password doesn't match. Please try again.")
+        else:
+            st.markdown("### Create your account")
+            st.caption("Your own little space to learn better.")
+            with st.form("signup_form"):
+                full_name = st.text_input("Full name", placeholder="e.g. Alex Morgan")
+                username = st.text_input("Choose a username", placeholder="e.g. alex_studies")
+                password = st.text_input("Create password", type="password", placeholder="At least 8 characters")
+                confirm = st.text_input("Confirm password", type="password", placeholder="Type it again")
+                submitted = st.form_submit_button("Create account →", type="primary", use_container_width=True)
+            if submitted:
+                clean_user = username.strip().lower()
+                if not full_name.strip() or not clean_user or not re.fullmatch(r"[a-z0-9_.-]{3,24}", clean_user):
+                    st.error("Enter your name and a username of 3–24 letters, numbers, dots, _ or -.")
+                elif len(password) < 8:
+                    st.error("Use a password with at least 8 characters.")
+                elif password != confirm:
+                    st.error("Your passwords don't match.")
+                elif not create_user(full_name.strip(), clean_user, password):
+                    st.error("That username is already taken. Try another.")
+                else:
+                    st.session_state.login_username = clean_user
+                    st.session_state.auth_mode = "Login"
+                    st.success("Account created! Your username is ready. Please log in.")
+                    st.rerun()
+        st.markdown("</div>", unsafe_allow_html=True)
+        theme_choice = st.selectbox("Appearance", ["Dark", "Light"], index=0 if DARK else 1)
+        if theme_choice != st.session_state.theme:
+            st.session_state.theme = theme_choice
+            st.rerun()
+        st.markdown("</div>", unsafe_allow_html=True)
     st.stop()
 
-
-# ------------------------------- Sidebar navigation -------------------------------
-NAV_ITEMS = [
-    "Dashboard",
-    "AI Study Assistant",
-    "Notes & PDF Tools",
-    "Quizzes & Flashcards",
-    "Study Planner",
-    "Focus Mode",
-    "Video Recommendations",
-    "My Progress",
-    "Settings",
-]
-
+# ------------------------------ SIDEBAR ------------------------------
 with st.sidebar:
-    st.markdown("## 🎓 Smart Study AI")
-    st.caption(f"Welcome, {st.session_state.display_name}")
-    page = st.radio("MENU", NAV_ITEMS, label_visibility="collapsed")
-    st.divider()
-    st.caption("Study smarter, one step at a time.")
-
-
-# ------------------------------- Page: Dashboard -------------------------------
-def dashboard():
-    top1, top2 = st.columns([4, 1])
-    with top1:
-        st.markdown(
-            f"""<div class="hero">
-            <h1>Welcome back, {st.session_state.display_name.split()[0]} 👋</h1>
-            <p class="muted">Your learning space is ready. What would you like to work on today?</p>
-            </div>""",
-            unsafe_allow_html=True,
-        )
-    with top2:
-        if BOT_IMAGE.exists():
-            st.image(str(BOT_IMAGE), use_container_width=True)
-        else:
-            st.markdown("<div style='font-size:5rem;text-align:center;padding:10px'>🤖</div>", unsafe_allow_html=True)
-        if st.button("Chat with Study Bot", use_container_width=True, type="primary"):
-            st.session_state.chat_open = True
-            st.session_state.chat_messages = st.session_state.chat_messages or [
-                {"role": "assistant", "content": "Hi! I'm your Study Bot. What are you learning today?"}
-            ]
-            st.session_state["page_override"] = "AI Study Assistant"
+    st.markdown("<div class='brand-mark'><div class='brand-icon'>✦</div> Smart Study AI</div>", unsafe_allow_html=True)
+    st.caption("YOUR INTELLIGENT STUDY SPACE")
+    st.markdown("---")
+    pages = [
+        ("Dashboard","⌂"), ("AI Study Assistant","✧"), ("Notes & PDF Tools","▤"),
+        ("Quizzes & Flashcards","▣"), ("Study Planner","▦"), ("Focus Mode","◷"),
+        ("Video Recommendations","▷"), ("My Progress","↗"), ("Settings","⚙")
+    ]
+    for page, symbol in pages:
+        if st.button(f"{symbol}   {page}", key=f"nav_{page}", use_container_width=True,
+                     type="primary" if st.session_state.page == page else "secondary"):
+            st.session_state.page = page
             st.rerun()
-
-    activity = get_activity()
-    tasks = get_tasks()
-    total_minutes = int(activity["minutes"].sum()) if not activity.empty else 0
-    completed = int(tasks["done"].sum()) if not tasks.empty else 0
-    pending = int((tasks["done"] == 0).sum()) if not tasks.empty else 0
-    st.markdown("### Your study snapshot")
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Study minutes", total_minutes)
-    c2.metric("Tasks completed", completed)
-    c3.metric("Tasks remaining", pending)
-
-    st.markdown("### Quick access")
-    q1, q2, q3 = st.columns(3)
-    with q1:
-        st.markdown("<div class='mini-card'><h3>✨ AI Assistant</h3><p class='muted'>Ask questions and understand difficult topics.</p></div>", unsafe_allow_html=True)
-        if st.button("Open AI Assistant", key="quick_ai", use_container_width=True):
-            st.session_state["page_override"] = "AI Study Assistant"
-            st.rerun()
-    with q2:
-        st.markdown("<div class='mini-card'><h3>📝 Notes & PDFs</h3><p class='muted'>Summarise notes and extract PDF text.</p></div>", unsafe_allow_html=True)
-        if st.button("Open Notes & PDF Tools", key="quick_notes", use_container_width=True):
-            st.session_state["page_override"] = "Notes & PDF Tools"
-            st.rerun()
-    with q3:
-        st.markdown("<div class='mini-card'><h3>📅 Study Planner</h3><p class='muted'>Organise your upcoming study tasks.</p></div>", unsafe_allow_html=True)
-        if st.button("Open Study Planner", key="quick_plan", use_container_width=True):
-            st.session_state["page_override"] = "Study Planner"
-            st.rerun()
-    st.markdown("### Today's motivation")
-    st.info("Small, consistent study sessions can make a big difference. Pick one task and begin.")
-
-
-# ------------------------------- Page: AI assistant -------------------------------
-def ai_assistant():
-    st.title("🤖 AI Study Assistant")
-    st.caption("Ask for explanations, examples, summaries, or help planning your learning.")
-    if st.button("Clear chat"):
-        st.session_state.chat_messages = []
+    st.markdown("---")
+    theme_choice = st.selectbox("Appearance", ["Dark","Light"], index=0 if DARK else 1, key="sidebar_theme")
+    if theme_choice != st.session_state.theme:
+        st.session_state.theme = theme_choice
         st.rerun()
-    for msg in st.session_state.chat_messages:
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
-    prompt = st.chat_input("Ask your Study Bot a question...")
-    if prompt:
-        st.session_state.chat_messages.append({"role": "user", "content": prompt})
-        with st.chat_message("user"):
-            st.markdown(prompt)
-        with st.chat_message("assistant"):
-            with st.spinner("Thinking..."):
-                answer = safe_ai(
-                    "You are Smart Study AI, a friendly and accurate study tutor. Explain clearly at a student's level. Use headings or steps when helpful. If unsure, say so.",
-                    prompt,
-                )
-                if answer:
-                    st.markdown(answer)
-                    st.session_state.chat_messages.append({"role": "assistant", "content": answer})
-
-
-# ------------------------------- Page: Notes / PDF -------------------------------
-def notes_tools():
-    st.title("📝 Notes & PDF Tools")
-    st.caption("Paste your notes or upload a PDF to make revision easier.")
-    tab1, tab2 = st.tabs(["Paste notes", "Upload PDF"])
-    with tab1:
-        text_value = st.text_area("Your study notes", value=st.session_state.notes_text, height=220, placeholder="Paste your chapter notes here...")
-        st.session_state.notes_text = text_value
-        if st.button("Summarise my notes", type="primary"):
-            if len(text_value.strip()) < 30:
-                st.warning("Please enter a little more text first.")
-            else:
-                with st.spinner("Creating a clear summary..."):
-                    result = safe_ai(
-                        "You are an expert study-note assistant. Create an accurate, student-friendly summary with key concepts, definitions, and a short revision checklist. Do not add facts that are not in the notes.",
-                        text_value[:20000],
-                    )
-                if result:
-                    st.markdown("### Summary")
-                    st.markdown(result)
-                    log_activity("Notes summary", "Summarised pasted notes")
-    with tab2:
-        pdf = st.file_uploader("Choose a PDF file", type=["pdf"])
-        if pdf and st.button("Extract PDF text", type="primary"):
-            try:
-                extracted = extract_pdf_text(pdf)
-                st.session_state.notes_text = extracted
-                st.success("Text extracted. You can now use the Paste notes tab to summarise it.")
-                st.text_area("Extracted text", extracted, height=250, key="pdf_extracted_display")
-            except Exception as exc:
-                st.error(f"Could not read this PDF: {exc}")
-
-
-# ------------------------------- Page: Quiz / flashcards -------------------------------
-def quizzes_flashcards():
-    st.title("🧠 Quizzes & Flashcards")
-    source = st.session_state.notes_text
-    if not source:
-        source = st.text_area("Paste a topic or notes to practise", height=160, placeholder="Example: Photosynthesis is the process...")
-    else:
-        st.success("Using the notes currently saved in Notes & PDF Tools.")
-        with st.expander("View current study text"):
-            st.write(source[:5000])
-    tab1, tab2 = st.tabs(["Quiz generator", "Flashcard maker"])
-    with tab1:
-        count = st.slider("Number of questions", 3, 10, 5)
-        if st.button("Generate quiz", type="primary"):
-            if len(source.strip()) < 30:
-                st.warning("Add some notes or a topic first.")
-            else:
-                raw = safe_ai(
-                    "Create a multiple-choice quiz based only on the supplied study material. Return ONLY valid JSON in this exact format: "
-                    '{"questions":[{"question":"...","options":["A","B","C","D"],"answer":"exact option text","explanation":"..."}]}. '
-                    "Make exactly the requested number of questions.",
-                    f"Number of questions: {count}\n\nStudy material:\n{source[:18000]}",
-                    temperature=0.2,
-                )
-                if raw:
-                    try:
-                        cleaned = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.MULTILINE).strip()
-                        st.session_state.quiz_data = json.loads(cleaned)["questions"]
-                    except Exception:
-                        st.error("The AI returned an unexpected format. Please try generating the quiz again.")
-        quiz = st.session_state.quiz_data
-        if quiz:
-            with st.form("quiz_form"):
-                answers = {}
-                for i, item in enumerate(quiz):
-                    st.markdown(f"**{i+1}. {item['question']}**")
-                    options = item.get("options", [])
-                    answers[i] = st.radio("Choose one", options, key=f"quiz_{i}", index=None, label_visibility="collapsed")
-                submitted = st.form_submit_button("Check my answers", type="primary")
-            if submitted:
-                score = 0
-                for i, item in enumerate(quiz):
-                    correct = answers.get(i) == item.get("answer")
-                    score += int(correct)
-                    st.markdown(f"**Question {i+1}:** {'✅ Correct' if correct else '❌ Not quite'}")
-                    st.caption(f"Correct answer: {item.get('answer', 'Not available')}. {item.get('explanation', '')}")
-                st.success(f"You scored {score} out of {len(quiz)}.")
-                log_activity("Quiz", f"Scored {score}/{len(quiz)}")
-    with tab2:
-        if st.button("Create flashcards", type="primary"):
-            if len(source.strip()) < 30:
-                st.warning("Add some notes or a topic first.")
-            else:
-                raw = safe_ai(
-                    "Create 6 concise study flashcards based only on the supplied material. Return ONLY valid JSON: "
-                    '{"cards":[{"front":"question or term","back":"short answer"}]}.',
-                    source[:18000],
-                    temperature=0.2,
-                )
-                if raw:
-                    try:
-                        cleaned = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.MULTILINE).strip()
-                        st.session_state.flashcards = json.loads(cleaned)["cards"]
-                    except Exception:
-                        st.error("The AI returned an unexpected format. Please try again.")
-        if st.session_state.flashcards:
-            for i, card in enumerate(st.session_state.flashcards):
-                with st.expander(f"Card {i+1}: {card.get('front', '')}"):
-                    st.write(card.get("back", ""))
-
-
-# ------------------------------- Page: Planner -------------------------------
-def study_planner():
-    st.title("📅 Study Planner")
-    st.caption("Add your tasks and tick them off as you finish.")
-    with st.form("add_task_form", clear_on_submit=True):
-        task = st.text_input("Study task", placeholder="e.g. Revise Chapter 3")
-        col1, col2 = st.columns(2)
-        due = col1.date_input("Due date", value=date.today())
-        priority = col2.selectbox("Priority", ["Low", "Medium", "High"], index=1)
-        submitted = st.form_submit_button("Add task", type="primary")
-    if submitted:
-        if not task.strip():
-            st.warning("Please enter a task.")
-        else:
-            add_task(task, due, priority)
-            st.success("Task added.")
-            st.rerun()
-    tasks = get_tasks()
-    st.markdown("### Your tasks")
-    if tasks.empty:
-        st.info("No tasks yet. Add your first study task above.")
-    else:
-        for _, row in tasks.iterrows():
-            col1, col2, col3 = st.columns([0.12, 3, 1])
-            checked = col1.checkbox("Done", value=bool(row["done"]), key=f"task_{row['id']}", label_visibility="collapsed")
-            if checked != bool(row["done"]):
-                set_task_done(int(row["id"]), checked)
-                st.rerun()
-            col2.markdown(f"**{row['task']}**  \n<small class='muted'>Due: {row['due_date'] or 'Not set'} · Priority: {row['priority']}</small>", unsafe_allow_html=True)
-            col3.caption("Completed" if row["done"] else "In progress")
-
-
-# ------------------------------- Page: Focus mode -------------------------------
-def focus_mode():
-    st.title("⏱️ Focus Mode")
-    st.caption("Use a simple Pomodoro-style session: focus, take a break, and repeat.")
-    mode = st.radio("Session type", ["Focus", "Short break", "Long break"], horizontal=True)
-    durations = {"Focus": 25, "Short break": 5, "Long break": 15}
-    minutes = st.number_input("Duration (minutes)", min_value=1, max_value=120, value=durations[mode])
-    st.markdown(f"<div class='hero'><h1 style='text-align:center'>{int(minutes):02d}:00</h1><p class='muted' style='text-align:center'>{mode} session</p></div>", unsafe_allow_html=True)
-    st.info("Keep this page open while you study. Use the Start button to begin the countdown.")
-    if "focus_started_at" not in st.session_state:
-        st.session_state.focus_started_at = None
-    if st.button("Start focus session", type="primary"):
-        st.session_state.focus_started_at = time.time()
-        st.session_state.focus_length = int(minutes) * 60
-        st.rerun()
-    if st.session_state.focus_started_at:
-        elapsed = time.time() - st.session_state.focus_started_at
-        remaining = max(0, int(st.session_state.focus_length - elapsed))
-        st.subheader(f"Time remaining: {remaining // 60:02d}:{remaining % 60:02d}")
-        if remaining == 0:
-            st.success("Session complete! Great work.")
-            if not st.session_state.get("focus_logged", False):
-                log_activity("Focus session", mode, int(st.session_state.focus_length / 60))
-                st.session_state.focus_logged = True
-            st.session_state.focus_started_at = None
-            st.session_state.focus_logged = False
-        else:
-            st.progress(1 - remaining / st.session_state.focus_length)
-            st.caption("The countdown updates when the page reruns. Click Refresh timer to update it.")
-            if st.button("Refresh timer"):
-                st.rerun()
-            if st.button("Stop session"):
-                st.session_state.focus_started_at = None
-                st.session_state.focus_logged = False
-                st.rerun()
-
-
-# ------------------------------- Page: Video recommendations -------------------------------
-def video_recommendations():
-    st.title("▶️ Video Recommendations")
-    st.caption("Find helpful YouTube lessons by subject and topic.")
-    subject = st.text_input("Subject", placeholder="e.g. Biology")
-    topic = st.text_input("Topic", placeholder="e.g. Cell division")
-    level = st.selectbox("Your level", ["Beginner", "Intermediate", "Advanced"])
-    if st.button("Find videos", type="primary"):
-        if not subject.strip() or not topic.strip():
-            st.warning("Enter both a subject and a topic.")
-        else:
-            from urllib.parse import quote_plus
-            query = quote_plus(f"{subject} {topic} {level} lesson explained")
-            url = f"https://www.youtube.com/results?search_query={query}"
-            st.markdown(f"### YouTube results for {subject}: {topic}")
-            st.link_button("Open recommended YouTube search", url, use_container_width=True)
-            st.caption("This opens live YouTube search results rather than inventing video titles.")
-            log_activity("Video search", f"{subject}: {topic}")
-
-
-# ------------------------------- Page: Progress -------------------------------
-def my_progress():
-    st.title("📈 My Progress")
-    activity = get_activity()
-    tasks = get_tasks()
-    total_minutes = int(activity["minutes"].sum()) if not activity.empty else 0
-    completed = int(tasks["done"].sum()) if not tasks.empty else 0
-    st.metric("Total focus minutes recorded", total_minutes)
-    st.metric("Tasks completed", completed)
-    if activity.empty:
-        st.info("Your study activity will appear here after you use Focus Mode, quizzes, notes, or video search.")
-    else:
-        chart_data = activity.copy()
-        chart_data["day"] = pd.to_datetime(chart_data["created_at"]).dt.date.astype(str)
-        daily = chart_data.groupby("day", as_index=False)["minutes"].sum()
-        st.markdown("### Study time by day")
-        fig = px.bar(daily, x="day", y="minutes", labels={"day": "Date", "minutes": "Study minutes"})
-        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#e8edff")
-        st.plotly_chart(fig, use_container_width=True)
-        st.markdown("### Recent activity")
-        display = activity[["activity_type", "details", "minutes", "created_at"]].copy()
-        display.columns = ["Activity", "Details", "Minutes", "Date and time"]
-        st.dataframe(display, use_container_width=True, hide_index=True)
-
-
-# ------------------------------- Page: Settings -------------------------------
-def settings():
-    st.title("⚙️ Settings")
-    st.caption("Manage your profile, appearance, password, and Study Bot image.")
-    with st.form("profile_form"):
-        new_name = st.text_input("Student name", value=st.session_state.display_name)
-        save_profile = st.form_submit_button("Save profile")
-    if save_profile:
-        if not new_name.strip():
-            st.warning("Name cannot be empty.")
-        else:
-            with db() as conn:
-                conn.execute("UPDATE users SET display_name=? WHERE username=?", (new_name.strip(), current_user()))
-            st.session_state.display_name = new_name.strip()
-            st.success("Profile updated.")
-
-    st.divider()
-    st.markdown("### Appearance")
-    appearance = st.selectbox("Theme preference", ["Dark", "Light"], index=0 if get_appearance() == "Dark" else 1)
-    if st.button("Save appearance"):
-        save_appearance(appearance)
-        st.success("Preference saved. The app currently uses its default dark styling; light-theme styling can be added in a future update.")
-
-    st.divider()
-    st.markdown("### Change password")
-    with st.form("password_form"):
-        old = st.text_input("Current password", type="password")
-        new = st.text_input("New password", type="password")
-        confirm = st.text_input("Confirm new password", type="password")
-        change = st.form_submit_button("Change password")
-    if change:
-        with db() as conn:
-            row = conn.execute("SELECT salt, password_hash FROM users WHERE username=?", (current_user(),)).fetchone()
-            if not row or not verify_password(old, row["salt"], row["password_hash"]):
-                st.error("Current password is incorrect.")
-            elif len(new) < 8:
-                st.warning("New password must be at least 8 characters.")
-            elif new != confirm:
-                st.error("The new passwords do not match.")
-            else:
-                salt, password_hash = hash_password(new)
-                conn.execute("UPDATE users SET salt=?, password_hash=? WHERE username=?", (salt, password_hash, current_user()))
-                st.success("Password changed successfully.")
-
-    st.divider()
-    st.markdown("### Study Bot image")
-    st.write("Upload your preferred robot picture. It will appear on the Dashboard.")
-    image_file = st.file_uploader("Upload a PNG image", type=["png"], key="bot_upload")
-    if image_file and st.button("Save Study Bot image"):
-        BOT_IMAGE.write_bytes(image_file.getvalue())
-        st.success("Study Bot image saved.")
-        st.rerun()
-    if BOT_IMAGE.exists():
-        st.image(str(BOT_IMAGE), width=180)
-
-    st.divider()
-    if st.button("Log out"):
+    st.markdown(f"<div class='sidebar-note'>Signed in as<br><b style='color:var(--text)'>{st.session_state.full_name}</b><br><span>@{st.session_state.username}</span></div>", unsafe_allow_html=True)
+    if st.button("Log out", use_container_width=True):
         st.session_state.authenticated = False
-        st.session_state.pop("username", None)
-        st.session_state.pop("display_name", None)
-        st.session_state.chat_messages = []
+        st.session_state.chat_history = []
         st.rerun()
 
+page = st.session_state.page
+username = st.session_state.username
 
-# ------------------------------- Render selected page -------------------------------
-if st.session_state.get("page_override"):
-    page = st.session_state.pop("page_override")
+# ------------------------------ DASHBOARD ----------------------------
+if page == "Dashboard":
+    hour = datetime.now().hour
+    greeting = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
+    st.markdown(f"""<div class="hero-card"><div class="eyebrow">YOUR LEARNING, IN ONE PLACE</div>
+    <h1 style="font-size:2.45rem;margin-bottom:8px">{greeting}, {st.session_state.full_name.split()[0]} 👋</h1>
+    <p style="font-size:1.02rem;opacity:.86;margin-bottom:0">Small steps every day lead to big results. What would you like to work on?</p></div>""", unsafe_allow_html=True)
+    st.write("")
+    notes_count = conn.execute("SELECT COUNT(*) FROM notes WHERE username=?", (username,)).fetchone()[0]
+    tasks_total = conn.execute("SELECT COUNT(*) FROM tasks WHERE username=?", (username,)).fetchone()[0]
+    tasks_done = conn.execute("SELECT COUNT(*) FROM tasks WHERE username=? AND done=1", (username,)).fetchone()[0]
+    a,b,c,d = st.columns(4)
+    for col, number, label in [(a,notes_count,"Saved notes"),(b,tasks_total,"Planner tasks"),(c,tasks_done,"Tasks completed"),(d,"AI","Study companion")]:
+        with col:
+            st.markdown(f"<div class='stat-card'><div class='stat-number'>{number}</div><div class='stat-label'>{label}</div></div>", unsafe_allow_html=True)
+    st.write("")
+    section_heading("QUICK ACCESS","Your study toolkit","Choose a space and get started.")
+    grid = st.columns(3, gap="medium")
+    features = [
+        ("✧","AI Study Assistant","Ask questions, simplify difficult topics and get step-by-step explanations."),
+        ("▤","Notes & PDF Tools","Keep your notes organised and extract text from PDFs."),
+        ("▣","Quizzes & Flashcards","Practise what you learn and check your understanding."),
+        ("▦","Study Planner","Turn your goals into a manageable study plan."),
+        ("◷","Focus Mode","Set a focus session and take intentional breaks."),
+        ("▷","Video Recommendations","Find helpful learning videos on YouTube."),
+    ]
+    for i,(ic,title,desc) in enumerate(features):
+        with grid[i%3]:
+            card(ic,title,desc)
+            if st.button(f"Open {title} →", key=f"open_{i}", use_container_width=True):
+                st.session_state.page = title
+                st.rerun()
+            st.write("")
 
-pages = {
-    "Dashboard": dashboard,
-    "AI Study Assistant": ai_assistant,
-    "Notes & PDF Tools": notes_tools,
-    "Quizzes & Flashcards": quizzes_flashcards,
-    "Study Planner": study_planner,
-    "Focus Mode": focus_mode,
-    "Video Recommendations": video_recommendations,
-    "My Progress": my_progress,
-    "Settings": settings,
-}
-pages[page]()
+# ------------------------------ AI CHAT ------------------------------
+elif page == "AI Study Assistant":
+    section_heading("YOUR AI COMPANION","Let's make learning easier","Ask anything you're studying. You can ask for examples, summaries, explanations or a study plan.")
+    st.markdown("<div class='panel'><b>✦ Study tip</b><br><span class='muted'>Try: “Explain photosynthesis like I'm 15, then give me 3 practice questions.”</span></div>", unsafe_allow_html=True)
+    for message in st.session_state.chat_history:
+        with st.chat_message(message["role"], avatar="🎓" if message["role"]=="assistant" else "🙂"):
+            st.markdown(message["content"])
+    prompt = st.chat_input("Ask your study buddy anything...")
+    if prompt:
+        st.session_state.chat_history.append({"role":"user","content":prompt})
+        with st.chat_message("user", avatar="🙂"):
+            st.markdown(prompt)
+        with st.chat_message("assistant", avatar="🎓"):
+            with st.spinner("Thinking through that with you..."):
+                answer, error = ask_ai(prompt)
+            if error:
+                st.warning(error)
+                st.markdown("You can still explore the rest of the app while the AI connection is being set up.")
+            else:
+                st.markdown(answer)
+                st.session_state.chat_history.append({"role":"assistant","content":answer})
+    if st.session_state.chat_history and st.button("Clear conversation"):
+        st.session_state.chat_history = []
+        st.rerun()
 
-st.markdown("<div style='height:25px'></div><p class='muted' style='text-align:center;font-size:.8rem'>Smart Study AI · Learn with clarity. Grow with confidence.</p>", unsafe_allow_html=True)
+# ------------------------------ NOTES ---------------------------------
+elif page == "Notes & PDF Tools":
+    section_heading("KEEP IT TOGETHER","Notes & PDF Tools","Save your key ideas and turn PDF material into study-friendly text.")
+    tab1,tab2 = st.tabs(["✎ Create a note","⇧ Extract from PDF"])
+    with tab1:
+        with st.form("note_form", clear_on_submit=True):
+            title = st.text_input("Note title", placeholder="e.g. Biology — Cell structure")
+            body = st.text_area("Your notes", height=190, placeholder="Write your key points here...")
+            save = st.form_submit_button("Save note", type="primary")
+        if save:
+            if title.strip() and body.strip():
+                conn.execute("INSERT INTO notes(username,title,body,created_at) VALUES(?,?,?,?)",
+                             (username,title.strip(),body.strip(),datetime.now().isoformat(timespec="minutes")))
+                conn.commit()
+                st.success("Your note has been saved.")
+            else:
+                st.error("Add a title and some note content first.")
+    with tab2:
+        uploaded = st.file_uploader("Upload a PDF", type=["pdf"])
+        if uploaded:
+            if fitz is None:
+                st.error("PDF support is unavailable. Check that PyMuPDF is installed.")
+            else:
+                try:
+                    doc = fitz.open(stream=uploaded.getvalue(), filetype="pdf")
+                    extracted = "\n\n".join(p.get_text() for p in doc)
+                    st.text_area("Extracted text", extracted, height=280)
+                    st.download_button("Download extracted text", extracted, file_name="extracted_notes.txt")
+                except Exception as exc:
+                    st.error(f"Couldn't read that PDF: {exc}")
+    st.divider()
+    st.subheader("Your saved notes")
+    rows = conn.execute("SELECT id,title,body,created_at FROM notes WHERE username=? ORDER BY id DESC", (username,)).fetchall()
+    if not rows:
+        st.info("Your saved notes will appear here.")
+    for note_id,title,body,created in rows:
+        with st.expander(f"📘 {title}  ·  {created}"):
+            st.write(body)
+            if st.button("Delete note", key=f"delnote_{note_id}"):
+                conn.execute("DELETE FROM notes WHERE id=? AND username=?", (note_id,username))
+                conn.commit()
+                st.rerun()
+
+# ------------------------------ QUIZ ----------------------------------
+elif page == "Quizzes & Flashcards":
+    section_heading("PRACTISE & REMEMBER","Quizzes & Flashcards","Generate practice questions with AI or make a quick set of flashcards.")
+    t1,t2 = st.tabs(["AI quiz","Flashcards"])
+    with t1:
+        topic = st.text_input("What topic are you revising?", placeholder="e.g. The human digestive system")
+        level = st.selectbox("Difficulty",["Beginner","Intermediate","Advanced"])
+        count = st.slider("Number of questions",3,10,5)
+        if st.button("Generate my quiz ✦", type="primary"):
+            if not topic.strip():
+                st.warning("Enter a topic first.")
+            else:
+                with st.spinner("Creating your quiz..."):
+                    quiz, error = ask_ai(f"Create {count} multiple-choice questions at {level} level about {topic}. Give four options A-D and clearly mark the correct answer with a short explanation. Format neatly.", system="You are an expert educational quiz creator.")
+                if error:
+                    st.warning(error)
+                else:
+                    st.session_state.quiz_result = quiz
+        if st.session_state.quiz_result:
+            st.markdown(st.session_state.quiz_result)
+    with t2:
+        st.caption("Create your own quick revision cards.")
+        front = st.text_input("Question / front", key="flash_front")
+        back = st.text_area("Answer / back", key="flash_back")
+        if st.button("Show flashcard", type="primary"):
+            if front.strip() and back.strip():
+                st.session_state.flashcard = (front.strip(),back.strip())
+            else:
+                st.warning("Fill in both sides.")
+        if "flashcard" in st.session_state:
+            q,a = st.session_state.flashcard
+            st.markdown(f"<div class='hero-card'><div class='eyebrow'>FLASHCARD</div><h2>{q}</h2><p>Think of your answer, then reveal it below.</p></div>",unsafe_allow_html=True)
+            if st.button("Reveal answer"):
+                st.info(a)
+
+# ------------------------------ PLANNER ------------------------------
+elif page == "Study Planner":
+    section_heading("MAKE A PLAN","Study Planner","Add tasks, set due dates and keep your next steps clear.")
+    with st.form("task_form", clear_on_submit=True):
+        task = st.text_input("Task", placeholder="e.g. Revise chapter 4")
+        due = st.date_input("Due date", value=date.today()+timedelta(days=1))
+        add = st.form_submit_button("Add task", type="primary")
+    if add:
+        if task.strip():
+            conn.execute("INSERT INTO tasks(username,task,due) VALUES(?,?,?)",(username,task.strip(),due.isoformat()))
+            conn.commit()
+            st.success("Task added to your planner.")
+        else:
+            st.error("Write a task before adding it.")
+    rows = conn.execute("SELECT id,task,due,done FROM tasks WHERE username=? ORDER BY done,due,id", (username,)).fetchall()
+    if not rows:
+        st.info("Your planner is clear. Add your first task above.")
+    for task_id,task_text,due_date,done in rows:
+        col1,col2,col3 = st.columns([0.08,0.72,0.2])
+        with col1:
+            checked = st.checkbox("Done",value=bool(done),key=f"task_{task_id}",label_visibility="collapsed")
+            if int(checked) != done:
+                conn.execute("UPDATE tasks SET done=? WHERE id=? AND username=?",(int(checked),task_id,username))
+                conn.commit()
+                st.rerun()
+        with col2:
+            st.markdown(f"~~{task_text}~~" if done else f"**{task_text}**")
+            st.caption(f"Due {due_date}")
+        with col3:
+            if st.button("Delete",key=f"taskdel_{task_id}"):
+                conn.execute("DELETE FROM tasks WHERE id=? AND username=?",(task_id,username))
+                conn.commit()
+                st.rerun()
+
+# ------------------------------ FOCUS ---------------------------------
+elif page == "Focus Mode":
+    section_heading("PROTECT YOUR ATTENTION","Focus Mode","A little focused time can make a big difference.")
+    col1,col2 = st.columns([1.15,1])
+    with col1:
+        st.markdown("<div class='hero-card'><div class='eyebrow'>FOCUS SESSION</div><h1 style='font-size:2.5rem'>One thing at a time.</h1><p>Put distractions aside and give your next task your full attention.</p></div>",unsafe_allow_html=True)
+        minutes = st.select_slider("Session length",options=[15,20,25,30,45,60],value=25)
+        if st.button("Start a focus session",type="primary",use_container_width=True):
+            st.session_state.focus_seconds = minutes*60
+            st.session_state.focus_started = datetime.now()
+            st.session_state.focus_running = True
+            st.rerun()
+        if st.session_state.focus_running:
+            elapsed = int((datetime.now()-st.session_state.focus_started).total_seconds())
+            remaining = max(0,st.session_state.focus_seconds-elapsed)
+            st.markdown(f"<div class='stat-card'><div class='stat-label'>TIME REMAINING</div><div class='stat-number'>{remaining//60:02d}:{remaining%60:02d}</div></div>",unsafe_allow_html=True)
+            st.progress(1-remaining/st.session_state.focus_seconds if st.session_state.focus_seconds else 1)
+            if remaining == 0:
+                st.success("Session complete! Take a short break.")
+                st.session_state.focus_running = False
+            else:
+                st.caption("The timer updates when the page reruns. Press refresh or another control to update it.")
+            if st.button("End session"):
+                st.session_state.focus_running = False
+                st.rerun()
+    with col2:
+        card("☕","Take mindful breaks","Stand up, stretch, hydrate and rest your eyes between sessions.")
+        st.write("")
+        card("✦","Set one clear goal","Decide what “done” looks like before you begin.")
+
+# ------------------------------ VIDEOS --------------------------------
+elif page == "Video Recommendations":
+    section_heading("LEARN VISUALLY","Video Recommendations","Search YouTube for lessons, explainers and revision videos.")
+    topic = st.text_input("What do you want to learn?",placeholder="e.g. quadratic equations, organic chemistry, Python basics")
+    kind = st.selectbox("Video type",["Beginner tutorials","Quick revision","Full lectures","Practice problems"])
+    if st.button("Find learning videos →",type="primary"):
+        if topic.strip():
+            query = f"{topic} {kind} educational"
+            st.markdown(f"### Results for: {topic}")
+            st.link_button("Open YouTube search ↗",youtube_search(query),use_container_width=True)
+            st.caption("YouTube search results are live and may vary. Choose a video that matches your syllabus.")
+        else:
+            st.warning("Enter a topic to search.")
+
+# ------------------------------ PROGRESS -----------------------------
+elif page == "My Progress":
+    section_heading("YOUR LEARNING JOURNEY","My Progress","A simple snapshot of the work you've saved in this app.")
+    total_notes = conn.execute("SELECT COUNT(*) FROM notes WHERE username=?",(username,)).fetchone()[0]
+    total_tasks = conn.execute("SELECT COUNT(*) FROM tasks WHERE username=?",(username,)).fetchone()[0]
+    complete = conn.execute("SELECT COUNT(*) FROM tasks WHERE username=? AND done=1",(username,)).fetchone()[0]
+    a,b,c = st.columns(3)
+    a.metric("Notes saved",total_notes)
+    b.metric("Tasks created",total_tasks)
+    c.metric("Tasks completed",complete)
+    if total_tasks:
+        st.subheader("Planner completion")
+        st.progress(complete/total_tasks)
+        st.caption(f"{complete} of {total_tasks} tasks completed")
+    else:
+        st.info("Add tasks in Study Planner to start tracking your progress.")
+
+# ------------------------------ SETTINGS -----------------------------
+elif page == "Settings":
+    section_heading("MAKE IT YOURS","Settings","Manage your appearance and account session.")
+    st.subheader("Appearance")
+    choice = st.radio("Choose your theme",["Dark","Light"],horizontal=True,index=0 if DARK else 1)
+    if choice != st.session_state.theme:
+        st.session_state.theme = choice
+        st.rerun()
+    st.divider()
+    st.subheader("Account")
+    st.write(f"**Name:** {st.session_state.full_name}")
+    st.write(f"**Username:** @{username}")
+    st.caption("Your password is stored as a salted PBKDF2 hash, not as plain text.")
+    st.divider()
+    st.subheader("AI connection")
+    if get_groq_client() is None:
+        st.warning("Groq is not connected yet. Add your API key in Streamlit Cloud Secrets to enable AI features.")
+    else:
+        st.success("Groq API key detected. AI features are ready to use.")
+    st.caption(f"Configured model: {MODEL_NAME}")
+
+st.markdown("<div style='text-align:center;color:var(--muted);padding:32px 0 8px;font-size:.8rem'>Made for curious minds · Smart Study AI</div>",unsafe_allow_html=True)
