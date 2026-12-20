@@ -34,7 +34,8 @@ div[data-testid="stPopover"] button{position:relative!important;z-index:100000!i
 </style>''', unsafe_allow_html=True)
 
 # -------------------- AI service --------------------
-MODEL='llama-3.3-70b-versatile'
+# Groq's current recommended replacement for the retired Llama 3.3 70B model.
+MODEL='openai/gpt-oss-120b'
 def api_key():
     try:
         k=st.secrets.get('GROQ_API_KEY','')
@@ -57,7 +58,7 @@ def ai_or_demo(prompt, demo, system=None):
     return (answer,False) if answer else (demo,True)
 def status(demo):
     if demo:st.markdown('<div class="warnbox">🟡 Demo Mode: live Groq AI is unavailable. Connect GROQ_API_KEY in Streamlit secrets to enable generated answers. Sample content is provided so the interface remains usable.</div>',unsafe_allow_html=True)
-    else:st.markdown('<div class="successbox">🟢 Live AI · Powered by Groq + Llama 3.3</div>',unsafe_allow_html=True)
+    else:st.markdown('<div class="successbox">🟢 Live AI · Powered by Groq · GPT-OSS 120B</div>',unsafe_allow_html=True)
 def safe_json(raw):
     if not raw:return None
     raw=re.sub(r'^```(?:json)?\s*|\s*```$','',raw.strip(),flags=re.I)
@@ -202,7 +203,7 @@ nav_groups = [
         ("📚", "AI Notes Generator"), ("📄", "PDF Notes Reader"),
         ("🗺️", "AI Mind Maps"), ("🎬", "Video Recommendations")]),
     ("🧪 Practice & Exams", [
-        ("📝", "Question & Exam Builder"), ("✅", "Quiz Checker")]),
+        ("📝", "Practice & Exams"), ("✅", "Quiz Checker")]),
     ("🧠 Revision", [("🧠", "Smart Revision Mode"), ("🃏", "Smart Flashcards")]),
     ("📅 Study Planner", [("📅", "Study Planner"), ("⏱️", "Focus Mode")]),
 ]
@@ -245,7 +246,7 @@ if page=='Dashboard':
     quick_actions=[
         ('🤖','Ask AI','Get help with a question.','AI Study Assistant'),
         ('📝','Create notes','Turn a topic into clear study notes.','AI Notes Generator'),
-        ('❓','Practise','Generate questions and test yourself.','Question & Exam Builder'),
+        ('❓','Practise','Generate questions and test yourself.','Practice & Exams'),
     ]
     action_cols=st.columns(3)
     for col,(icon,title,description,destination) in zip(action_cols,quick_actions):
@@ -331,7 +332,7 @@ elif page=='AI Study Assistant':
             if not answer:answer='Demo Mode is active. To receive live, topic-specific answers, add GROQ_API_KEY in Streamlit secrets. Meanwhile, break the question into: definition, main idea, worked example, and a short self-test. Verify details with your course material.'
             st.session_state.chat_history.append(('assistant',answer));status(demo);st.rerun()
     if st.button('Clear conversation'):st.session_state.chat_history=[];st.rerun()
-    st.caption('🤖 Powered by Groq + Llama 3.3 when your API key is connected.')
+    st.caption('🤖 Powered by Groq · GPT-OSS 120B when your API key is connected.')
 
 # -------------------- AI notes generator --------------------
 elif page=='AI Notes Generator':
@@ -399,13 +400,13 @@ elif page=='Smart Revision Mode':
             st.session_state.revision_output=out;st.session_state.revision_demo=demo;record_activity()
     if st.session_state.get('revision_output'):status(st.session_state.revision_demo);st.markdown(st.session_state.revision_output)
 
-# -------------------- Question & Exam Builder --------------------
-elif page=='Question & Exam Builder':
-    page_header('Question & Exam Builder','One place for practice quizzes, question banks, and full mock exams.','📝')
-    mode=st.selectbox('What would you like to create?',[
-        'Practice Quiz','Question Bank','Exam Paper'],key='question_exam_mode')
+# -------------------- Practice & Exams --------------------
+elif page=='Practice & Exams':
+    page_header('Practice & Exams','One place to create practice quizzes, question sets, and full mock exams.','📝')
+    mode=st.selectbox('Choose a practice format',[
+        'Quick Quiz','Question Set','Mock Exam'],key='question_exam_mode')
 
-    if mode=='Practice Quiz':
+    if mode=='Quick Quiz':
         st.caption('Generate MCQs, answer them, and review explanations for every question.')
         with st.form('quiz_generate_form'):
             topic=st.text_input('Topic',placeholder='Enter one topic or chapter');level=st.selectbox('Level',['Easy','Medium','Hard']);count=st.slider('Number of questions',3,15,5);go=st.form_submit_button('Generate quiz',use_container_width=True)
@@ -449,10 +450,10 @@ elif page=='Question & Exam Builder':
                     st.divider()
                 if st.button('Generate New Quiz',use_container_width=True):st.session_state.quiz=None;st.session_state.quiz_result=None;st.rerun()
 
-    elif mode=='Question Bank':
-        st.caption('Create mixed-format practice questions for assignments, class tests, and revision.')
+    elif mode=='Question Set':
+        st.caption('Create one organised set of MCQs, short answers, long answers, or scenario questions.')
         with st.form('question_bank_form'):
-            topic=st.text_input('Topic / chapter',key='bank_topic');level=st.selectbox('Difficulty',['Easy','Medium','Hard'],key='bank_level');types=st.multiselect('Question types',['Multiple-choice questions','Short-answer questions','Long-answer questions','True / False','Application and scenario questions'],default=['Short-answer questions','Long-answer questions','Multiple-choice questions']);number=st.slider('Number of questions',5,30,10);include=st.checkbox('Include suggested answers',value=True);go=st.form_submit_button('Generate question bank',use_container_width=True)
+            topic=st.text_input('Topic / chapter',key='bank_topic');level=st.selectbox('Difficulty',['Easy','Medium','Hard'],key='bank_level');types=st.multiselect('Question types',['Multiple-choice questions','Short-answer questions','Long-answer questions','True / False','Application and scenario questions'],default=['Short-answer questions','Long-answer questions','Multiple-choice questions']);number=st.slider('Number of questions',5,30,10);include=st.checkbox('Include suggested answers',value=True);go=st.form_submit_button('Generate question set',use_container_width=True)
         if go:
             if not topic.strip() or not types:st.warning('Enter a topic and select at least one question type.')
             else:
@@ -461,9 +462,9 @@ elif page=='Question & Exam Builder':
                 status(demo);st.markdown(out);record_activity()
 
     else:
-        st.caption('Build a complete mock examination with sections, marks, timing, and a separate answer key.')
+        st.caption('Create a timed mock exam with sections, marks, and a separate answer key.')
         with st.form('exam_form'):
-            subject=st.text_input('Subject',key='exam_subject');topics=st.text_area('Topics / chapters to include',placeholder='List chapters or paste syllabus topics');duration=st.selectbox('Exam duration',['30 minutes','1 hour','1.5 hours','2 hours','3 hours']);marks=st.selectbox('Total marks',[20,30,50,60,75,100]);level=st.selectbox('Difficulty',['Easy','Balanced','Challenging'],key='exam_level');go=st.form_submit_button('Generate exam paper',use_container_width=True)
+            subject=st.text_input('Subject',key='exam_subject');topics=st.text_area('Topics / chapters to include',placeholder='List chapters or paste syllabus topics');duration=st.selectbox('Exam duration',['30 minutes','1 hour','1.5 hours','2 hours','3 hours']);marks=st.selectbox('Total marks',[20,30,50,60,75,100]);level=st.selectbox('Difficulty',['Easy','Balanced','Challenging'],key='exam_level');go=st.form_submit_button('Generate mock exam',use_container_width=True)
         if go:
             if not subject.strip() or not topics.strip():st.warning('Enter the subject and topics.')
             else:
@@ -558,8 +559,15 @@ elif page=='Settings':
                 st.success('AI connection works. Groq returned a live response.')
                 st.caption(test_answer)
             else:
-                st.error('The API key was found, but the AI request failed.')
-                st.code(st.session_state.get('last_ai_error','No detailed error was returned.'),language='text')
+                st.error('The API key was found, but Groq rejected or could not complete the request.')
+                error_text=st.session_state.get('last_ai_error','No detailed error was returned.')
+                if 'model_not_found' in error_text or 'does not exist' in error_text:
+                    st.info(f'The configured model ({MODEL}) is unavailable to this API key. Check the model ID in app.py and your Groq account access.')
+                elif '401' in error_text or 'authentication' in error_text.lower():
+                    st.info('Groq rejected the API key. Check that GROQ_API_KEY in Streamlit Secrets is correct and active.')
+                elif '429' in error_text or 'rate_limit' in error_text.lower():
+                    st.info('Groq rate limit reached. Wait briefly and try again, or review your Groq account limits.')
+                st.code(error_text,language='text')
     if st.session_state.get('last_ai_error'):
         with st.expander('Last AI connection error'):
             st.code(st.session_state.last_ai_error,language='text')
