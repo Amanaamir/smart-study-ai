@@ -27,10 +27,10 @@ div[data-baseweb="select"]>div{background:#171431;border-color:#ffffff30;border-
 .tool-tile{background:#FFFFFF12;border:1px solid #FFFFFF20;border-radius:17px;padding:1rem;min-height:132px;transition:all .3s ease}.tool-tile:hover{transform:translateY(-4px);border-color:#22D3EE;box-shadow:0 12px 30px #22D3EE22}
 .eyebrow{font-size:.72rem;letter-spacing:1.8px;color:#22D3EE;font-weight:800}.muted{color:#CBD5E1}.successbox{background:#064E3B55;border:1px solid #34D39977;border-radius:13px;padding:12px}.warnbox{background:#78350F55;border:1px solid #FBBF2477;border-radius:13px;padding:12px}
 [data-testid="stProgressBar"]>div>div{background:linear-gradient(90deg,#22D3EE,#A855F7)}.footer{text-align:center;color:#94A3B8;border-top:1px solid #ffffff20;padding:1.5rem;margin-top:3rem;font-size:.82rem}
-/* Fixed floating tutor — top-right */ div[data-testid="stPopover"]{position:fixed!important;right:22px!important;top:18px!important;bottom:auto!important;z-index:9999!important;width:54px!important}
-div[data-testid="stPopover"]>button{width:54px!important;height:54px!important;border-radius:50%!important;padding:0!important;font-size:23px!important;background:linear-gradient(135deg,#7C3AED,#EC4899)!important;border:1px solid #ffffff66!important;box-shadow:0 0 0 0 #A855F766,0 8px 28px #0007!important;animation:botpulse 3s ease-in-out infinite}
+/* Fixed floating tutor — top-right */ div[data-testid="stPopover"]{position:fixed!important;right:22px!important;top:68px!important;bottom:auto!important;z-index:99999!important;width:54px!important;pointer-events:auto!important}
+div[data-testid="stPopover"] button{position:relative!important;z-index:100000!important;pointer-events:auto!important;width:54px!important;height:54px!important;min-width:54px!important;border-radius:50%!important;padding:0!important;font-size:23px!important;background:linear-gradient(135deg,#7C3AED,#EC4899)!important;color:#fff!important;border:1px solid #ffffff66!important;box-shadow:0 0 0 0 #A855F766,0 8px 28px #0007!important;animation:botpulse 3s ease-in-out infinite}
 @keyframes botpulse{0%,100%{transform:translateY(0);box-shadow:0 0 0 0 #A855F766,0 8px 28px #0007}50%{transform:translateY(-4px);box-shadow:0 0 0 9px #A855F722,0 8px 32px #A855F755}}
-@media(max-width:700px){.block-container{padding-left:1rem;padding-right:1rem}div[data-testid="stPopover"]{right:12px!important;top:12px!important;bottom:auto!important}}
+@media(max-width:700px){.block-container{padding-left:1rem;padding-right:1rem}div[data-testid="stPopover"]{right:12px!important;top:58px!important;bottom:auto!important}}
 </style>''', unsafe_allow_html=True)
 
 # -------------------- AI service --------------------
@@ -85,10 +85,42 @@ def login(u,p):
     with sqlite3.connect(DB) as c:r=c.execute('SELECT salt,password_hash,full_name FROM users WHERE username=?',(u.lower().strip(),)).fetchone()
     return r if r and secrets.compare_digest(digest(p,r[0]),r[1]) else None
 init_db()
-for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[{'subject':'Computer Science','title':'Data structures worksheet','due':'Tomorrow','done':False},{'subject':'Mathematics','title':'Calculus problem set','due':'Friday','done':False},{'subject':'English','title':'Research outline','due':'Next week','done':True}], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[]}.items():
+for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'floating_chat':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[]}.items():
     if k not in st.session_state:st.session_state[k]=v
+# Remove the old built-in example assignments from sessions created by earlier app versions.
+_example_assignments=[{'subject':'Computer Science','title':'Data structures worksheet','due':'Tomorrow','done':False},{'subject':'Mathematics','title':'Calculus problem set','due':'Friday','done':False},{'subject':'English','title':'Research outline','due':'Next week','done':True}]
+if st.session_state.get('assignments') == _example_assignments:
+    st.session_state.assignments=[]
 if st.session_state.theme=='Light':
-    st.markdown('''<style>.stApp{background:linear-gradient(135deg,#F8FAFC 0%,#F3E8FF 58%,#EDE9FE 100%);color:#1E293B}h1,h2,h3{color:#1E1B4B!important}p,li,label,.stMarkdown{color:#334155}.panel,.tool-tile{background:#FFFFFFD9;border-color:#C4B5FD;box-shadow:0 12px 32px #4C1D950D}.glass{background:linear-gradient(120deg,#C7D2FE,#E9D5FF,#CFFAFE);border-color:#A78BFA}.stTextInput input,.stTextArea textarea{background:#fff!important;color:#1E293B!important}div[data-baseweb=select]>div{background:#fff;border-color:#C4B5FD}[data-testid=stSidebar]{background:#F5F3FF}[data-testid=stSidebar] *{color:#312E81}.profile-chip{background:#fff;border-color:#DDD6FE}</style>''',unsafe_allow_html=True)
+    st.markdown(r'''<style>
+    :root{color-scheme:light!important}
+    .stApp{background:linear-gradient(135deg,#F8FAFC 0%,#F3E8FF 58%,#EDE9FE 100%)!important;color:#1E293B!important}
+    h1,h2,h3,h4,h5,h6{color:#1E1B4B!important}
+    p,li,label,.stMarkdown,[data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"]{color:#334155!important}
+    [data-testid="stCaptionContainer"] p,.stCaption{color:#64748B!important}
+    .panel,.tool-tile{background:#FFFFFFE8!important;border-color:#C4B5FD!important;box-shadow:0 12px 32px #4C1D950D!important}
+    .glass{background:linear-gradient(120deg,#C7D2FE,#E9D5FF,#CFFAFE)!important;border-color:#A78BFA!important}
+    .eyebrow{color:#4338CA!important}.muted{color:#475569!important}
+    .profile-chip{background:#fff!important;border-color:#DDD6FE!important;color:#312E81!important}
+    [data-testid="stSidebar"]{background:#F5F3FF!important;border-right:1px solid #DDD6FE!important}
+    [data-testid="stSidebar"] :is(p,span,label,div){color:#312E81}
+    [data-testid="stSidebar"] .stButton>button{background:#FFFFFF!important;color:#312E81!important;border-color:#DDD6FE!important}
+    [data-testid="stSidebar"] .stButton>button[kind="primary"]{background:linear-gradient(105deg,#7C3AED,#C026D3)!important;color:#fff!important}
+    .stTextInput input,.stTextArea textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea{background:#fff!important;color:#1E293B!important;border-color:#C4B5FD!important}
+    div[data-baseweb="select"]>div{background:#fff!important;border-color:#C4B5FD!important}
+    div[data-baseweb="select"] span,div[data-baseweb="select"] input{color:#1E293B!important}
+    [data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stMultiSelect"] label{color:#334155!important}
+    [data-testid="stExpander"]{background:#FFFFFFD9!important;border:1px solid #DDD6FE!important}
+    [data-testid="stExpander"] summary,[data-testid="stExpander"] summary p{color:#312E81!important}
+    [data-testid="stMetric"]{background:#FFFFFFB8;border:1px solid #DDD6FE;border-radius:14px;padding:10px}
+    [data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:#1E293B!important}
+    [data-testid="stDataFrame"],[data-testid="stTable"]{background:#fff!important;color:#1E293B!important}
+    [data-testid="stPlotlyChart"] text,[data-testid="stVegaLiteChart"] text,[data-testid="stArrowVegaLiteChart"] text{fill:#334155!important;color:#334155!important}
+    [data-testid="stCodeBlock"]{background:#F1F5F9!important;color:#1E293B!important}
+    [data-testid="stAlert"] p{color:inherit!important}
+    .footer{color:#64748B!important;border-color:#DDD6FE!important}
+    div[data-testid="stPopover"] button{color:#fff!important}
+    </style>''',unsafe_allow_html=True)
 
 # -------------------- Authentication --------------------
 if not st.session_state.logged:
@@ -162,62 +194,105 @@ def make_quiz(topic,level,count):
     return qs,demo
 
 # -------------------- Navigation --------------------
-menu=[('🏠','Dashboard'),('👤','Student Profile'),('🤖','AI Study Assistant'),('📚','AI Notes Generator'),('📄','PDF Notes Reader'),('📝','Assignment Helper'),('❔','Question Bank'),('🧠','Smart Revision Mode'),('❓','Quiz Generator'),('✅','Quiz Checker'),('📑','Exam Paper Generator'),('🃏','Smart Flashcards'),('🗺️','AI Mind Maps'),('📅','Study Planner'),('⏱️','Focus Mode'),('🎬','Video Recommendations'),('📊','My Performance & Analytics'),('⚙️','Settings')]
+# Tools are grouped to keep the sidebar short without removing any feature.
+nav_groups = [
+    ("✨ AI Study Assistant", [
+        ("🤖", "AI Study Assistant"), ("📝", "Assignment Helper")]),
+    ("📚 Notes & Learning", [
+        ("📚", "AI Notes Generator"), ("📄", "PDF Notes Reader"),
+        ("🗺️", "AI Mind Maps"), ("🎬", "Video Recommendations")]),
+    ("🧪 Practice & Exams", [
+        ("❔", "Question Bank"), ("❓", "Quiz Generator"),
+        ("✅", "Quiz Checker"), ("📑", "Exam Paper Generator")]),
+    ("🧠 Revision", [("🧠", "Smart Revision Mode"), ("🃏", "Smart Flashcards")]),
+    ("📅 Study Planner", [("📅", "Study Planner"), ("⏱️", "Focus Mode")]),
+]
+all_pages = ["Dashboard"] + [label for _, items in nav_groups for _, label in items] + [
+    "Student Profile", "My Performance & Analytics", "Settings"]
+if st.session_state.page not in all_pages:
+    st.session_state.page = "Dashboard"
+
 with st.sidebar:
     st.markdown('<div class="brand">🎓 SmartStudy <span>AI</span></div><div style="font-size:.78rem;color:#A5B4FC">Intelligent learning platform</div>',unsafe_allow_html=True)
     st.markdown(f'<div class="profile-chip"><b>👩‍🎓 {st.session_state.full_name}</b><br><span style="font-size:.78rem;color:#A5B4FC">University Student</span></div>',unsafe_allow_html=True)
     st.markdown('<div class="sidebar-label">YOUR WORKSPACE</div>',unsafe_allow_html=True)
-    for icon,label in menu:
-        if st.button(f'{icon}  {label}',key='nav_'+label,use_container_width=True,type='primary' if st.session_state.page==label else 'secondary'):
-            st.session_state.page=label;st.rerun()
+    if st.button("🏠  Dashboard",key="nav_Dashboard",use_container_width=True,type="primary" if st.session_state.page=="Dashboard" else "secondary"):
+        st.session_state.page="Dashboard";st.rerun()
+    for group_title, items in nav_groups:
+        with st.expander(group_title, expanded=any(st.session_state.page==label for _,label in items)):
+            for icon,label in items:
+                if st.button(f"{icon}  {label}",key="nav_"+label,use_container_width=True,
+                             type="primary" if st.session_state.page==label else "secondary"):
+                    st.session_state.page=label;st.rerun()
+    if st.button("📊  My Progress",key="nav_MyProgress",use_container_width=True,
+                 type="primary" if st.session_state.page=="My Performance & Analytics" else "secondary"):
+        st.session_state.page="My Performance & Analytics";st.rerun()
     st.markdown('---')
-    if st.button('↪ Log out',use_container_width=True):st.session_state.logged=False;st.session_state.auth_mode='Login';st.rerun()
+    if st.button("⚙️  Settings",key="nav_Settings",use_container_width=True,
+                 type="primary" if st.session_state.page in ("Settings","Student Profile") else "secondary"):
+        st.session_state.page="Settings";st.rerun()
+    if st.button("👤  Student Profile",key="nav_Profile",use_container_width=True,
+                 type="secondary"):
+        st.session_state.page="Student Profile";st.rerun()
+    if st.button('↪ Log out',key='sidebar_logout',use_container_width=True):
+        st.session_state.logged=False;st.session_state.auth_mode='Login';st.rerun()
 
 page=st.session_state.page
 
 # -------------------- Dashboard --------------------
 if page=='Dashboard':
-    page_header(f'Welcome, {st.session_state.full_name.split()[0]}!','Your study hub: understand concepts, create learning material, prepare for exams, and track your progress.','🎓')
-    st.markdown('')
-    # Four broad dashboard panels; each opens a complete tool rather than limiting the app.
-    c1,c2=st.columns(2)
-    with c1:
-        st.markdown('<div class="panel"><div class="eyebrow">🎯 TODAY\'S TARGET</div><h3>Study 2 hours · Complete 1 topic</h3><p>Track your focus sessions and learning activities here.</p></div>',unsafe_allow_html=True)
-        target=min(st.session_state.study_minutes/120,1);st.progress(target);st.caption(f'{st.session_state.study_minutes} / 120 focus minutes recorded today')
-        if st.button('Start a focus session',key='dash_focus',use_container_width=True):st.session_state.page='Focus Mode';st.rerun()
-    with c2:
-        pending=[a for a in st.session_state.assignments if not a['done']]
-        st.markdown(f'<div class="panel"><div class="eyebrow">📝 PENDING ASSIGNMENTS</div><h3>{len(pending)} tasks to work on</h3><p>Track deadlines and mark tasks complete.</p></div>',unsafe_allow_html=True)
-        for i,a in enumerate(st.session_state.assignments):
-            x,y=st.columns([4,1]);x.markdown(f"**{a['subject']}** · {a['title']}  \n<small>{a['due']}</small>",unsafe_allow_html=True)
-            if a['done']:y.caption('Done')
-            elif y.button('Done',key=f'dash_done_{i}'):st.session_state.assignments[i]['done']=True;record_activity();st.rerun()
-        with st.expander('＋ Add an assignment'):
-            with st.form('add_assignment'):
-                sub=st.text_input('Subject');title=st.text_input('Assignment title');due=st.text_input('Due date',placeholder='e.g. 24 December');ok=st.form_submit_button('Add assignment')
-            if ok and sub.strip() and title.strip():st.session_state.assignments.append({'subject':sub,'title':title,'due':due or 'Not set','done':False});st.success('Assignment added.')
-    c3,c4=st.columns(2)
-    with c3:
-        st.markdown('<div class="panel"><div class="eyebrow">🤖 AI RECOMMENDATIONS</div><h3>Your next smart steps</h3><p>Suggestions adapt to your recent activity and current topic.</p></div>',unsafe_allow_html=True)
-        topic=st.session_state.last_topic or 'your current subject'
-        suggestions=[f'Revise the key definitions in {topic}.',f'Generate a short quiz on {topic} and review every mistake.','Turn your lecture notes into concise notes and flashcards.']
-        if st.button('Refresh AI recommendations',key='refresh_recs'):
-            with st.spinner('Creating recommendations...'):
-                rec,demo=ai_or_demo(f'Give exactly 3 short practical study recommendations. Current topic: {topic}. Completed activities: {st.session_state.activities}. Focus minutes: {st.session_state.study_minutes}.', '\n'.join('• '+s for s in suggestions))
-            st.session_state.recommendations=rec;st.session_state.recs_demo=demo
-        st.markdown(st.session_state.get('recommendations','\n'.join('• '+s for s in suggestions)))
-        if st.session_state.get('recs_demo'):st.caption('Suggested demo recommendations; refresh with live AI when connected.')
-    with c4:
-        st.markdown('<div class="panel"><div class="eyebrow">🔥 STREAK & PERFORMANCE</div><h3>Your learning activity</h3><p>Live totals from activities recorded in this app.</p></div>',unsafe_allow_html=True)
-        a,b=st.columns(2);a.metric('Study streak',f'{streak()} days');b.metric('Activities',st.session_state.activities)
-        a,b=st.columns(2);a.metric('Quiz attempts',len(st.session_state.quiz_history));b.metric('Focus time',f"{st.session_state.study_minutes} min")
-        st.caption('Progress begins when you complete activities; demo sample figures are not presented as your real history.')
-    st.markdown('### Explore all your study tools')
-    quick=[('📄','Create proper notes','Summaries, detailed notes, PDF study guides'),('📝','Assignment help','Understand prompts, outlines, draft and improve'),('❓','Generate questions','MCQs, short and long exam questions'),('📑','Build an exam paper','Structured paper with marks and answer key')]
-    cols=st.columns(4)
-    for col,(ic,ti,de) in zip(cols,quick):
+    page_header(f'Welcome, {st.session_state.full_name.split()[0]}!','A simple space to learn, practise, and stay organised.','🎓')
+    st.markdown('### What would you like to do?')
+    quick_actions=[
+        ('🤖','Ask AI','Get help with a question.','AI Study Assistant'),
+        ('📝','Create notes','Turn a topic into clear study notes.','AI Notes Generator'),
+        ('❓','Practise','Generate questions and test yourself.','Quiz Generator'),
+    ]
+    action_cols=st.columns(3)
+    for col,(icon,title,description,destination) in zip(action_cols,quick_actions):
         with col:
-            st.markdown(f'<div class="tool-tile"><div style="font-size:1.6rem">{ic}</div><b>{ti}</b><p style="font-size:.83rem">{de}</p></div>',unsafe_allow_html=True)
+            st.markdown(f'<div class="tool-tile"><div style="font-size:1.6rem">{icon}</div><b>{title}</b><p style="font-size:.83rem">{description}</p></div>',unsafe_allow_html=True)
+            if st.button(f'Open {title}',key=f'dashboard_{destination}',use_container_width=True):
+                st.session_state.page=destination
+                st.rerun()
+
+    st.markdown('### Your activity')
+    m1,m2,m3=st.columns(3)
+    m1.metric('Focus time',f"{st.session_state.study_minutes} min")
+    m2.metric('Quiz attempts',len(st.session_state.quiz_history))
+    m3.metric('Assignments',len(st.session_state.assignments))
+    if not st.session_state.study_minutes and not st.session_state.quiz_history and not st.session_state.assignments:
+        st.caption('Your dashboard starts at zero. Your real activity will appear here as you use the app.')
+
+    st.markdown('### Assignments')
+    if st.session_state.assignments:
+        for i,a in enumerate(st.session_state.assignments):
+            left,right=st.columns([5,1])
+            left.markdown(f"**{a['subject']}** · {a['title']}  \n<small>{a.get('due') or 'No due date'}</small>",unsafe_allow_html=True)
+            if a.get('done'):
+                right.caption('Completed')
+            elif right.button('Done',key=f'dashboard_done_{i}'):
+                st.session_state.assignments[i]['done']=True
+                record_activity()
+                st.rerun()
+    else:
+        st.caption('No assignments added yet.')
+    with st.expander('＋ Add an assignment'):
+        with st.form('add_assignment'):
+            sub=st.text_input('Subject')
+            title=st.text_input('Assignment title')
+            due=st.text_input('Due date (optional)',placeholder='e.g. 24 December')
+            ok=st.form_submit_button('Add assignment')
+        if ok:
+            if sub.strip() and title.strip():
+                st.session_state.assignments.append({'subject':sub.strip(),'title':title.strip(),'due':due.strip() or 'Not set','done':False})
+                st.success('Assignment added.')
+                st.rerun()
+            else:
+                st.warning('Enter both a subject and assignment title.')
+
+    st.markdown('### More study tools')
+    st.caption('All your existing tools are still available in the left menu.')
 
 # -------------------- Student profile --------------------
 elif page=='Student Profile':
@@ -481,24 +556,58 @@ elif page=='Settings':
     page_header('Settings','Adjust the appearance and check the AI connection status.','⚙️')
     st.radio('Appearance',['Dark','Light'],key='theme',horizontal=True)
     if st.session_state.theme=='Light':st.markdown('<style>.stApp{background:linear-gradient(135deg,#F8FAFC,#F3E8FF,#EDE9FE);color:#1E293B}h1,h2,h3,p,label,.stMarkdown{color:#1E293B!important}[data-testid="stSidebar"]{background:#F5F3FF}[data-testid="stSidebar"] *{color:#312E81}</style>',unsafe_allow_html=True)
-    if api_key():st.success('Groq API key detected. Live AI requests will be attempted.')
-    else:st.warning('No GROQ_API_KEY detected. The app will use clearly labelled Demo Mode for AI-generated content.')
-    st.code('GROQ_API_KEY = "your_key_here"',language='toml')
-    st.caption('Add the real key in Streamlit Cloud → App settings → Secrets. Do not paste it into app.py or GitHub.')
+    if api_key():
+        st.success('GROQ_API_KEY detected. Run a connection test below to confirm that Groq can answer.')
+    else:
+        st.warning('No GROQ_API_KEY detected. Live AI cannot work until the key is added in Streamlit Cloud → App settings → Secrets.')
+    if st.button('Test AI connection',key='test_ai_connection',use_container_width=True):
+        if not api_key():
+            st.error('No API key was found. Add GROQ_API_KEY in Streamlit Cloud Secrets, then restart the app.')
+        else:
+            with st.spinner('Testing the Groq connection...'):
+                test_answer=ai('Reply with exactly: SmartStudy AI connection successful.')
+            if test_answer:
+                st.success('AI connection works. Groq returned a live response.')
+                st.caption(test_answer)
+            else:
+                st.error('The API key was found, but the AI request failed.')
+                st.code(st.session_state.get('last_ai_error','No detailed error was returned.'),language='text')
+    if st.session_state.get('last_ai_error'):
+        with st.expander('Last AI connection error'):
+            st.code(st.session_state.last_ai_error,language='text')
+    st.code('GROQ_API_KEY = "your_actual_key_here"',language='toml')
+    st.caption('Add the real key in Streamlit Cloud → Manage app → Settings → Secrets. Never paste it into app.py or GitHub.')
 
 # -------------------- Floating AI helper --------------------
-with st.popover('🤖',help='Ask SmartStudy AI anything'):
-    st.markdown('### Ask AI Anything')
-    st.caption('A general assistant for study questions and everyday queries.')
-    with st.form('floating_ai_form'):
-        fq=st.text_area('Your question',placeholder='What would you like help with?',height=100);send=st.form_submit_button('Ask SmartStudy AI',use_container_width=True)
+with st.popover('🤖',help='Open SmartStudy AI chat'):
+    st.markdown('### Ask SmartStudy AI')
+    st.caption('Ask study questions or general questions. Your recent messages stay visible in this session.')
+    for who,msg in st.session_state.floating_chat[-8:]:
+        with st.chat_message(who):
+            st.markdown(msg)
+    with st.form('floating_ai_form',clear_on_submit=True):
+        fq=st.text_area('Your question',placeholder='What would you like help with?',height=90)
+        send=st.form_submit_button('Send to AI ✨',use_container_width=True)
     if send:
-        if not fq.strip():st.warning('Type a question first.')
+        if not fq.strip():
+            st.warning('Type a question first.')
         else:
+            st.session_state.floating_chat.append(('user',fq.strip()))
             with st.spinner('AI is thinking...'):
-                ans=ai(fq,system='You are SmartStudy AI, a helpful general-purpose assistant. Answer a broad range of questions clearly, safely, and honestly. For academic questions, explain step by step.')
-            demo=not bool(ans)
-            if not ans:ans='Demo Mode is active. Connect your Groq API key to enable live, open-ended answers. For this question, start by identifying the main concept, breaking it into steps, and checking reliable sources.'
-            status(demo);st.markdown(ans)
+                ans=ai(fq.strip(),system='You are SmartStudy AI, a helpful general-purpose assistant. Answer a broad range of questions clearly, safely, and honestly. For academic questions, explain step by step.')
+            if ans:
+                st.session_state.floating_chat.append(('assistant',ans))
+                status(False)
+            else:
+                err=st.session_state.get('last_ai_error')
+                if not api_key():
+                    fallback='Live AI is not connected yet because GROQ_API_KEY was not found. Add it in Streamlit Cloud Secrets. You can still use the study tools in Demo Mode.'
+                else:
+                    fallback='The Groq request failed. Open Settings → Test AI connection to see the exact error and check your API key/model configuration.'
+                st.session_state.floating_chat.append(('assistant',fallback))
+                status(True)
+            st.rerun()
+    if st.button('Clear bot conversation',key='clear_floating_chat'):
+        st.session_state.floating_chat=[];st.rerun()
 
 st.markdown('<div class="footer">Built with Streamlit + AI · Verify important academic facts with your course material.</div>',unsafe_allow_html=True)
