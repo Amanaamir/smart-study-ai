@@ -100,6 +100,14 @@ def login(u,p):
 init_db()
 for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'floating_chat':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[]}.items():
     if k not in st.session_state:st.session_state[k]=v
+# Keep the selected appearance separate from the Settings radio widget.
+# Streamlit cleans up widget state when its page is not rendered, so the
+# persistent `theme` value must never be the widget's own key.
+if 'theme_widget' not in st.session_state:
+    st.session_state.theme_widget = st.session_state.theme
+
+def apply_theme_choice():
+    st.session_state.theme = st.session_state.theme_widget
 # Remove the old built-in example assignments from sessions created by earlier app versions.
 _example_assignments=[{'subject':'Computer Science','title':'Data structures worksheet','due':'Tomorrow','done':False},{'subject':'Mathematics','title':'Calculus problem set','due':'Friday','done':False},{'subject':'English','title':'Research outline','due':'Next week','done':True}]
 if st.session_state.get('assignments') == _example_assignments:
@@ -574,8 +582,7 @@ elif page=='My Performance & Analytics':
 # -------------------- Settings --------------------
 elif page=='Settings':
     page_header('Settings','Adjust the appearance and check the AI connection status.','⚙️')
-    st.radio('Appearance',['Dark','Light'],key='theme',horizontal=True)
-    if st.session_state.theme=='Light':st.markdown('<style>.stApp{background:linear-gradient(135deg,#F8FAFC,#F3E8FF,#EDE9FE);color:#1E293B}h1,h2,h3,p,label,.stMarkdown{color:#1E293B!important}[data-testid="stSidebar"]{background:#F5F3FF}[data-testid="stSidebar"] *{color:#312E81}</style>',unsafe_allow_html=True)
+    st.radio('Appearance',['Dark','Light'],key='theme_widget',horizontal=True,on_change=apply_theme_choice)
     if api_key():
         st.success('GROQ_API_KEY detected. Run a connection test below to confirm that Groq can answer.')
     else:
