@@ -7,7 +7,13 @@ Without a key or when Groq fails, the app automatically uses Demo AI.
 import os
 import json
 import re
+import sqlite3
+import hashlib
+import secrets
 import streamlit as st
+from dotenv import load_dotenv
+
+load_dotenv()  # Optional local .env support; never commit the .env file.
 
 st.set_page_config(
     page_title="SmartStudy AI",
@@ -77,7 +83,7 @@ div[data-testid="stExpander"] {background:#ffffff09;border:1px solid #ffffff20;b
 .footer {text-align:center;color:#94A3B8;font-size:.82rem;border-top:1px solid #ffffff20;padding:1.5rem 0;margin-top:3rem;}
 /* Floating Streamlit popover button: fixed in place, with subtle breathing animation */
 div[data-testid="stPopover"] {
- position:fixed!important; right:26px!important; bottom:25px!important; z-index:9999!important;
+ position:fixed!important; right:26px!important; top:18px!important; bottom:auto!important; z-index:9999!important;
 }
 div[data-testid="stPopover"] > button {
  width:62px!important;height:62px!important;border-radius:50%!important;
@@ -97,7 +103,7 @@ div[data-testid="stPopover"] > button:hover {
 @media(max-width:700px){
  .block-container{padding-left:1rem;padding-right:1rem;}
  .navbar{align-items:flex-start;flex-direction:column;}
- div[data-testid="stPopover"]{right:16px!important;bottom:16px!important;}
+ div[data-testid="stPopover"]{right:16px!important;top:12px!important;bottom:auto!important;}
  div[data-testid="stPopover"] > button{width:55px!important;height:55px!important;}
 }
 </style>
@@ -217,11 +223,114 @@ def generate(topic, level, tool, days=3, question=""):
         return live, False
     return demo_content(topic, level, tool, days, question), True
 
+# ---------- Simple login and sign-up ----------
+AUTH_DB = "smartstudy_users.db"
+
+def init_auth_db():
+    with sqlite3.connect(AUTH_DB) as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS users (username TEXT PRIMARY KEY, full_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL)")
+
+def password_digest(password, salt):
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 180000).hex()
+
+def register_user(full_name, username, password):
+    salt = secrets.token_hex(16)
+    try:
+        with sqlite3.connect(AUTH_DB) as conn:
+            conn.execute("INSERT INTO users VALUES (?, ?, ?, ?)",
+                         (username.lower(), full_name.strip(), salt, password_digest(password, salt)))
+        return True
+    except sqlite3.IntegrityError:
+        return False
+
+def verify_user(username, password):
+    with sqlite3.connect(AUTH_DB) as conn:
+        row = conn.execute("SELECT salt, password_hash, full_name FROM users WHERE username=?",
+                           (username.lower().strip(),)).fetchone()
+    return row if row and secrets.compare_digest(password_digest(password, row[0]), row[1]) else None
+
+init_auth_db()
+if "logged_in" not in st.session_state:
+    st.session_state.logged_in = False
+if "auth_view" not in st.session_state:
+    st.session_state.auth_view = "Login"
+
+if not st.session_state.logged_in:
+    st.markdown('<div style="max-width:520px;margin:7vh auto 1rem;text-align:center"><div style="font-size:2.6rem">🎓</div><div class="brand" style="font-size:2rem">SmartStudy <span>AI</span></div><p>Learn Faster. Revise Smarter.</p></div>', unsafe_allow_html=True)
+    left, center, right = st.columns([1, 2, 1])
+    with center:
+        with st.container(border=True):
+            st.markdown(f"### {'Welcome back' if st.session_state.auth_view == 'Login' else 'Create your account'}")
+            st.caption("Your personal AI-powered study companion")
+            if st.session_state.auth_view == "Login":
+                with st.form("login_form"):
+                    username = st.text_input("Username", placeholder="Enter your username")
+                    password = st.text_input("Password", type="password", placeholder="Enter your password")
+                    submitted = st.form_submit_button("Login", use_container_width=True)
+                if submitted:
+                    user = verify_user(username, password)
+                    if user:
+                        st.session_state.logged_in = True
+                        st.session_state.full_name = user[2]
+                        st.rerun()
+                    else:
+                        st.error("Incorrect username or password. Please try again.")
+                if st.button("New here? Create an account", use_container_width=True):
+                    st.session_state.auth_view = "Sign Up"
+                    st.rerun()
+            else:
+                with st.form("signup_form"):
+                    full_name = st.text_input("Full name", placeholder="Your name")
+                    new_username = st.text_input("Username", placeholder="Choose a username")
+                    new_password = st.text_input("Password", type="password", placeholder="At least 6 characters")
+                    confirm_password = st.text_input("Confirm password", type="password")
+                    submitted = st.form_submit_button("Create account", use_container_width=True)
+                if submitted:
+                    if not full_name.strip() or not new_username.strip() or not new_password:
+                        st.warning("Please complete all fields.")
+                    elif not re.fullmatch(r"[A-Za-z0-9_.-]{3,24}", new_username.strip()):
+                        st.warning("Username must be 3–24 characters: letters, numbers, dots, _ or -.")
+                    elif len(new_password) < 6:
+                        st.warning("Use a password with at least 6 characters.")
+                    elif new_password != confirm_password:
+                        st.warning("Your passwords do not match.")
+                    elif register_user(full_name, new_username, new_password):
+                        st.success("Account created! Please log in.")
+                        st.session_state.auth_view = "Login"
+                        st.rerun()
+                    else:
+                        st.error("That username is already taken.")
+                if st.button("Already have an account? Login", use_container_width=True):
+                    st.session_state.auth_view = "Login"
+                    st.rerun()
+    st.markdown('<div class="footer">Built with Streamlit + AI · Your learning starts here.</div>', unsafe_allow_html=True)
+    st.stop()
+
+# ---------- General-purpose floating assistant ----------
+def answer_anything(question):
+    """General-purpose assistant; does not require a study topic."""
+    key = get_api_key()
+    if key:
+        try:
+            from groq import Groq
+            client = Groq(api_key=key, timeout=20.0, max_retries=1)
+            response = client.chat.completions.create(
+                model=MODEL,
+                messages=[
+                    {"role":"system","content":"You are SmartStudy AI, a helpful general-purpose assistant. Answer questions across subjects and everyday topics clearly and responsibly. For complex topics, explain step by step. If uncertain, say so. Keep the first answer concise but useful."},
+                    {"role":"user","content":question},
+                ], temperature=0.6, max_tokens=900,
+            )
+            return response.choices[0].message.content, False
+        except Exception:
+            pass
+    return ("I'm in Demo Mode, so I can't generate a live answer right now. I can still help you structure this question: identify the main idea, break it into smaller parts, check reliable sources, and compare the evidence. Connect the Groq API for a full answer to any topic.", True)
+
 # ---------- Session state ----------
 defaults = {
     "active_tool":"Summary", "topic":"", "level":"Medium",
     "quiz_data":None, "quiz_answers":{}, "quiz_result":None,
-    "flashcards":None, "flipped":set(), "outputs":{},
+    "flashcards":None, "flipped":set(), "outputs":{}, "menu_open":False, "show_how":False,
 }
 for key, value in defaults.items():
     if key not in st.session_state:
@@ -260,13 +369,36 @@ def run_tool(tool):
             )["cards"]
             st.session_state.outputs[tool] = {"text":result,"demo":True}
 
-# ---------- Navbar and hero ----------
-st.markdown("""
-<div class="navbar">
-  <div class="brand">🎓 SmartStudy <span>AI</span></div>
-  <div class="navlinks">Home&nbsp;&nbsp; · &nbsp;&nbsp;How it works&nbsp;&nbsp; · &nbsp;&nbsp;Live Demo</div>
-</div>
-""", unsafe_allow_html=True)
+# ---------- Navbar and hamburger menu ----------
+nav_left, nav_right = st.columns([5, 1])
+with nav_left:
+    st.markdown('<div class="brand" style="padding:.55rem 0 1rem">🎓 SmartStudy <span>AI</span></div>', unsafe_allow_html=True)
+with nav_right:
+    if st.button("☰ Menu", key="hamburger_menu", use_container_width=True):
+        st.session_state.menu_open = not st.session_state.get("menu_open", False)
+if st.session_state.get("menu_open", False):
+    m1, m2, m3, m4 = st.columns(4)
+    with m1:
+        if st.button("⌂ Home", use_container_width=True):
+            st.session_state.menu_open = False
+            st.rerun()
+    with m2:
+        if st.button("How it works", use_container_width=True):
+            st.session_state.show_how = not st.session_state.get("show_how", False)
+    with m3:
+        if st.button("Live Demo", use_container_width=True):
+            st.session_state.topic = "Photosynthesis"
+            st.session_state.active_tool = "Summary"
+            run_tool("Summary")
+            st.session_state.menu_open = False
+            st.rerun()
+    with m4:
+        if st.button("Log out", use_container_width=True):
+            st.session_state.logged_in = False
+            st.session_state.auth_view = "Login"
+            st.rerun()
+if st.session_state.get("show_how", False):
+    st.info("Enter a topic, choose a learning level, then open Summary, Quiz, Flashcards or Study Plan. The floating AI assistant can answer general questions too.")
 
 st.markdown("""
 <div class="hero">
@@ -373,25 +505,25 @@ else:
 
 st.markdown("</div>", unsafe_allow_html=True)
 
-# ---------- Floating AI helper ----------
-with st.popover("🤖", help="Ask SmartStudy AI"):
+# ---------- Floating AI helper: general-purpose chat ----------
+with st.popover("🤖", help="Ask SmartStudy AI anything"):
     st.markdown("### ✨ Ask AI Anything")
-    st.caption("A quick question about your current topic. Answers are kept short.")
-    quick_q = st.text_input("Your question", key="quick_question",
-                            placeholder="e.g. Explain this in simple words...")
-    if st.button("Ask SmartStudy", key="quick_ask"):
-        if not st.session_state.topic.strip() or not quick_q.strip():
-            st.warning("Enter a topic above and type a question here.")
+    st.caption("Ask about study topics, technology, writing, science, or everyday questions.")
+    with st.form("floating_ai_form", clear_on_submit=False):
+        general_question = st.text_area("Your question", key="general_ai_question",
+                                        placeholder="What would you like to know?", height=100)
+        ask_clicked = st.form_submit_button("Ask SmartStudy AI", use_container_width=True)
+    if ask_clicked:
+        if not general_question.strip():
+            st.warning("Type a question first.")
         else:
-            quick_answer, quick_demo = generate(
-                st.session_state.topic, st.session_state.level, "Ask",
-                question=quick_q.strip()
-            )
-            if quick_demo:
+            with st.spinner("Thinking..."):
+                general_answer, general_demo = answer_anything(general_question.strip())
+            if general_demo:
                 st.markdown('<div class="demo-banner">⚠️ Demo Mode: Showing sample AI output - Connect API for live AI</div>', unsafe_allow_html=True)
             else:
                 st.markdown('<div class="live-banner">✦ Live AI Mode · Powered by Groq</div>', unsafe_allow_html=True)
-            st.markdown(f'<div class="answer">{quick_answer}</div>', unsafe_allow_html=True)
+            st.markdown(general_answer)
 
 st.markdown("""
 <div class="footer">
