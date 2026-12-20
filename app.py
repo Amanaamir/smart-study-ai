@@ -1643,6 +1643,54 @@ if _theme_light:
     [data-testid="stProgressBar"]>div {background:#E8EEF8!important;}
     [data-testid="stAlert"] p, [data-testid="stAlert"] div {color:inherit!important;}
     [data-testid="stFileUploader"] section {background:#F8FAFC!important;border-color:#C7D3E6!important;}
+
+    /* Light-mode cleanup for controls whose inner wrappers kept dark outlines. */
+    [data-testid="stMain"] [data-testid="stForm"],
+    [data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"] > div,
+    [data-testid="stMain"] [data-testid="stExpander"],
+    [data-testid="stMain"] [data-testid="stFileUploader"],
+    [data-testid="stMain"] [data-testid="stCameraInput"],
+    [data-testid="stMain"] [data-testid="stChatInput"],
+    [data-testid="stMain"] [data-testid="stChatMessage"],
+    [data-testid="stMain"] [data-testid="stMetric"],
+    [data-testid="stMain"] [data-baseweb="input"],
+    [data-testid="stMain"] [data-baseweb="base-input"],
+    [data-testid="stMain"] [data-baseweb="textarea"],
+    [data-testid="stMain"] [data-baseweb="select"] > div,
+    [data-testid="stMain"] [data-testid="stDateInput"] input,
+    [data-testid="stMain"] [data-testid="stTimeInput"] input,
+    [data-testid="stMain"] [data-testid="stNumberInput"] input {
+      border-color:#C7D3E6!important;
+      outline-color:#C7D3E6!important;
+      box-shadow:none!important;
+    }
+    [data-testid="stMain"] [data-testid="stForm"] {
+      background:#FFFFFF!important;
+      border:1px solid #D6DFEF!important;
+      border-radius:18px!important;
+      padding:1.15rem 1.2rem!important;
+      box-shadow:0 6px 18px rgba(15,35,55,.055)!important;
+    }
+    [data-testid="stMain"] [data-testid="stForm"] label,
+    [data-testid="stMain"] [data-testid="stSlider"] label,
+    [data-testid="stMain"] [data-testid="stTextInput"] label,
+    [data-testid="stMain"] [data-testid="stTextArea"] label {
+      color:#334155!important;
+    }
+    [data-testid="stMain"] [data-testid="stSlider"] [role="slider"] {
+      background:#4F46E5!important;
+      border-color:#FFFFFF!important;
+    }
+    [data-testid="stMain"] [data-testid="stSlider"] [data-testid="stTickBar"] {background:#D6DFEF!important;}
+    [data-testid="stMain"] [data-testid="stForm"] input,
+    [data-testid="stMain"] [data-testid="stForm"] textarea {
+      background:#FFFFFF!important;color:#111827!important;
+      border-color:#C7D3E6!important;
+    }
+    [data-testid="stMain"] [data-testid="stForm"] [data-baseweb="textarea"],
+    [data-testid="stMain"] [data-testid="stForm"] [data-baseweb="input"] {
+      background:#FFFFFF!important;border-color:#C7D3E6!important;
+    }
     """
 else:
     _component_css = r"""
