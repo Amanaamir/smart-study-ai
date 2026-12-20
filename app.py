@@ -1,6 +1,10 @@
-import os, re, json, sqlite3, hashlib, secrets, urllib.parse
+import os, re, json, sqlite3, hashlib, secrets, urllib.parse, urllib.request
 from datetime import date, datetime, timedelta
 import streamlit as st
+import matplotlib.pyplot as plt
+import networkx as nx
+from io import BytesIO
+from collections import defaultdict
 from dotenv import load_dotenv
 load_dotenv()
 st.set_page_config(page_title='SmartStudy AI', page_icon='🎓', layout='wide', initial_sidebar_state='expanded')
@@ -87,6 +91,8 @@ DB='smartstudy_users.db'
 def init_db():
     with sqlite3.connect(DB) as c:
         c.execute('CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY, full_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL)')
+        c.execute("CREATE TABLE IF NOT EXISTS study_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, session_date TEXT NOT NULL, minutes INTEGER NOT NULL, subject TEXT NOT NULL DEFAULT 'General')")
+        c.execute('CREATE TABLE IF NOT EXISTS quiz_results(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, topic TEXT NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, result_date TEXT NOT NULL)')
 def digest(p,s):return hashlib.pbkdf2_hmac('sha256',p.encode(),bytes.fromhex(s),180000).hex()
 def signup(n,u,p):
     salt=secrets.token_hex(16)
@@ -98,7 +104,7 @@ def login(u,p):
     with sqlite3.connect(DB) as c:r=c.execute('SELECT salt,password_hash,full_name FROM users WHERE username=?',(u.lower().strip(),)).fetchone()
     return r if r and secrets.compare_digest(digest(p,r[0]),r[1]) else None
 init_db()
-for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'floating_chat':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[]}.items():
+for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'floating_chat':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[],'study_sessions':[]}.items():
     if k not in st.session_state:st.session_state[k]=v
 # Keep the selected appearance separate from the Settings radio widget.
 # Streamlit cleans up widget state when its page is not rendered, so the
@@ -241,7 +247,114 @@ def topic_controls(key='topic'):
     with b:l=st.selectbox('Difficulty',['Easy','Medium','Hard'],key=key+'_level')
     st.session_state.last_topic=t
     return t,l
-def demo_summary(topic):return f'## {topic}\n\n**Overview:** {topic} is best understood by starting with its definition, identifying its key parts, and seeing how those parts connect.\n\n### Key points\n- Learn the core definition and purpose.\n- Identify the important terms and principles.\n- Understand the process in logical steps.\n- Study one clear example or application.\n- Test recall and review mistakes.\n\n*Use your course textbook to verify subject-specific details.*'
+def save_study_session(username, minutes, subject):
+    with sqlite3.connect(DB) as c:
+        c.execute('INSERT INTO study_sessions(username,session_date,minutes,subject) VALUES(?,?,?,?)',
+                  (username, date.today().isoformat(), int(minutes), subject.strip() or 'General'))
+
+def save_quiz_result(username, item):
+    with sqlite3.connect(DB) as c:
+        c.execute('INSERT INTO quiz_results(username,topic,score,total,result_date) VALUES(?,?,?,?,?)',
+                  (username, item.get('topic','Quiz'), int(item['score']), int(item['total']), item.get('date',date.today().isoformat())))
+
+def load_progress(username):
+    with sqlite3.connect(DB) as c:
+        study=c.execute('SELECT session_date,minutes,subject FROM study_sessions WHERE username=? ORDER BY session_date', (username,)).fetchall()
+        quizzes=c.execute('SELECT topic,score,total,result_date FROM quiz_results WHERE username=? ORDER BY result_date', (username,)).fetchall()
+    return study, quizzes
+
+def search_commons_images(query, limit=8):
+    """Search Wikimedia Commons for reusable educational reference images."""
+    params = {
+        "action": "query", "format": "json", "generator": "search",
+        "gsrsearch": f"{query} filetype:bitmap", "gsrnamespace": 6,
+        "gsrlimit": limit, "prop": "imageinfo", "iiprop": "url|extmetadata",
+        "iiurlwidth": 700,
+    }
+    url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
+    request = urllib.request.Request(url, headers={"User-Agent": "SmartStudyAI/1.0 (educational image search)"})
+    with urllib.request.urlopen(request, timeout=18) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    pages = payload.get("query", {}).get("pages", {})
+    results = []
+    for item in pages.values():
+        info = (item.get("imageinfo") or [{}])[0]
+        meta = info.get("extmetadata", {})
+        image_url = info.get("thumburl") or info.get("url")
+        if not image_url:
+            continue
+        def plain(key, default="Not specified"):
+            value = meta.get(key, {}).get("value", default)
+            return re.sub(r"<[^>]+>", "", str(value)).strip() or default
+        results.append({
+            "title": item.get("title", "Educational image").replace("File:", ""),
+            "image": image_url,
+            "page": info.get("descriptionurl", "https://commons.wikimedia.org/"),
+            "artist": plain("Artist", "Author not listed"),
+            "license": plain("LicenseShortName", "Check source page"),
+        })
+    return results
+
+def render_topic_diagram(markdown_text, title, style='Mind map'):
+    """Turn a nested AI outline into a downloadable NetworkX diagram."""
+    lines=[ln.rstrip() for ln in (markdown_text or '').splitlines() if ln.strip()]
+    root=title.strip() or 'Main topic'
+    graph=nx.DiGraph(); graph.add_node(0,label=root,depth=0)
+    stack=[(0,-1)]; next_id=1
+    for raw in lines:
+        stripped=raw.strip()
+        if stripped.startswith('#'):
+            candidate=stripped.lstrip('#').strip()
+            if candidate and len(candidate)<90: root=candidate
+            continue
+        match=re.match(r'^(\s*)(?:[-*+]\s+|\d+[.)]\s+)(.+)$',raw)
+        if not match:
+            continue
+        indent=len(match.group(1).replace('\t','    ')); label=match.group(2).strip()
+        label=re.sub(r'\*\*|__|`','',label)
+        if not label: continue
+        depth=max(1, indent//2+1)
+        while len(stack)>1 and stack[-1][1]>=depth: stack.pop()
+        parent=stack[-1][0]
+        graph.add_node(next_id,label=label[:58],depth=depth)
+        graph.add_edge(parent,next_id);stack.append((next_id,depth));next_id+=1
+    graph.nodes[0]['label']=root[:58]
+    if graph.number_of_nodes()==1:
+        for idx,label in enumerate(['Definition','Key concepts','Examples','Applications','Revision'],1):
+            graph.add_node(idx,label=label,depth=1);graph.add_edge(0,idx)
+    fig,ax=plt.subplots(figsize=(12, max(6, min(10, graph.number_of_nodes()*.34))))
+    fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+    ax.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+    if style=='Flowchart':
+        # Arrange the outline as a readable top-to-bottom process.
+        pos=nx.multipartite_layout(graph,subset_key='depth',align='vertical',scale=2)
+        nx.draw_networkx_edges(graph,pos,ax=ax,edge_color='#8B5CF6',width=1.8,arrows=True,arrowsize=17,node_size=2600)
+        for depth in sorted({d['depth'] for _,d in graph.nodes(data=True)}):
+            nodes=[n for n,d in graph.nodes(data=True) if d['depth']==depth]
+            nx.draw_networkx_nodes(graph,pos,nodelist=nodes,node_shape='s',node_color='#DDD6FE' if depth else '#7C3AED',edgecolors='#8B5CF6',linewidths=1.5,node_size=2600,ax=ax)
+    else:
+        pos=nx.spring_layout(graph,seed=17,k=1.25,iterations=120)
+        nx.draw_networkx_edges(graph,pos,ax=ax,edge_color='#A78BFA',width=1.5,arrows=True,arrowsize=15,alpha=.9)
+        for depth in sorted({d['depth'] for _,d in graph.nodes(data=True)}):
+            nodes=[n for n,d in graph.nodes(data=True) if d['depth']==depth]
+            nx.draw_networkx_nodes(graph,pos,nodelist=nodes,node_color=('#7C3AED' if depth==0 else '#C4B5FD' if depth==1 else '#EDE9FE'),edgecolors='#8B5CF6',linewidths=1.4,node_size=2400 if depth==0 else 1850,ax=ax)
+    labels={n:d['label'] for n,d in graph.nodes(data=True)}
+    text_color='#FFFFFF' if st.session_state.theme=='Dark' else '#312E81'
+    if style=='Flowchart': text_color='#312E81'
+    nx.draw_networkx_labels(graph,pos,labels=labels,font_size=8,font_weight='bold',font_color=text_color,ax=ax)
+    ax.set_title(title,fontsize=16,fontweight='bold',color=('#1E1B4B' if st.session_state.theme=='Light' else '#FFFFFF'),pad=18)
+    ax.axis('off');fig.tight_layout()
+    output=BytesIO();fig.savefig(output,format='png',dpi=190,bbox_inches='tight',facecolor=fig.get_facecolor());plt.close(fig);output.seek(0)
+    return output
+
+def chart_style(ax):
+    light=st.session_state.theme=='Light'
+    ax.set_facecolor('#FFFFFF' if light else '#211D45')
+    ax.tick_params(colors='#475569' if light else '#CBD5E1',labelsize=8)
+    for spine in ax.spines.values(): spine.set_color('#DDD6FE' if light else '#514B79')
+    ax.grid(axis='y',alpha=.2)
+
+def demo_summary(topic):return f'## {topic}\n\n**Overview:** {topic} is best understood by starting with its definition, identifying its key parts, and seeing how those parts connect.\n\n### Key points\n- Learn the core definition and purpose.\n- Identify the important terms and principles.\n- Understand the process in logical steps.\n- Study one clear example or application.\n- Test recall and review mistakes.\n\n*Use your course textbook to verify subject-specific details.*' 
 def gen_text(topic,level,kind,extra=''):
     prompt=f'Create high-quality university study material. Topic: {topic}. Level: {level}. Task: {kind}. Requirements: structured headings, clear explanations, examples where useful, key terms, and a short self-check. {extra} Avoid fabricated citations.'
     return ai_or_demo(prompt,demo_summary(topic))
@@ -340,11 +453,13 @@ if page=='Dashboard':
                 st.rerun()
 
     st.markdown('### Your activity')
+    dashboard_study,dashboard_quizzes=load_progress(st.session_state.username)
+    dashboard_minutes=sum(int(row[1]) for row in dashboard_study)
     m1,m2,m3=st.columns(3)
-    m1.metric('Focus time',f"{st.session_state.study_minutes} min")
-    m2.metric('Quiz attempts',len(st.session_state.quiz_history))
+    m1.metric('Focus time',f"{dashboard_minutes} min")
+    m2.metric('Quiz attempts',len(dashboard_quizzes))
     m3.metric('Assignments',len(st.session_state.assignments))
-    if not st.session_state.study_minutes and not st.session_state.quiz_history and not st.session_state.assignments:
+    if not dashboard_minutes and not dashboard_quizzes and not st.session_state.assignments:
         st.caption('Your dashboard starts at zero. Your real activity will appear here as you use the app.')
 
     st.markdown('### Assignments')
@@ -384,7 +499,9 @@ elif page=='Student Profile':
         st.text_input('Full name',value=st.session_state.full_name,disabled=True);st.text_input('Username',value=st.session_state.username,disabled=True)
         st.info('Your account is stored in the app database. Passwords are stored as salted PBKDF2 hashes.')
     st.markdown('### Learning snapshot')
-    x,y,z=st.columns(3);x.metric('Activities',st.session_state.activities);y.metric('Quiz attempts',len(st.session_state.quiz_history));z.metric('Focus minutes',st.session_state.study_minutes)
+    profile_study,profile_quizzes=load_progress(st.session_state.username)
+    profile_minutes=sum(int(row[1]) for row in profile_study)
+    x,y,z=st.columns(3);x.metric('Activities',st.session_state.activities);y.metric('Quiz attempts',len(profile_quizzes));z.metric('Focus minutes',profile_minutes)
 
 # -------------------- AI Study Assistant --------------------
 elif page=='AI Study Assistant':
@@ -424,6 +541,36 @@ elif page=='AI Study Assistant':
             st.session_state.chat_history.append(('assistant',fallback))
         st.rerun()
     st.caption('SmartStudy AI · Powered by Groq when the API connection is active.')
+
+    # Picture search is also available directly inside the AI Study Assistant.
+    st.markdown('---')
+    st.markdown('### 🖼️ Visual help — find educational pictures')
+    st.caption('Search for real educational images related to the question you are studying. Images come from Wikimedia Commons; open each source to check its licence.')
+    assistant_image_query = st.text_input(
+        'What would you like to see?',
+        key='assistant_commons_image_query',
+        placeholder='e.g. mitosis stages, human heart, binary search tree'
+    )
+    if st.button('🔎 Find pictures', key='assistant_search_pictures', use_container_width=True):
+        if not assistant_image_query.strip():
+            st.warning('Enter a topic or picture description first.')
+        else:
+            try:
+                with st.spinner('Finding educational pictures…'):
+                    st.session_state.assistant_commons_images = search_commons_images(assistant_image_query.strip())
+                    st.session_state.assistant_commons_term = assistant_image_query.strip()
+                if not st.session_state.assistant_commons_images:
+                    st.info('No matching images were found. Try a shorter or more specific search phrase.')
+            except Exception as e:
+                st.warning('Picture search is temporarily unavailable. Please try again. Details: ' + str(e)[:180])
+    if st.session_state.get('assistant_commons_images'):
+        st.caption('Picture results for: ' + st.session_state.get('assistant_commons_term', ''))
+        assistant_image_cols = st.columns(2)
+        for idx, item in enumerate(st.session_state.assistant_commons_images):
+            with assistant_image_cols[idx % 2]:
+                st.image(item['image'], use_container_width=True, caption=item['title'])
+                st.caption('Author: ' + item['artist'] + ' · Licence: ' + item['license'])
+                st.markdown('[Open image source and licence](' + item['page'] + ')')
 
 # -------------------- AI notes generator --------------------
 elif page=='AI Notes Generator':
@@ -539,6 +686,7 @@ elif page=='Quiz Checker':
     page_header('Quiz Checker','Check your multiple-choice answers against an answer key and see your score.','✅')
     st.markdown('Paste answers in a simple format such as **1:A, 2:C, 3:B**.')
     with st.form('quiz_checker_form'):
+        quiz_topic=st.text_input('Subject / quiz topic',placeholder='e.g. Biology - Cell Structure')
         answer_key=st.text_area('Correct answer key',placeholder='1:A, 2:C, 3:B',height=90)
         student_answers=st.text_area('Your answers',placeholder='1:B, 2:C, 3:B',height=90)
         check=st.form_submit_button('Check my answers',use_container_width=True)
@@ -562,7 +710,9 @@ elif page=='Quiz Checker':
                 if q not in submitted:st.markdown(f'- **Q{q}:** Not answered · Correct answer: **{correct[q]}**')
                 elif correct[q]==submitted[q]:st.markdown(f'- **Q{q}:** <span style="color:#34D399">Correct</span> · {submitted[q]}',unsafe_allow_html=True)
                 else:st.markdown(f'- **Q{q}:** Incorrect · Your answer: **{submitted[q]}** · Correct: **{correct[q]}**')
-            st.session_state.quiz_history.append({'topic':'Answer check','score':score,'total':len(correct),'date':date.today().isoformat()})
+            quiz_item={'topic':quiz_topic.strip() or 'Answer check','score':score,'total':len(correct),'date':date.today().isoformat()}
+            st.session_state.quiz_history.append(quiz_item)
+            save_quiz_result(st.session_state.username,quiz_item)
             record_activity()
 
 # -------------------- Flashcards --------------------
@@ -583,14 +733,53 @@ elif page=='Smart Flashcards':
 
 # -------------------- Mind maps --------------------
 elif page=='AI Mind Maps':
-    page_header('AI Mind Maps','Break a complex topic into a clear hierarchy of main ideas, branches, and subtopics.','🗺️')
+    page_header('AI Mind Maps & Diagrams','Create visual mind maps, concept maps and step-by-step flowcharts from any study topic.','🗺️')
     topic,level=topic_controls('mind_topic')
-    if st.button('Generate mind map',use_container_width=True):
+    diagram_style=st.selectbox('Visual style',['Mind map','Flowchart','Concept map'],key='diagram_style')
+    if st.button('Generate visual diagram',use_container_width=True):
         if not topic.strip():st.warning('Enter a topic first.')
         else:
-            out,demo=ai_or_demo(f'Create a hierarchical mind map for {topic}, level {level}. Use a central topic, 4-6 main branches, and subtopics beneath each. Output a clean nested Markdown outline, not Mermaid.','## '+topic+'\n- Definition and purpose\n  - Key terms\n  - Main principles\n- Components\n  - Structure\n  - Functions\n- Process\n  - Stages\n  - Inputs and outputs\n- Applications\n  - Real-world examples\n- Revision\n  - Common mistakes\n  - Practice questions')
-            st.session_state.mind_output=out;st.session_state.mind_demo=demo;record_activity()
-    if st.session_state.get('mind_output'):status(st.session_state.mind_demo);st.markdown(st.session_state.mind_output)
+            prompt=f'Create a university-level {diagram_style.lower()} outline about {topic}, difficulty {level}. Return a clean nested Markdown outline only. Use one top-level heading, 4-6 main branches, and 1-3 short subpoints under each. For a flowchart, order the steps from beginning to end. Keep labels concise and factually accurate.'
+            fallback='## '+topic+'\n- Definition and purpose\n  - Key terms\n  - Main principles\n- Components\n  - Structure\n  - Functions\n- Process\n  - Stages\n  - Inputs and outputs\n- Applications\n  - Real-world examples\n- Revision\n  - Common mistakes\n  - Practice questions'
+            out,demo=ai_or_demo(prompt,fallback)
+            st.session_state.mind_output=out;st.session_state.mind_demo=demo;st.session_state.mind_title=topic;st.session_state.mind_style='Flowchart' if diagram_style=='Flowchart' else 'Mind map';record_activity()
+    if st.session_state.get('mind_output'):
+        status(st.session_state.mind_demo)
+        st.markdown('### Diagram outline')
+        st.markdown(st.session_state.mind_output)
+        try:
+            diagram=render_topic_diagram(st.session_state.mind_output,st.session_state.get('mind_title',topic or 'Study topic'),st.session_state.get('mind_style','Mind map'))
+            st.markdown('### Visual diagram')
+            st.image(diagram,use_container_width=True)
+            st.download_button('⬇️ Download diagram as PNG',data=diagram.getvalue(),file_name='smartstudy_diagram.png',mime='image/png',use_container_width=True)
+        except Exception as e:
+            st.info('The text outline is ready, but the diagram renderer could not display this result. '+str(e)[:160])
+
+
+    st.markdown('---')
+    st.markdown('### 🖼️ Find educational pictures')
+    st.caption('Search Wikimedia Commons for real educational images. Results include a source page and licence information; check the source before reusing an image.')
+    image_query = st.text_input('What picture do you need?', key='commons_image_query', placeholder='e.g. human heart anatomy, photosynthesis, solar system')
+    if st.button('🔎 Search educational pictures', key='search_educational_pictures', use_container_width=True):
+        if not image_query.strip():
+            st.warning('Enter a topic or picture description first.')
+        else:
+            try:
+                with st.spinner('Finding educational pictures…'):
+                    st.session_state.commons_images = search_commons_images(image_query.strip())
+                    st.session_state.commons_image_term = image_query.strip()
+                if not st.session_state.commons_images:
+                    st.info('No matching images were found. Try a shorter or more specific search phrase.')
+            except Exception as e:
+                st.warning('Picture search is temporarily unavailable. Please try again. Details: ' + str(e)[:180])
+    if st.session_state.get('commons_images'):
+        st.caption('Search results for: ' + st.session_state.get('commons_image_term', ''))
+        image_cols = st.columns(2)
+        for idx, item in enumerate(st.session_state.commons_images):
+            with image_cols[idx % 2]:
+                st.image(item['image'], use_container_width=True, caption=item['title'])
+                st.caption('Author: ' + item['artist'] + ' · Licence: ' + item['license'])
+                st.markdown('[Open image source and licence](' + item['page'] + ')')
 
 # -------------------- Planner --------------------
 elif page=='Study Planner':
@@ -606,9 +795,14 @@ elif page=='Study Planner':
 # -------------------- Focus --------------------
 elif page=='Focus Mode':
     page_header('Focus Mode','Choose a focus block, minimise distractions, and record completed study time.','⏱️')
+    focus_subject=st.text_input('Study subject (for your progress charts)',placeholder='e.g. Biology, Mathematics, Computer Science')
     minutes=st.select_slider('Focus session length',options=[15,20,25,30,45,60],value=25,format_func=lambda x:f'{x} minutes')
     st.markdown(f'<div class="glass" style="text-align:center"><div class="eyebrow">FOCUS BLOCK</div><div style="font-size:4rem;font-weight:800;color:#22D3EE">{minutes}:00</div><p>Keep this page open while you work. Use your device timer; then record the completed session.</p></div>',unsafe_allow_html=True)
-    if st.button('Record completed focus session',use_container_width=True):st.session_state.study_minutes+=minutes;record_activity();st.success(f'{minutes} minutes added to your study record.')
+    if st.button('Record completed focus session',use_container_width=True):
+        st.session_state.study_minutes+=minutes
+        st.session_state.study_sessions.append({'date':date.today().isoformat(),'minutes':minutes,'subject':focus_subject.strip() or 'General'})
+        save_study_session(st.session_state.username,minutes,focus_subject.strip() or 'General')
+        record_activity();st.success(f'{minutes} minutes added to your study record.')
     st.caption('This records completed sessions; it is not a background countdown timer.')
 
 # -------------------- Videos --------------------
@@ -623,15 +817,71 @@ elif page=='Video Recommendations':
 
 # -------------------- Analytics --------------------
 elif page=='My Performance & Analytics':
-    page_header('My Performance & Analytics','Review your recorded quizzes, study activities, and focus time.','📊')
-    scores=st.session_state.quiz_history
-    a,b,c,d=st.columns(4);a.metric('Study streak',f'{streak()} days');b.metric('Activities',st.session_state.activities);c.metric('Quiz attempts',len(scores));d.metric('Focus time',f"{st.session_state.study_minutes} min")
-    if scores:
-        st.markdown('### Quiz history')
-        for item in reversed(scores[-15:]):st.markdown(f"- **{item['topic']}** — {item['score']}/{item['total']} ({round(item['score']/item['total']*100)}%) · {item['date']}")
-        avg=sum(x['score']/x['total'] for x in scores)/len(scores);st.progress(avg);st.caption(f'Average quiz performance: {round(avg*100)}%')
-    else:st.info('Your quiz history will appear here after you complete a quiz.')
-    st.caption('Current analytics are tracked for this active app session. They reset when the session is cleared.')
+    page_header('My Progress','Explore your real study time, quiz results, consistency and assignment completion.','📊')
+    study_rows,quiz_rows=load_progress(st.session_state.username)
+    today=date.today();last7=[(today-timedelta(days=i)).isoformat() for i in range(6,-1,-1)]
+    daily_minutes={d:0 for d in last7}
+    for day_value,mins,subject_value in study_rows:
+        if day_value in daily_minutes:daily_minutes[day_value]+=mins
+    total_minutes=sum(int(r[1]) for r in study_rows)
+    total_quizzes=len(quiz_rows)
+    avg_score=(sum((r[1]/r[2]) for r in quiz_rows if r[2]) / max(1,len([r for r in quiz_rows if r[2]]))) if quiz_rows else 0
+    assignments=st.session_state.assignments
+    done_count=sum(1 for a in assignments if a.get('done'))
+    a,b,c,d=st.columns(4)
+    a.metric('Study streak',f'{streak()} days');b.metric('Recorded study time',f'{total_minutes//60}h {total_minutes%60}m');c.metric('Quiz attempts',total_quizzes);d.metric('Average quiz score',f'{avg_score*100:.0f}%' if quiz_rows else '—')
+
+    st.markdown('### Weekly study activity')
+    if any(daily_minutes.values()):
+        fig,ax=plt.subplots(figsize=(10,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+        ax.bar([datetime.strptime(x,'%Y-%m-%d').strftime('%a') for x in last7],[daily_minutes[x] for x in last7],color='#8B5CF6',width=.62)
+        ax.set_ylabel('Minutes studied',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
+    else:st.info('No focus sessions recorded yet. Use Focus Mode and record a completed session to start this graph.')
+
+    left,right=st.columns(2)
+    with left:
+        st.markdown('### Quiz performance over time')
+        if quiz_rows:
+            dates=[r[3] for r in quiz_rows];values=[(r[1]/r[2])*100 for r in quiz_rows if r[2]]
+            labels=[datetime.strptime(x,'%Y-%m-%d').strftime('%d %b') if re.fullmatch(r'\d{4}-\d{2}-\d{2}',x) else x for x in dates[:len(values)]]
+            fig,ax=plt.subplots(figsize=(6,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+            ax.plot(labels,values,marker='o',linewidth=2.5,color='#8B5CF6');ax.set_ylim(0,100);ax.set_ylabel('Score (%)',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
+        else:st.caption('Quiz score trends will appear after you use Quiz Checker.')
+    with right:
+        st.markdown('### Assignment completion')
+        if assignments:
+            fig,ax=plt.subplots(figsize=(6,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+            ax.bar(['Completed','Pending'],[done_count,len(assignments)-done_count],color=['#10B981','#F59E0B'],width=.55)
+            ax.set_ylabel('Assignments',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
+            st.caption(f'{done_count} of {len(assignments)} assignments completed in this session.')
+        else:st.caption('Add assignments on the Dashboard to see completion progress.')
+
+    st.markdown('### Subject-wise study time')
+    subject_totals=defaultdict(int)
+    for _,mins,subject_value in study_rows:subject_totals[subject_value]+=int(mins)
+    if subject_totals:
+        ordered=sorted(subject_totals.items(),key=lambda x:x[1],reverse=True)[:8]
+        fig,ax=plt.subplots(figsize=(9,3.4));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+        ax.barh([x[0] for x in ordered][::-1],[x[1] for x in ordered][::-1],color='#06B6D4');ax.set_xlabel('Minutes studied',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
+    else:st.caption('Enter a subject when recording focus sessions to compare study time by subject.')
+
+    st.markdown('### Subject-wise quiz performance')
+    quiz_subjects=defaultdict(list)
+    for topic_value,score_value,total_value,date_value in quiz_rows:
+        if total_value and topic_value!='Answer check':quiz_subjects[topic_value].append((score_value/total_value)*100)
+    if quiz_subjects:
+        subject_scores=sorted(((name,sum(vals)/len(vals)) for name,vals in quiz_subjects.items()),key=lambda x:x[1],reverse=True)[:8]
+        fig,ax=plt.subplots(figsize=(9,3.4));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
+        ax.barh([x[0] for x in subject_scores][::-1],[x[1] for x in subject_scores][::-1],color='#A78BFA')
+        ax.set_xlim(0,100);ax.set_xlabel('Average score (%)',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
+    else:st.caption('Enter a subject or topic when checking a quiz to build this comparison.')
+
+    with st.expander('View recorded quiz results'):
+        if quiz_rows:
+            for topic_value,score_value,total_value,date_value in reversed(quiz_rows[-30:]):
+                st.write(f'**{topic_value}** — {score_value}/{total_value} ({round(score_value/total_value*100)}%) · {date_value}')
+        else:st.caption('No quiz results recorded yet.')
+    st.caption('Study sessions and quiz results are saved in this app’s local SQLite database. Assignment status is tracked for the active session. On Streamlit Cloud, local database files may reset after a rebuild or restart; durable cloud backup would require an external database.')
 
 # -------------------- Settings --------------------
 elif page=='Settings':
