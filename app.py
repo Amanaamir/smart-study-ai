@@ -12,10 +12,10 @@ st.set_page_config(page_title='SmartStudy AI', page_icon='🎓', layout='wide', 
 # -------------------- Visual system --------------------
 st.markdown(r'''<style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
-:root{color-scheme:dark}.stApp{background:radial-gradient(ellipse at 72% 8%,#17275B 0%,transparent 42%),linear-gradient(115deg,#090D25 0%,#101735 52%,#071426 100%);color:#fff;font-family:'DM Sans',sans-serif}
+:root{color-scheme:dark}.stApp{background:linear-gradient(135deg,#070B1C 0%,#101B3D 58%,#071426 100%);color:#fff;font-family:'DM Sans',sans-serif}
 .block-container{max-width:1440px;padding-top:1.25rem;padding-bottom:3rem}h1,h2,h3{font-family:'Space Grotesk',sans-serif!important;color:#fff!important}
 p,li,label,.stMarkdown{color:#CBD5E1}.stCaption{color:#AEBBD0}[data-testid="stHeader"]{background:transparent}
-[data-testid="stSidebar"]{background:linear-gradient(180deg,#090D25 0%,#0C1230 100%);border-right:1px solid #7C8BC533}[data-testid="stSidebar"]>div{padding-top:1.2rem}
+[data-testid="stSidebar"]{background:#0B1430;border-right:1px solid #ffffff20}[data-testid="stSidebar"]>div{padding-top:1.2rem}
 .brand{font:700 1.35rem 'Space Grotesk';color:#fff}.brand span{color:#22D3EE}.profile-chip{background:#ffffff10;border:1px solid #ffffff20;border-radius:15px;padding:12px;margin:14px 0}
 .sidebar-label{font-size:.68rem;letter-spacing:1.8px;font-weight:800;color:#9CA3AF;margin:1rem 0 .45rem}
 [data-testid="stSidebar"] .stButton>button{width:100%;text-align:left;justify-content:flex-start;border-radius:15px!important;min-height:2.7rem;background:transparent!important;border:1px solid transparent!important;color:#E5E7EB!important;font-weight:650!important;transition:all .25s ease;position:relative;overflow:hidden}
@@ -27,7 +27,7 @@ p,li,label,.stMarkdown{color:#CBD5E1}.stCaption{color:#AEBBD0}[data-testid="stHe
 .stTextInput input,.stTextArea textarea{border-radius:12px!important;background:#0D1733!important;color:white!important;border:1px solid #ffffff28!important}
 div[data-baseweb="select"]>div{background:#0D1733;border-color:#ffffff30;border-radius:12px} [data-testid="stRadio"] label{color:#E5E7EB}[data-testid="stRadio"] div[role="radiogroup"] label{border-radius:999px;transition:all .2s ease}[data-testid="stRadio"] div[role="radiogroup"] label:hover{background:#ffffff14;box-shadow:0 0 0 1px #38BDF855}
 [data-testid="stExpander"]{background:#ffffff0b;border:1px solid #ffffff20;border-radius:15px}
-.glass{background:linear-gradient(108deg,#5031D8 0%,#2868E8 55%,#27AFCB 100%);border:1px solid #91A9FF55;border-radius:20px;padding:1.25rem 1.4rem;box-shadow:0 15px 45px #09051f66;position:relative;overflow:hidden}.glass h1,.glass h2,.glass h3,.glass p,.glass span{color:#fff!important}
+.glass{background:linear-gradient(120deg,#1D4ED8aa,#2563EB88,#06B6D455);border:1px solid #ffffff2a;border-radius:20px;padding:1.25rem 1.4rem;box-shadow:0 15px 45px #09051f55}
 .panel{background:#FFFFFF14;border:1px solid #FFFFFF20;border-radius:18px;padding:1.1rem 1.2rem;box-shadow:0 12px 34px #07051b35;transition:all .3s ease}.panel:hover{border-color:#38BDF888;box-shadow:0 12px 34px #22D3EE18}
 .tool-tile{background:#FFFFFF12;border:1px solid #FFFFFF20;border-radius:17px;padding:1rem;min-height:132px;transition:all .3s ease}.tool-tile:hover{transform:translateY(-4px);border-color:#22D3EE;box-shadow:0 12px 30px #22D3EE22}
 .eyebrow{font-size:.72rem;letter-spacing:1.8px;color:#22D3EE;font-weight:800}.muted{color:#CBD5E1}.successbox{background:#064E3B55;border:1px solid #34D39977;border-radius:13px;padding:12px}.warnbox{background:#78350F55;border:1px solid #FBBF2477;border-radius:13px;padding:12px}
@@ -143,135 +143,86 @@ if st.session_state.get('assignments') == _example_assignments:
 if st.session_state.theme=='Light':
     st.markdown(r'''<style>
     :root{color-scheme:light!important}
-    .stApp{background:#F8FAFC!important;color:#172B3A!important}
-    h1,h2,h3,h4,h5,h6{color:#102033!important}
-    p,li,label,.stMarkdown,[data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"]{color:#334B5C!important}
+    .stApp{background:linear-gradient(135deg,#F8FAFC 0%,#F3E8FF 58%,#EDE9FE 100%)!important;color:#1E293B!important}
+    h1,h2,h3,h4,h5,h6{color:#1E1B4B!important}
+    p,li,label,.stMarkdown,[data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"]{color:#334155!important}
     [data-testid="stCaptionContainer"] p,.stCaption{color:#64748B!important}
-    .panel,.tool-tile{background:#FFFFFF!important;border-color:#DCE6EF!important;box-shadow:0 8px 24px #18324A0D!important}
-    .glass{background:linear-gradient(110deg,#DDF3FA 0%,#DCEEFF 55%,#D7F0FA 100%)!important;border:1px solid #D3E7F2!important}
-    .eyebrow{color:#24647A!important}.muted{color:#526777!important}
-    .profile-chip{background:#FFFFFF!important;border-color:#DCE6EF!important;color:#172B3A!important}
-    [data-testid="stSidebar"]{background:#EEF3F8!important;border-right:1px solid #DCE5EE!important}
-    [data-testid="stSidebar"] :is(p,span,label,div){color:#263D4D}
-    [data-testid="stSidebar"] .stButton>button{background:#FFFFFF!important;color:#263D4D!important;border-color:#DCE5EE!important}
-    [data-testid="stSidebar"] .stButton>button[kind="primary"]{background:linear-gradient(105deg,#2878F0,#25B8D5)!important;color:#fff!important}
-    .stTextInput input,.stTextArea textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea{background:#fff!important;color:#172B3A!important;border-color:#CFE0EA!important}
-    div[data-baseweb="select"]>div{background:#fff!important;border-color:#CFE0EA!important}
+    .panel,.tool-tile{background:#FFFFFFE8!important;border-color:#C4B5FD!important;box-shadow:0 12px 32px #4C1D950D!important}
+    .glass{background:linear-gradient(120deg,#C7D2FE,#E9D5FF,#CFFAFE)!important;border-color:#A78BFA!important}
+    .eyebrow{color:#4338CA!important}.muted{color:#475569!important}
+    .profile-chip{background:#fff!important;border-color:#DDD6FE!important;color:#312E81!important}
+    [data-testid="stSidebar"]{background:#F5F3FF!important;border-right:1px solid #DDD6FE!important}
+    [data-testid="stSidebar"] :is(p,span,label,div){color:#312E81}
+    [data-testid="stSidebar"] .stButton>button{background:#FFFFFF!important;color:#312E81!important;border-color:#DDD6FE!important}
+    [data-testid="stSidebar"] .stButton>button[kind="primary"]{background:linear-gradient(105deg,#7C3AED,#C026D3)!important;color:#fff!important}
+    .stTextInput input,.stTextArea textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea{background:#fff!important;color:#1E293B!important;border-color:#C4B5FD!important}
+    div[data-baseweb="select"]>div{background:#fff!important;border-color:#C4B5FD!important}
     div[data-baseweb="select"] span,div[data-baseweb="select"] input{color:#1E293B!important}
-    [data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stMultiSelect"] label{color:#334B5C!important}
-    [data-testid="stExpander"]{background:#FFFFFF!important;border:1px solid #DCE5EE!important}
-    [data-testid="stExpander"] summary,[data-testid="stExpander"] summary p{color:#263D4D!important}
-    [data-testid="stMetric"]{background:#FFFFFF;border:1px solid #DCE5EE;border-radius:14px;padding:10px}
+    [data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stMultiSelect"] label{color:#334155!important}
+    [data-testid="stExpander"]{background:#FFFFFFD9!important;border:1px solid #DDD6FE!important}
+    [data-testid="stExpander"] summary,[data-testid="stExpander"] summary p{color:#312E81!important}
+    [data-testid="stMetric"]{background:#FFFFFFB8;border:1px solid #DDD6FE;border-radius:14px;padding:10px}
     [data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:#1E293B!important}
     [data-testid="stDataFrame"],[data-testid="stTable"]{background:#fff!important;color:#1E293B!important}
-    [data-testid="stPlotlyChart"] text,[data-testid="stVegaLiteChart"] text,[data-testid="stArrowVegaLiteChart"] text{fill:#334155!important;color:#334B5C!important}
+    [data-testid="stPlotlyChart"] text,[data-testid="stVegaLiteChart"] text,[data-testid="stArrowVegaLiteChart"] text{fill:#334155!important;color:#334155!important}
     [data-testid="stCodeBlock"]{background:#F1F5F9!important;color:#1E293B!important}
     [data-testid="stAlert"] p{color:inherit!important}
-    .footer{color:#64748B!important;border-color:#DCE5EE!important}
+    .footer{color:#64748B!important;border-color:#DDD6FE!important}
     div[data-testid="stPopover"] button{color:#fff!important}
 
     /* Complete light palette: override Streamlit and BaseWeb dark surfaces */
-    :root{color-scheme:light!important;--ss-ink:#102033;--ss-text:#334B5C;--ss-muted:#647887;--ss-border:#DCE5EE;--ss-surface:#FFFFFF;--ss-soft:#EEF3F8}
-    html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"],.main,.block-container{color:#334B5C!important}
+    :root{color-scheme:light!important;--ss-ink:#1E1B4B;--ss-text:#334155;--ss-muted:#64748B;--ss-border:#DDD6FE;--ss-surface:#FFFFFF;--ss-soft:#F5F3FF}
+    html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"],.main,.block-container{color:#334155!important}
     [data-testid="stHeader"],[data-testid="stToolbar"]{background:rgba(248,250,252,.88)!important}
-    [data-testid="stSidebar"]>div{background:#EEF3F8!important}
-    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"], [data-testid="stSidebar"] .stCaption{color:#526777!important}
-    [data-testid="stSidebar"] .sidebar-label{color:#718391!important}
-    [data-testid="stSidebar"] .brand{color:#102033!important}
-    [data-testid="stSidebar"] .profile-chip span{color:#647887!important}
-    [data-testid="stSidebar"] .stButton>button:not([kind="primary"]){background:#FFFFFF!important;color:#263D4D!important;border:1px solid #DCE5EE!important}
-    [data-testid="stSidebar"] .stButton>button:hover{background:#E2F2FA!important;color:#155E75!important;border-color:#B8DCEB!important}
-    .stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{background:linear-gradient(110deg,#2878F0,#25B8D5)!important;color:#fff!important;border:1px solid #4CA9D2!important}
-    .stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{background:linear-gradient(110deg,#2369D8,#159EBB)!important;box-shadow:0 8px 22px #168CB522!important}
-    input,textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea,[data-baseweb="select"] input{background:#FFFFFF!important;color:#1E293B!important;border-color:#CFE0EA!important;caret-color:#2878F0!important}
+    [data-testid="stSidebar"]>div{background:#F5F3FF!important}
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"], [data-testid="stSidebar"] .stCaption{color:#475569!important}
+    [data-testid="stSidebar"] .sidebar-label{color:#64748B!important}
+    [data-testid="stSidebar"] .brand{color:#1E1B4B!important}
+    [data-testid="stSidebar"] .profile-chip span{color:#64748B!important}
+    [data-testid="stSidebar"] .stButton>button:not([kind="primary"]){background:#FFFFFF!important;color:#312E81!important;border:1px solid #DDD6FE!important}
+    [data-testid="stSidebar"] .stButton>button:hover{background:#EDE9FE!important;color:#4C1D95!important;border-color:#C4B5FD!important}
+    .stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{background:linear-gradient(110deg,#6D28D9,#9333EA)!important;color:#fff!important;border:1px solid #7C3AED!important}
+    .stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{background:linear-gradient(110deg,#5B21B6,#7E22CE)!important;box-shadow:0 8px 22px #6D28D922!important}
+    input,textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea,[data-baseweb="select"] input{background:#FFFFFF!important;color:#1E293B!important;border-color:#C4B5FD!important;caret-color:#6D28D9!important}
     input::placeholder,textarea::placeholder{color:#94A3B8!important;opacity:1!important}
-    div[data-baseweb="select"]>div,[data-baseweb="datepicker"]>div,[data-baseweb="timepicker"]>div{background:#FFFFFF!important;border-color:#CFE0EA!important;color:#172B3A!important}
-    [data-baseweb="popover"],[data-baseweb="menu"],[role="listbox"],[data-testid="stPopover"] [data-testid="stPopoverContent"], [data-testid="stDialog"]{background:#FFFFFF!important;color:#1E293B!important;border:1px solid #DCE5EE!important;box-shadow:0 14px 38px #18324A12!important}
-    [role="option"],[role="menuitem"],[data-baseweb="menu"] li{background:#FFFFFF!important;color:#334B5C!important}
-    [role="option"]:hover,[role="menuitem"]:hover,[data-baseweb="menu"] li:hover{background:#E8F5FA!important;color:#155E75!important}
-    [data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stToggle"] label,[data-testid="stMultiSelect"] label,[data-testid="stSelectbox"] label,[data-testid="stSlider"] label,[data-testid="stDateInput"] label,[data-testid="stTimeInput"] label{color:#334B5C!important}
-    [data-testid="stRadio"] [role="radiogroup"] label,[data-testid="stCheckbox"] label p{color:#334B5C!important}
-    [data-testid="stExpander"], [data-testid="stForm"], [data-testid="stVerticalBlockBorderWrapper"]>div{background:#FFFFFF!important;border-color:#DCE5EE!important}
-    [data-testid="stExpander"] summary,[data-testid="stExpander"] summary *,[data-testid="stExpander"] details{color:#263D4D!important}
-    [data-testid="stMetric"],[data-testid="stMetric"]>div{background:#FFFFFF!important;border-color:#DCE5EE!important}
+    div[data-baseweb="select"]>div,[data-baseweb="datepicker"]>div,[data-baseweb="timepicker"]>div{background:#FFFFFF!important;border-color:#C4B5FD!important;color:#1E293B!important}
+    [data-baseweb="popover"],[data-baseweb="menu"],[role="listbox"],[data-testid="stPopover"] [data-testid="stPopoverContent"], [data-testid="stDialog"]{background:#FFFFFF!important;color:#1E293B!important;border:1px solid #DDD6FE!important;box-shadow:0 14px 38px #312E811A!important}
+    [role="option"],[role="menuitem"],[data-baseweb="menu"] li{background:#FFFFFF!important;color:#334155!important}
+    [role="option"]:hover,[role="menuitem"]:hover,[data-baseweb="menu"] li:hover{background:#F3E8FF!important;color:#4C1D95!important}
+    [data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stToggle"] label,[data-testid="stMultiSelect"] label,[data-testid="stSelectbox"] label,[data-testid="stSlider"] label,[data-testid="stDateInput"] label,[data-testid="stTimeInput"] label{color:#334155!important}
+    [data-testid="stRadio"] [role="radiogroup"] label,[data-testid="stCheckbox"] label p{color:#334155!important}
+    [data-testid="stExpander"], [data-testid="stForm"], [data-testid="stVerticalBlockBorderWrapper"]>div{background:#FFFFFF!important;border-color:#E2D9F8!important}
+    [data-testid="stExpander"] summary,[data-testid="stExpander"] summary *,[data-testid="stExpander"] details{color:#312E81!important}
+    [data-testid="stMetric"],[data-testid="stMetric"]>div{background:#FFFFFF!important;border-color:#DDD6FE!important}
     [data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:#1E293B!important}
-    [data-testid="stAlert"],[data-testid="stNotification"],[data-testid="stStatusWidget"]{background:#FFFFFF!important;color:#334B5C!important;border-color:#DCE5EE!important}
-    [data-testid="stAlert"] p,[data-testid="stAlert"] div{color:#334B5C!important}
+    [data-testid="stAlert"],[data-testid="stNotification"],[data-testid="stStatusWidget"]{background:#FFFFFF!important;color:#334155!important;border-color:#DDD6FE!important}
+    [data-testid="stAlert"] p,[data-testid="stAlert"] div{color:#334155!important}
     [data-testid="stChatMessage"]{background:#FFFFFF!important;border:1px solid #E9D5FF!important;border-radius:14px!important}
-    [data-testid="stChatMessage"] p,[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"]{color:#334B5C!important}
+    [data-testid="stChatMessage"] p,[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"]{color:#334155!important}
     [data-testid="stChatInput"] textarea{background:#FFFFFF!important;color:#1E293B!important}
     [data-testid="stFileUploader"],[data-testid="stCameraInput"]{background:#FFFFFF!important;border:1px dashed #C4B5FD!important;border-radius:14px!important}
-    [data-testid="stFileUploader"] section,[data-testid="stFileUploader"] small,[data-testid="stFileUploader"] span{color:#526777!important}
-    [data-testid="stDataFrame"],[data-testid="stTable"],[data-testid="stDataEditor"]{background:#FFFFFF!important;color:#334B5C!important}
-    [data-testid="stDataFrame"] *,[data-testid="stDataEditor"] *{color:#334B5C!important}
+    [data-testid="stFileUploader"] section,[data-testid="stFileUploader"] small,[data-testid="stFileUploader"] span{color:#475569!important}
+    [data-testid="stDataFrame"],[data-testid="stTable"],[data-testid="stDataEditor"]{background:#FFFFFF!important;color:#334155!important}
+    [data-testid="stDataFrame"] *,[data-testid="stDataEditor"] *{color:#334155!important}
     [data-testid="stCodeBlock"],[data-testid="stCode"]{background:#F1F5F9!important;color:#1E293B!important;border:1px solid #E2E8F0!important}
-    pre,code{color:#334B5C!important}
-    a{color:#2878F0!important}
-    hr{border-color:#DCE5EE!important}
+    pre,code{color:#334155!important}
+    a{color:#6D28D9!important}
+    hr{border-color:#E2D9F8!important}
     [data-testid="stTabs"] button{color:#64748B!important}
-    [data-testid="stTabs"] button[aria-selected="true"]{color:#2878F0!important;border-bottom-color:#7C3AED!important}
-    [data-testid="stProgressBar"]>div{background:#E8F5FA!important}
-    [data-testid="stProgressBar"]>div>div{background:linear-gradient(90deg,#2878F0,#25B8D5)!important}
-    .glass{color:#263D4D!important;box-shadow:0 12px 30px #4C1D9512!important}
-    .glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b{color:#263D4D!important}
-    .panel,.tool-tile{color:#334B5C!important}
-    .panel h1,.panel h2,.panel h3,.panel h4,.panel b,.tool-tile b{color:#102033!important}
-    .panel p,.tool-tile p{color:#526777!important}
+    [data-testid="stTabs"] button[aria-selected="true"]{color:#6D28D9!important;border-bottom-color:#7C3AED!important}
+    [data-testid="stProgressBar"]>div{background:#EDE9FE!important}
+    [data-testid="stProgressBar"]>div>div{background:linear-gradient(90deg,#7C3AED,#C026D3)!important}
+    .glass{color:#312E81!important;box-shadow:0 12px 30px #4C1D9512!important}
+    .glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b{color:#312E81!important}
+    .panel,.tool-tile{color:#334155!important}
+    .panel h1,.panel h2,.panel h3,.panel h4,.panel b,.tool-tile b{color:#1E1B4B!important}
+    .panel p,.tool-tile p{color:#475569!important}
     .successbox{background:#ECFDF5!important;border:1px solid #A7F3D0!important;color:#065F46!important}
     .warnbox{background:#FFFBEB!important;border:1px solid #FDE68A!important;color:#92400E!important}
     .successbox *{color:#065F46!important}.warnbox *{color:#92400E!important}
     .footer{color:#64748B!important}
-    /* Screenshot-matched dashboard cards for Light appearance */
-    .ss-metric-card{background:#FFFFFF!important;border:1px solid #DCE5EE!important;box-shadow:0 5px 16px rgba(20,52,75,.07)!important}
-    .ss-metric-label{color:#526777!important}
-    .ss-metric-value{color:#142B3A!important}
-    .ss-metric-note{color:#6B7D89!important}
-    .ss-metric-icon{box-shadow:0 5px 16px rgba(40,120,180,.13)!important}
-    .ss-badge-card{background:#FFFFFF!important;border:1px solid #DCE5EE!important;box-shadow:0 5px 16px rgba(20,52,75,.06)!important}
-    .ss-badge-card.unlocked{background:linear-gradient(145deg,#E7F4FC,#F7FCFF)!important;border-color:#A9D6E9!important;box-shadow:0 0 14px rgba(37,145,190,.10)!important}
-    .ss-badge-name{color:#263D4D!important}.ss-badge-state{color:#718391!important}
-    .ss-xp-card{background:#FFFFFF!important;border-color:#DCE5EE!important;box-shadow:0 6px 18px rgba(20,52,75,.07)!important}.ss-xp-label{color:#526777!important}.ss-xp-value{color:#142B3A!important}.ss-xp-note{color:#6B7D89!important}.ss-challenge-line{color:#334B5C!important}.ss-challenge-title{color:#142B3A!important}
-    .ss-analytics-banner{background:linear-gradient(105deg,#DDF3FA 0%,#DCEEFF 55%,#D7F0FA 100%)!important;border:1px solid #D3E7F2!important}
-    .ss-analytics-banner h1,.ss-analytics-banner p{color:#102033!important}
     /* Keep the floating AI tutor vivid and legible in either appearance */
     div[data-testid="stPopover"] button{background:linear-gradient(135deg,#2563EB,#06B6D4)!important;color:#fff!important}
-    </style>''',unsafe_allow_html=True)
-
-if st.session_state.theme == 'Dark':
-    st.markdown(r'''<style>
-    :root{color-scheme:dark!important}
-    .stApp{background:radial-gradient(ellipse at 72% 8%,#17275B 0%,transparent 42%),linear-gradient(115deg,#090D25 0%,#101735 52%,#071426 100%)!important;color:#F7F8FF!important}
-    [data-testid="stSidebar"]{background:linear-gradient(180deg,#090D25 0%,#0C1230 100%)!important;border-right:1px solid #7C8BC533!important}
-    [data-testid="stSidebar"] .brand{color:#F8FAFF!important}
-    [data-testid="stSidebar"] .profile-chip{background:#151D40!important;border-color:#34416D!important}
-    .glass{background:linear-gradient(108deg,#5031D8 0%,#2868E8 55%,#27AFCB 100%)!important;border:1px solid #91A9FF55!important;box-shadow:0 15px 45px #09051f66!important}
-    .glass h1,.glass h2,.glass h3,.glass p,.glass span{color:#fff!important}
-    .panel,.tool-tile{background:linear-gradient(145deg,#171F43,#111A38)!important;border:1px solid #35416D!important;color:#E7ECFF!important;box-shadow:0 10px 28px #02061755!important}
-    .panel h1,.panel h2,.panel h3,.panel h4,.panel b,.tool-tile b{color:#F7F8FF!important}
-    .panel p,.tool-tile p,.muted{color:#C2CBE5!important}
-    .ss-metric-card{background:linear-gradient(145deg,#192344,#141D3B)!important;border:1px solid #3B4776!important;box-shadow:0 8px 24px #02061766!important}
-    .ss-metric-icon{background:linear-gradient(135deg,#6848F5 0%,#347BEF 58%,#20BBD1 100%)!important;box-shadow:0 0 22px #526DFF55!important}
-    .ss-metric-label{color:#BFC9E8!important}.ss-metric-value{color:#F8FAFF!important}.ss-metric-note{color:#B7C2E0!important}
-    .ss-badge-card{background:#151E3D!important;border:1px solid #35416D!important}
-    .ss-badge-card.unlocked{background:linear-gradient(145deg,#30266C,#172A50)!important;border-color:#7667E8!important;box-shadow:0 0 18px #6558E533!important}
-    .ss-badge-name{color:#E8EDFF!important}.ss-badge-state{color:#AEBBDD!important}
-    .ss-xp-card{background:linear-gradient(145deg,#192344,#141D3B)!important;border-color:#3B4776!important}.ss-challenge-line{color:#E7ECFF!important}.ss-challenge-title{color:#F7F8FF!important}
-    .successbox{background:#064E3B55!important;border-color:#34D39977!important;color:#D1FAE5!important}
-    .warnbox{background:#78350F55!important;border-color:#FBBF2477!important;color:#FEF3C7!important}
-    [data-testid="stExpander"]{background:#151D3B!important;border-color:#35416D!important}
-    [data-testid="stExpander"] summary,[data-testid="stExpander"] summary p{color:#E7ECFF!important}
-    .stTextInput input,.stTextArea textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea{background:#111A38!important;color:#F8FAFF!important;border-color:#394675!important}
-    div[data-baseweb="select"]>div{background:#111A38!important;border-color:#394675!important}
-    [data-testid="stMetric"]{background:#151E3D!important;border:1px solid #35416D!important}
-    [data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:#F1F5FF!important}
-    [data-testid="stChatMessage"]{background:#151E3D!important;border:1px solid #35416D!important}
-    [data-testid="stChatMessage"] p,[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"]{color:#E7ECFF!important}
-    [data-testid="stFileUploader"],[data-testid="stCameraInput"]{background:#111A38!important;border-color:#53618C!important}
-    [data-testid="stFileUploader"] section,[data-testid="stFileUploader"] small,[data-testid="stFileUploader"] span{color:#D5DCF2!important}
-    [data-testid="stProgressBar"]>div{background:#27345B!important}
-    [data-testid="stProgressBar"]>div>div{background:linear-gradient(90deg,#6848F5,#347BEF,#20BBD1)!important}
-    .footer{color:#9AA8CD!important;border-color:#34416D!important}
-    div[data-testid="stPopover"] button{background:linear-gradient(135deg,#6848F5,#2878F0,#20BBD1)!important;color:#fff!important}
     </style>''',unsafe_allow_html=True)
 
 # -------------------- Authentication --------------------
@@ -421,13 +372,13 @@ def render_topic_diagram(markdown_text, title, style='Mind map'):
     if style=='Flowchart':
         # Arrange the outline as a readable top-to-bottom process.
         pos=nx.multipartite_layout(graph,subset_key='depth',align='vertical',scale=2)
-        nx.draw_networkx_edges(graph,pos,ax=ax,edge_color='#2878F0',width=1.8,arrows=True,arrowsize=17,node_size=2600)
+        nx.draw_networkx_edges(graph,pos,ax=ax,edge_color='#8B5CF6',width=1.8,arrows=True,arrowsize=17,node_size=2600)
         for depth in sorted({d['depth'] for _,d in graph.nodes(data=True)}):
             nodes=[n for n,d in graph.nodes(data=True) if d['depth']==depth]
             nx.draw_networkx_nodes(graph,pos,nodelist=nodes,node_shape='s',node_color='#DDD6FE' if depth else '#7C3AED',edgecolors='#8B5CF6',linewidths=1.5,node_size=2600,ax=ax)
     else:
         pos=nx.spring_layout(graph,seed=17,k=1.25,iterations=120)
-        nx.draw_networkx_edges(graph,pos,ax=ax,edge_color='#25B8D5',width=1.5,arrows=True,arrowsize=15,alpha=.9)
+        nx.draw_networkx_edges(graph,pos,ax=ax,edge_color='#A78BFA',width=1.5,arrows=True,arrowsize=15,alpha=.9)
         for depth in sorted({d['depth'] for _,d in graph.nodes(data=True)}):
             nodes=[n for n,d in graph.nodes(data=True) if d['depth']==depth]
             nx.draw_networkx_nodes(graph,pos,nodelist=nodes,node_color=('#7C3AED' if depth==0 else '#C4B5FD' if depth==1 else '#EDE9FE'),edgecolors='#8B5CF6',linewidths=1.4,node_size=2400 if depth==0 else 1850,ax=ax)
@@ -476,7 +427,7 @@ def make_quiz(topic,level,count):
 
 # -------------------- Navigation --------------------
 # Keep every destination at one level: no expandable menus or nested options.
-_accent_values_global = {'Blue':('#2878F0','#25B8D5'),'Cyan':('#159EBB','#25C2D5'),'Purple':('#7546E8','#2878F0'),'Pink':('#D9468F','#8B5CF6')}
+_accent_values_global = {'Blue':('#4F46E5','#0EA5E9'),'Cyan':('#0891B2','#22D3EE'),'Purple':('#7C3AED','#C026D3'),'Pink':('#DB2777','#F472B6')}
 _accent_1,_accent_2 = _accent_values_global.get(st.session_state.accent_choice, _accent_values_global['Blue'])
 st.markdown(f"<style>[data-testid='stSidebar'] .stButton>button:hover,[data-testid='stSidebar'] .stButton>button[kind='primary'],.stButton>button:hover{{background:linear-gradient(105deg,{_accent_1},{_accent_2})!important;border-color:{_accent_2}!important}}[data-testid='stSidebar'] .stButton>button[kind='primary']{{box-shadow:0 8px 24px {_accent_1}66!important}}</style>",unsafe_allow_html=True)
 
@@ -513,7 +464,7 @@ st.markdown("""
   box-shadow:inset 0 0 0 2px rgba(255,255,255,.015);
 }
 [data-testid="stSidebar"] .stButton>button:hover {
-  background:linear-gradient(105deg,rgba(99,59,255,.28),rgba(40,120,240,.20))!important;
+  background:linear-gradient(105deg,rgba(99,59,255,.30),rgba(40,120,240,.25))!important;
   border-color:rgba(111,128,255,.20)!important;
   color:#fff!important;
   transform:translateX(2px);
@@ -551,33 +502,128 @@ st.markdown("""
 }
 .ss-analytics-banner h1,.ss-analytics-banner p {color:#fff!important;margin:0!important}
 .ss-analytics-banner p {font-size:16px;margin-top:10px!important;opacity:.94}
-/* Match the reference: one clear page title and compact section headings. */
-.glass h1{font-size:2.2rem!important;line-height:1.18!important;font-weight:750!important}
-.main h2{font-size:1.75rem!important;line-height:1.25!important}
-.main h3{font-size:1.5rem!important;line-height:1.3!important;font-weight:700!important}
-/* Achievement summary */
-.ss-achievement-banner{background:linear-gradient(105deg,#5031D8 0%,#2868E8 55%,#27AFCB 100%);border:1px solid #91A9FF55;border-radius:20px;padding:18px 22px;margin:22px 0 16px;box-shadow:0 15px 40px #09051f44}
-.ss-achievement-banner h2{font-size:2rem!important;line-height:1.2!important;color:#fff!important;margin:0 0 7px!important}
-.ss-achievement-banner p{font-size:1rem!important;color:#fff!important;margin:0!important}
-.ss-xp-card{display:flex;align-items:center;gap:15px;padding:17px 18px;min-height:104px;border-radius:18px;background:#FFFFFF14;border:1px solid #FFFFFF25;box-shadow:0 8px 24px #02061733}
-.ss-xp-icon{width:58px;height:58px;min-width:58px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:29px;background:linear-gradient(135deg,#6848F5,#347BEF,#20BBD1);box-shadow:0 0 20px #526DFF44}
-.ss-xp-label{font-size:12px;letter-spacing:.6px;font-weight:800;color:#BFC9E8;text-transform:uppercase}
-.ss-xp-value{font-size:25px;font-weight:800;color:#F8FAFF;line-height:1.2;margin-top:2px}
-.ss-xp-note{font-size:12px;color:#B7C2E0;margin-top:3px}
-.ss-challenge-title{font-size:1.5rem;font-weight:750;border-left:4px solid #8B75FF;padding:8px 0 8px 13px;margin:18px 0 8px;color:inherit}
-.ss-challenge-line{font-size:1rem;padding:7px 4px;color:inherit}
 </style>
 """, unsafe_allow_html=True)
 
-# Apply the user's Settings accent after the base menu styling so all four choices work.
-st.markdown(f"""<style>
-:root{{--ss-accent-a:{_accent_1};--ss-accent-b:{_accent_2};}}
-[data-testid="stSidebar"] .stButton>button:hover,
-[data-testid="stSidebar"] .stButton>button[kind="primary"]{{background:linear-gradient(105deg,{_accent_1},#2878F0,{_accent_2})!important;border-color:{_accent_2}!important;}}
-[data-testid="stSidebar"] .stButton>button[kind="primary"]{{box-shadow:0 8px 24px {_accent_1}66!important;}}
-.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{{background:linear-gradient(110deg,{_accent_1},#2878F0,{_accent_2})!important;}}
-.stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{{box-shadow:0 9px 25px {_accent_1}55!important;}}
-</style>""",unsafe_allow_html=True)
+
+# Final theme + accent layer. Kept after all legacy styles to avoid conflicting rules.
+_theme_light = st.session_state.theme == 'Light'
+_accent_palettes = {
+    'Blue': ('#4F46E5', '#0EA5E9', '#A5B4FC'),
+    'Cyan': ('#0891B2', '#22D3EE', '#67E8F9'),
+    'Purple': ('#7C3AED', '#C026D3', '#C4B5FD'),
+    'Pink': ('#DB2777', '#F472B6', '#F9A8D4'),
+}
+_ac1, _ac2, _ac_soft = _accent_palettes.get(st.session_state.accent_choice, _accent_palettes['Blue'])
+if _theme_light:
+    _theme_css = f"""
+    :root {{ color-scheme:light!important; --ss-accent-1:{_ac1}; --ss-accent-2:{_ac2}; --ss-accent-soft:{_ac_soft}; }}
+    .stApp, [data-testid="stAppViewContainer"] {{ background:#F8FAFC!important; color:#172033!important; }}
+    [data-testid="stMain"] {{ background:#F8FAFC!important; }}
+    [data-testid="stHeader"] {{ background:rgba(248,250,252,.94)!important; }}
+    .block-container {{ color:#263449!important; }}
+    h1,h2,h3,h4,h5,h6 {{ color:#172033!important; }}
+    p,li,label,[data-testid="stMarkdownContainer"],[data-testid="stCaptionContainer"] {{ color:#334155!important; }}
+    .stCaption,.muted {{ color:#64748B!important; }}
+    .glass {{ background:linear-gradient(112deg,#DCEEFF 0%,#E7F5FF 54%,#D7EEFF 100%)!important; border:1px solid #C5E3F8!important; box-shadow:0 12px 28px rgba(51,99,145,.10)!important; }}
+    .glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b {{ color:#14263B!important; }}
+    .eyebrow {{ color:#245B78!important; }}
+    .panel,.tool-tile,[data-testid="stMetric"] {{ background:#FFFFFF!important; color:#263449!important; border:1px solid #E1E8F0!important; box-shadow:0 5px 16px rgba(15,23,42,.045)!important; }}
+    .panel h1,.panel h2,.panel h3,.panel h4,.panel b,.tool-tile b {{ color:#172033!important; }}
+    .panel p,.tool-tile p {{ color:#526174!important; }}
+    [data-testid="stSidebar"] {{ background:#F1F6FB!important; border-right:1px solid #DCE6F0!important; }}
+    [data-testid="stSidebar"]>div {{ background:#F1F6FB!important; }}
+    [data-testid="stSidebar"] .brand {{ color:#172033!important; }}
+    [data-testid="stSidebar"] .brand span {{ color:#0891B2!important; }}
+    [data-testid="stSidebar"] .sidebar-label {{ color:#64748B!important; }}
+    [data-testid="stSidebar"] .profile-chip {{ background:#FFFFFF!important; border:1px solid #E0E8F0!important; color:#1E293B!important; box-shadow:0 2px 8px #0F172A08!important; }}
+    [data-testid="stSidebar"] .profile-chip * {{ color:#475569!important; }}
+    [data-testid="stSidebar"] .stButton>button {{ background:#FFFFFF!important; color:#263449!important; border:1px solid #E1E8F0!important; box-shadow:0 2px 6px rgba(15,23,42,.025)!important; }}
+    [data-testid="stSidebar"] .stButton>button:hover {{ background:linear-gradient(105deg,#E6F1FF,#DDF5FF)!important; color:#173B60!important; border-color:#B8DDF2!important; box-shadow:0 7px 18px rgba(39,119,170,.12)!important; transform:translateX(3px)!important; }}
+    [data-testid="stSidebar"] .stButton>button[kind="primary"] {{ background:linear-gradient(105deg,var(--ss-accent-1),var(--ss-accent-2))!important; color:#FFFFFF!important; border-color:transparent!important; box-shadow:0 7px 20px color-mix(in srgb,var(--ss-accent-1) 30%,transparent)!important; }}
+    [data-testid="stSidebar"] .stButton>button[kind="primary"]:hover {{ filter:brightness(1.06); }}
+    [data-testid="stSidebar"] .stButton>button:before {{ border-color:#C7D2DE!important; background:#FFFFFF!important; }}
+    [data-testid="stSidebar"] .stButton>button[kind="primary"]:before {{ background:#FFFFFF!important; border:4px solid rgba(255,255,255,.30)!important; box-shadow:0 0 12px #FFFFFF!important; }}
+    .stButton>button,.stDownloadButton>button,.stFormSubmitButton>button {{ background:linear-gradient(105deg,var(--ss-accent-1),var(--ss-accent-2))!important; color:#FFFFFF!important; border:1px solid transparent!important; }}
+    .stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover {{ filter:brightness(1.07); box-shadow:0 8px 22px color-mix(in srgb,var(--ss-accent-1) 25%,transparent)!important; }}
+    input,textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea,[data-baseweb="select"] input {{ background:#FFFFFF!important; color:#1E293B!important; border-color:#CBD8E5!important; }}
+    div[data-baseweb="select"]>div {{ background:#FFFFFF!important; border-color:#CBD8E5!important; }}
+    [data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stSelectbox"] label {{ color:#334155!important; }}
+    [data-testid="stExpander"],[data-testid="stForm"],[data-testid="stVerticalBlockBorderWrapper"]>div {{ background:#FFFFFF!important; border-color:#E1E8F0!important; }}
+    [data-testid="stProgressBar"]>div {{ background:#E8EEF5!important; }}
+    [data-testid="stProgressBar"]>div>div {{ background:linear-gradient(90deg,var(--ss-accent-1),var(--ss-accent-2))!important; }}
+    [data-testid="stPopover"] button {{ background:linear-gradient(135deg,#2563EB,#06B6D4)!important; color:#FFFFFF!important; }}
+    .footer {{ color:#64748B!important; border-color:#E2E8F0!important; }}
+    hr {{ border-color:#E2E8F0!important; }}
+    """
+else:
+    _theme_css = f"""
+    :root {{ color-scheme:dark!important; --ss-accent-1:{_ac1}; --ss-accent-2:{_ac2}; --ss-accent-soft:{_ac_soft}; }}
+    .stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"] {{ background:linear-gradient(135deg,#070B1C 0%,#10152F 55%,#071426 100%)!important; color:#F8FAFC!important; }}
+    [data-testid="stSidebar"],[data-testid="stSidebar"]>div {{ background:#0B1028!important; border-right:1px solid #FFFFFF18!important; }}
+    [data-testid="stSidebar"] .brand {{ color:#FFFFFF!important; }}
+    [data-testid="stSidebar"] .sidebar-label {{ color:#A7B1CC!important; }}
+    [data-testid="stSidebar"] .profile-chip {{ background:#FFFFFF0D!important; border:1px solid #FFFFFF20!important; color:#F8FAFC!important; }}
+    [data-testid="stSidebar"] .stButton>button {{ background:transparent!important; color:#E8ECF8!important; border:1px solid transparent!important; }}
+    [data-testid="stSidebar"] .stButton>button:hover {{ background:linear-gradient(105deg,color-mix(in srgb,var(--ss-accent-1) 34%,#11152F),color-mix(in srgb,var(--ss-accent-2) 28%,#11152F))!important; color:#FFFFFF!important; border-color:#FFFFFF12!important; box-shadow:0 7px 20px color-mix(in srgb,var(--ss-accent-1) 22%,transparent)!important; transform:translateX(3px)!important; }}
+    [data-testid="stSidebar"] .stButton>button[kind="primary"] {{ background:linear-gradient(105deg,var(--ss-accent-1),var(--ss-accent-2))!important; color:#FFFFFF!important; border-color:#FFFFFF20!important; box-shadow:0 8px 24px color-mix(in srgb,var(--ss-accent-1) 38%,transparent)!important; }}
+    [data-testid="stSidebar"] .stButton>button:before {{ border-color:#AAB5D080!important; background:#FFFFFF08!important; }}
+    [data-testid="stSidebar"] .stButton>button[kind="primary"]:before {{ background:#FFFFFF!important; border:4px solid #FFFFFF40!important; box-shadow:0 0 12px #FFFFFF!important; }}
+    .glass {{ background:linear-gradient(110deg,#3922C8 0%,#2369D9 56%,#1A9BB5 100%)!important; border:1px solid #FFFFFF24!important; }}
+    .glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b {{ color:#FFFFFF!important; }}
+    .panel,.tool-tile,[data-testid="stMetric"] {{ background:#151D3D!important; color:#E7ECFA!important; border:1px solid #FFFFFF20!important; }}
+    .stButton>button,.stDownloadButton>button,.stFormSubmitButton>button {{ background:linear-gradient(105deg,var(--ss-accent-1),var(--ss-accent-2))!important; color:#FFFFFF!important; border-color:#FFFFFF20!important; }}
+    .stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover {{ filter:brightness(1.12); box-shadow:0 9px 25px color-mix(in srgb,var(--ss-accent-1) 35%,transparent)!important; }}
+    """
+st.markdown(f"<style>{_theme_css}</style>", unsafe_allow_html=True)
+
+# Final unified interaction layer: menu hover/selection uses the chosen accent.
+_menu_interaction_css = f"""
+<style>
+:root {{ --ss-accent-1:{_ac1}; --ss-accent-2:{_ac2}; --ss-accent-soft:{_ac_soft}; }}
+[data-testid="stSidebar"] .stButton > button {{
+ position:relative!important;display:flex!important;align-items:center!important;width:100%!important;
+ min-height:2.85rem!important;padding:.62rem .85rem .62rem 2.75rem!important;border-radius:15px!important;
+ font-weight:650!important;transition:background .22s ease,box-shadow .22s ease,border-color .22s ease,transform .22s ease!important;
+}}
+[data-testid="stSidebar"] .stButton > button:before {{
+ content:""!important;position:absolute!important;left:13px!important;top:50%!important;width:17px!important;height:17px!important;
+ transform:translateY(-50%)!important;border-radius:50%!important;border:1.5px solid currentColor!important;opacity:.38!important;
+ background:transparent!important;box-shadow:none!important;
+}}
+[data-testid="stSidebar"] .stButton > button:hover {{
+ transform:translateX(3px)!important;
+ background:linear-gradient(105deg,color-mix(in srgb,var(--ss-accent-1) 25%,transparent),color-mix(in srgb,var(--ss-accent-2) 23%,transparent))!important;
+ border-color:color-mix(in srgb,var(--ss-accent-2) 48%,transparent)!important;
+ box-shadow:0 7px 20px color-mix(in srgb,var(--ss-accent-1) 23%,transparent)!important;
+}}
+[data-testid="stSidebar"] .stButton > button[kind="primary"] {{
+ background:linear-gradient(105deg,var(--ss-accent-1),var(--ss-accent-2))!important;
+ border:1px solid color-mix(in srgb,var(--ss-accent-2) 55%,white)!important;color:#fff!important;transform:none!important;
+ box-shadow:0 8px 23px color-mix(in srgb,var(--ss-accent-1) 34%,transparent)!important;
+}}
+[data-testid="stSidebar"] .stButton > button[kind="primary"]:before {{
+ opacity:1!important;background:#fff!important;border:4px solid rgba(255,255,255,.28)!important;box-shadow:0 0 12px rgba(255,255,255,.9)!important;
+}}
+.stButton > button,.stDownloadButton > button,.stFormSubmitButton > button {{transition:filter .2s ease,box-shadow .2s ease,transform .2s ease!important;}}
+.stButton > button:hover,.stDownloadButton > button:hover,.stFormSubmitButton > button:hover {{
+ filter:brightness(1.08)!important;box-shadow:0 8px 22px color-mix(in srgb,var(--ss-accent-1) 28%,transparent)!important;
+}}
+</style>
+"""
+if _theme_light:
+    _menu_interaction_css += """
+<style>
+:root{color-scheme:light!important}
+.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],.main{background:#F8FAFC!important;color:#172033!important}
+[data-testid="stSidebar"],[data-testid="stSidebar"]>div{background:linear-gradient(180deg,#F5F9FD 0%,#EDF4FA 100%)!important;border-right:1px solid #DCE6F0!important}
+[data-testid="stSidebar"] .stButton>button:not([kind="primary"]){background:rgba(255,255,255,.88)!important;color:#263449!important;border:1px solid #DCE6F0!important;box-shadow:0 2px 7px rgba(15,23,42,.035)!important}
+[data-testid="stSidebar"] .stButton>button:not([kind="primary"]):hover{background:linear-gradient(105deg,color-mix(in srgb,var(--ss-accent-1) 12%,white),color-mix(in srgb,var(--ss-accent-2) 13%,white))!important;color:#173B60!important;border-color:color-mix(in srgb,var(--ss-accent-1) 38%,white)!important}
+[data-testid="stSidebar"] .stButton>button:before{border-color:#8FA2B5!important;background:#fff!important}
+[data-testid="stSidebar"] .stButton>button[kind="primary"]:before{background:#fff!important;border:4px solid rgba(255,255,255,.32)!important}
+</style>
+"""
+st.markdown(_menu_interaction_css, unsafe_allow_html=True)
 
 menu_items = [
     ("🏠", "Dashboard"),
@@ -784,30 +830,6 @@ if page=='Dashboard':
                 st.session_state.page = 'Practice & Exams'
                 st.rerun()
 
-    st.markdown(
-        '<div class="ss-achievement-banner"><h2>🏆 Achievements</h2>'
-        '<p>Earn XP and badges from your real study activity.</p></div>',
-        unsafe_allow_html=True
-    )
-    xp_cols = st.columns(2)
-    with xp_cols[0]:
-        st.markdown(
-            f'<div class="ss-xp-card"><div class="ss-xp-icon">⭐</div>'
-            f'<div><div class="ss-xp-label">Level</div>'
-            f'<div class="ss-xp-value">{level}</div></div></div>',
-            unsafe_allow_html=True
-        )
-    with xp_cols[1]:
-        st.markdown(
-            f'<div class="ss-xp-card"><div class="ss-xp-icon">✨</div>'
-            f'<div><div class="ss-xp-label">Experience points</div>'
-            f'<div class="ss-xp-value">{xp} XP</div>'
-            f'<div class="ss-xp-note">Next level at {xp + xp_to_next} XP</div></div></div>',
-            unsafe_allow_html=True
-        )
-    st.caption('Progress to next level')
-    st.progress(xp_into_level / 60)
-
     st.markdown('### 🏅 Achievement badges')
     achievements = [
         ('🎯', 'First Quiz', total_quiz_attempts >= 1),
@@ -831,11 +853,6 @@ if page=='Dashboard':
                 f'<div class="ss-badge-state">{label}</div></div>',
                 unsafe_allow_html=True
             )
-
-    st.markdown('<div class="ss-challenge-title">📌 Daily challenges</div>', unsafe_allow_html=True)
-    st.markdown('<div class="ss-challenge-line">⬜ Complete 1 quiz today</div><div class="ss-challenge-line">⬜ Finish a 25-minute focus session</div>', unsafe_allow_html=True)
-    st.markdown('<div class="ss-challenge-title">🗓️ Weekly challenges</div>', unsafe_allow_html=True)
-    st.markdown('<div class="ss-challenge-line">⬜ Attempt 5 quizzes this week</div><div class="ss-challenge-line">⬜ Record 3 focused study sessions</div>', unsafe_allow_html=True)
 
     st.markdown('### 📝 Assignments')
     if st.session_state.assignments:
@@ -1274,7 +1291,7 @@ elif page=='My Performance & Analytics':
     st.markdown('### Weekly study activity')
     if any(daily_minutes.values()):
         fig,ax=plt.subplots(figsize=(10,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-        ax.bar([datetime.strptime(x,'%Y-%m-%d').strftime('%a') for x in last7],[daily_minutes[x] for x in last7],color='#2878F0',width=.62)
+        ax.bar([datetime.strptime(x,'%Y-%m-%d').strftime('%a') for x in last7],[daily_minutes[x] for x in last7],color='#8B5CF6',width=.62)
         ax.set_ylabel('Minutes studied',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
     else:st.info('No focus sessions recorded yet. Use Focus Mode and record a completed session to start this graph.')
 
@@ -1285,7 +1302,7 @@ elif page=='My Performance & Analytics':
             dates=[r[3] for r in quiz_rows];values=[(r[1]/r[2])*100 for r in quiz_rows if r[2]]
             labels=[datetime.strptime(x,'%Y-%m-%d').strftime('%d %b') if re.fullmatch(r'\d{4}-\d{2}-\d{2}',x) else x for x in dates[:len(values)]]
             fig,ax=plt.subplots(figsize=(6,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-            ax.plot(labels,values,marker='o',linewidth=2.5,color='#2878F0');ax.set_ylim(0,100);ax.set_ylabel('Score (%)',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
+            ax.plot(labels,values,marker='o',linewidth=2.5,color='#8B5CF6');ax.set_ylim(0,100);ax.set_ylabel('Score (%)',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
         else:st.caption('Quiz score trends will appear after you use Quiz Checker.')
     with right:
         st.markdown('### Assignment completion')
@@ -1312,7 +1329,7 @@ elif page=='My Performance & Analytics':
     if quiz_subjects:
         subject_scores=sorted(((name,sum(vals)/len(vals)) for name,vals in quiz_subjects.items()),key=lambda x:x[1],reverse=True)[:8]
         fig,ax=plt.subplots(figsize=(9,3.4));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-        ax.barh([x[0] for x in subject_scores][::-1],[x[1] for x in subject_scores][::-1],color='#25B8D5')
+        ax.barh([x[0] for x in subject_scores][::-1],[x[1] for x in subject_scores][::-1],color='#A78BFA')
         ax.set_xlim(0,100);ax.set_xlabel('Average score (%)',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
     else:st.caption('Enter a subject or topic when checking a quiz to build this comparison.')
 
