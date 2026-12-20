@@ -141,6 +141,60 @@ if st.session_state.theme=='Light':
     [data-testid="stAlert"] p{color:inherit!important}
     .footer{color:#64748B!important;border-color:#DDD6FE!important}
     div[data-testid="stPopover"] button{color:#fff!important}
+
+    /* Complete light palette: override Streamlit and BaseWeb dark surfaces */
+    :root{color-scheme:light!important;--ss-ink:#1E1B4B;--ss-text:#334155;--ss-muted:#64748B;--ss-border:#DDD6FE;--ss-surface:#FFFFFF;--ss-soft:#F5F3FF}
+    html,body,[data-testid="stAppViewContainer"],[data-testid="stMain"],.main,.block-container{color:#334155!important}
+    [data-testid="stHeader"],[data-testid="stToolbar"]{background:rgba(248,250,252,.88)!important}
+    [data-testid="stSidebar"]>div{background:#F5F3FF!important}
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"], [data-testid="stSidebar"] .stCaption{color:#475569!important}
+    [data-testid="stSidebar"] .sidebar-label{color:#64748B!important}
+    [data-testid="stSidebar"] .brand{color:#1E1B4B!important}
+    [data-testid="stSidebar"] .profile-chip span{color:#64748B!important}
+    [data-testid="stSidebar"] .stButton>button:not([kind="primary"]){background:#FFFFFF!important;color:#312E81!important;border:1px solid #DDD6FE!important}
+    [data-testid="stSidebar"] .stButton>button:hover{background:#EDE9FE!important;color:#4C1D95!important;border-color:#C4B5FD!important}
+    .stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{background:linear-gradient(110deg,#6D28D9,#9333EA)!important;color:#fff!important;border:1px solid #7C3AED!important}
+    .stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{background:linear-gradient(110deg,#5B21B6,#7E22CE)!important;box-shadow:0 8px 22px #6D28D922!important}
+    input,textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea,[data-baseweb="select"] input{background:#FFFFFF!important;color:#1E293B!important;border-color:#C4B5FD!important;caret-color:#6D28D9!important}
+    input::placeholder,textarea::placeholder{color:#94A3B8!important;opacity:1!important}
+    div[data-baseweb="select"]>div,[data-baseweb="datepicker"]>div,[data-baseweb="timepicker"]>div{background:#FFFFFF!important;border-color:#C4B5FD!important;color:#1E293B!important}
+    [data-baseweb="popover"],[data-baseweb="menu"],[role="listbox"],[data-testid="stPopover"] [data-testid="stPopoverContent"], [data-testid="stDialog"]{background:#FFFFFF!important;color:#1E293B!important;border:1px solid #DDD6FE!important;box-shadow:0 14px 38px #312E811A!important}
+    [role="option"],[role="menuitem"],[data-baseweb="menu"] li{background:#FFFFFF!important;color:#334155!important}
+    [role="option"]:hover,[role="menuitem"]:hover,[data-baseweb="menu"] li:hover{background:#F3E8FF!important;color:#4C1D95!important}
+    [data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stToggle"] label,[data-testid="stMultiSelect"] label,[data-testid="stSelectbox"] label,[data-testid="stSlider"] label,[data-testid="stDateInput"] label,[data-testid="stTimeInput"] label{color:#334155!important}
+    [data-testid="stRadio"] [role="radiogroup"] label,[data-testid="stCheckbox"] label p{color:#334155!important}
+    [data-testid="stExpander"], [data-testid="stForm"], [data-testid="stVerticalBlockBorderWrapper"]>div{background:#FFFFFF!important;border-color:#E2D9F8!important}
+    [data-testid="stExpander"] summary,[data-testid="stExpander"] summary *,[data-testid="stExpander"] details{color:#312E81!important}
+    [data-testid="stMetric"],[data-testid="stMetric"]>div{background:#FFFFFF!important;border-color:#DDD6FE!important}
+    [data-testid="stMetricLabel"],[data-testid="stMetricValue"],[data-testid="stMetricDelta"]{color:#1E293B!important}
+    [data-testid="stAlert"],[data-testid="stNotification"],[data-testid="stStatusWidget"]{background:#FFFFFF!important;color:#334155!important;border-color:#DDD6FE!important}
+    [data-testid="stAlert"] p,[data-testid="stAlert"] div{color:#334155!important}
+    [data-testid="stChatMessage"]{background:#FFFFFF!important;border:1px solid #E9D5FF!important;border-radius:14px!important}
+    [data-testid="stChatMessage"] p,[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"]{color:#334155!important}
+    [data-testid="stChatInput"] textarea{background:#FFFFFF!important;color:#1E293B!important}
+    [data-testid="stFileUploader"],[data-testid="stCameraInput"]{background:#FFFFFF!important;border:1px dashed #C4B5FD!important;border-radius:14px!important}
+    [data-testid="stFileUploader"] section,[data-testid="stFileUploader"] small,[data-testid="stFileUploader"] span{color:#475569!important}
+    [data-testid="stDataFrame"],[data-testid="stTable"],[data-testid="stDataEditor"]{background:#FFFFFF!important;color:#334155!important}
+    [data-testid="stDataFrame"] *,[data-testid="stDataEditor"] *{color:#334155!important}
+    [data-testid="stCodeBlock"],[data-testid="stCode"]{background:#F1F5F9!important;color:#1E293B!important;border:1px solid #E2E8F0!important}
+    pre,code{color:#334155!important}
+    a{color:#6D28D9!important}
+    hr{border-color:#E2D9F8!important}
+    [data-testid="stTabs"] button{color:#64748B!important}
+    [data-testid="stTabs"] button[aria-selected="true"]{color:#6D28D9!important;border-bottom-color:#7C3AED!important}
+    [data-testid="stProgressBar"]>div{background:#EDE9FE!important}
+    [data-testid="stProgressBar"]>div>div{background:linear-gradient(90deg,#7C3AED,#C026D3)!important}
+    .glass{color:#312E81!important;box-shadow:0 12px 30px #4C1D9512!important}
+    .glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b{color:#312E81!important}
+    .panel,.tool-tile{color:#334155!important}
+    .panel h1,.panel h2,.panel h3,.panel h4,.panel b,.tool-tile b{color:#1E1B4B!important}
+    .panel p,.tool-tile p{color:#475569!important}
+    .successbox{background:#ECFDF5!important;border:1px solid #A7F3D0!important;color:#065F46!important}
+    .warnbox{background:#FFFBEB!important;border:1px solid #FDE68A!important;color:#92400E!important}
+    .successbox *{color:#065F46!important}.warnbox *{color:#92400E!important}
+    .footer{color:#64748B!important}
+    /* Keep the floating AI tutor vivid and legible in either appearance */
+    div[data-testid="stPopover"] button{background:linear-gradient(135deg,#7C3AED,#EC4899)!important;color:#fff!important}
     </style>''',unsafe_allow_html=True)
 
 # -------------------- Authentication --------------------
