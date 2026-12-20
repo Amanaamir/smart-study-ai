@@ -1,4 +1,4 @@
-import os, re, json, sqlite3, hashlib, secrets, urllib.parse, urllib.request
+import os, re, json, sqlite3, hashlib, secrets, urllib.parse, urllib.request, zipfile, base64
 from datetime import date, datetime, timedelta
 import streamlit as st
 import matplotlib.pyplot as plt
@@ -72,6 +72,85 @@ def ai_conversation(history, system="You are SmartStudy AI, a helpful general-pu
     except Exception as e:
         st.session_state.last_ai_error=str(e)[:240]
         return None
+
+def ai_assistant_reply(history, prompt, image_attachments=None, document_text=""):
+    """Send text, extracted documents and optional images to Groq."""
+    key = api_key()
+    if not key:
+        return None
+    try:
+        from groq import Groq
+        client = Groq(api_key=key, timeout=60, max_retries=1)
+        user_text = prompt.strip() or "Please explain the attached study material."
+        if document_text:
+            user_text += "\n\nAttached document text (extracted for context):\n" + document_text[:45000]
+        content = [{"type": "text", "text": user_text}]
+        for attachment in (image_attachments or [])[:4]:
+            encoded = base64.b64encode(attachment["bytes"]).decode("ascii")
+            content.append({
+                "type": "image_url",
+                "image_url": {"url": f'data:{attachment["mime"]};base64,{encoded}'}
+            })
+        messages = [{
+            "role": "system",
+            "content": (
+                "You are SmartStudy AI, a helpful university study assistant. "
+                "Answer the student's actual request, use attached documents and images "
+                "when present, explain visual content carefully, and never claim to see "
+                "an attachment that was not provided. Be accurate and admit uncertainty."
+            )
+        }]
+        for role, message in history[-16:]:
+            messages.append({"role": role, "content": message})
+        messages.append({"role": "user", "content": content if len(content) > 1 else user_text})
+        model = "meta-llama/llama-4-scout-17b-16e-instruct" if image_attachments else MODEL
+        response = client.chat.completions.create(
+            model=model, messages=messages, temperature=0.4, max_tokens=3500
+        )
+        return response.choices[0].message.content
+    except Exception as exc:
+        st.session_state.last_ai_error = str(exc)[:300]
+        return None
+
+
+def transcribe_assistant_audio(audio_bytes, filename="voice_message.wav"):
+    """Transcribe a recorded voice message with Groq Whisper."""
+    key = api_key()
+    if not key:
+        return None
+    try:
+        from groq import Groq
+        client = Groq(api_key=key, timeout=60, max_retries=1)
+        result = client.audio.transcriptions.create(
+            file=(filename, audio_bytes),
+            model="whisper-large-v3-turbo",
+            response_format="text"
+        )
+        return result if isinstance(result, str) else getattr(result, "text", str(result))
+    except Exception as exc:
+        st.session_state.last_ai_error = str(exc)[:300]
+        return None
+
+
+def extract_assistant_document(upload):
+    """Extract readable text from supported study documents."""
+    name = upload.name.lower()
+    raw = upload.getvalue()
+    if len(raw) > 15 * 1024 * 1024:
+        raise ValueError("This file is larger than the 15 MB limit.")
+    if name.endswith(".txt"):
+        return raw.decode("utf-8", errors="replace")
+    if name.endswith(".pdf"):
+        from pypdf import PdfReader
+        reader = PdfReader(BytesIO(raw))
+        return "\n".join(page.extract_text() or "" for page in reader.pages)
+    if name.endswith(".docx"):
+        from docx import Document
+        doc = Document(BytesIO(raw))
+        return "\n".join(paragraph.text for paragraph in doc.paragraphs)
+    raise ValueError("Supported study documents are PDF, DOCX and TXT.")
+
+
 def status(demo):
     if demo:st.markdown('<div class="warnbox">🟡 Demo Mode: live Groq AI is unavailable. Connect GROQ_API_KEY in Streamlit secrets to enable generated answers. Sample content is provided so the interface remains usable.</div>',unsafe_allow_html=True)
     else:st.markdown('<div class="successbox">🟢 Live AI · Powered by Groq · GPT-OSS 120B</div>',unsafe_allow_html=True)
@@ -104,7 +183,7 @@ def login(u,p):
     with sqlite3.connect(DB) as c:r=c.execute('SELECT salt,password_hash,full_name FROM users WHERE username=?',(u.lower().strip(),)).fetchone()
     return r if r and secrets.compare_digest(digest(p,r[0]),r[1]) else None
 init_db()
-for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'floating_chat':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[],'study_sessions':[]}.items():
+for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'floating_chat':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[],'study_sessions':[],'picture_collection':[],'standalone_picture_results':[],'standalone_picture_term':''}.items():
     if k not in st.session_state:st.session_state[k]=v
 # Keep the selected appearance separate from the Settings radio widget.
 # Streamlit cleans up widget state when its page is not rendered, so the
@@ -292,8 +371,24 @@ def search_commons_images(query, limit=8):
             "page": info.get("descriptionurl", "https://commons.wikimedia.org/"),
             "artist": plain("Artist", "Author not listed"),
             "license": plain("LicenseShortName", "Check source page"),
+            "license_url": plain("LicenseUrl", "Not provided"),
         })
     return results
+
+def download_commons_image(item):
+    """Download a Commons result only when the user explicitly adds it."""
+    image_url = item.get('image', '')
+    if not image_url.startswith('https://upload.wikimedia.org/'):
+        raise ValueError('The image URL was not a trusted Wikimedia upload URL.')
+    request = urllib.request.Request(image_url, headers={"User-Agent": "SmartStudyAI/1.0 (educational image collection)"})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        data = response.read(15 * 1024 * 1024 + 1)
+        content_type = response.headers.get('Content-Type', '').split(';')[0].lower()
+    if len(data) > 15 * 1024 * 1024:
+        raise ValueError('This image is larger than the 15 MB collection limit.')
+    if content_type not in ('image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/tiff'):
+        raise ValueError('The image source did not return a supported image file.')
+    return data, content_type
 
 def render_topic_diagram(markdown_text, title, style='Mind map'):
     """Turn a nested AI outline into a downloadable NetworkX diagram."""
@@ -390,6 +485,7 @@ menu_items = [
     ("📚", "AI Notes Generator"),
     ("📄", "PDF Notes Reader"),
     ("🗺️", "AI Mind Maps"),
+    ("🖼️", "Add Pictures"),
     ("🎬", "Video Recommendations"),
     ("📝", "Practice & Exams"),
     ("✅", "Quiz Checker"),
@@ -503,74 +599,294 @@ elif page=='Student Profile':
     profile_minutes=sum(int(row[1]) for row in profile_study)
     x,y,z=st.columns(3);x.metric('Activities',st.session_state.activities);y.metric('Quiz attempts',len(profile_quizzes));z.metric('Focus minutes',profile_minutes)
 
+# -------------------- Add Pictures --------------------
+elif page=='Add Pictures':
+    page_header('Add Pictures','Build a reusable collection of real educational visuals for your study materials.','🖼️')
+    st.markdown('''<style>
+    .picture-card{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:14px;margin:5px 0 14px;transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
+    .picture-card:hover{transform:translateY(-3px);border-color:#22D3EE;box-shadow:0 12px 28px rgba(34,211,238,.14)}
+    .picture-meta{font-size:.82rem;opacity:.86;line-height:1.5;overflow-wrap:anywhere}
+    [data-testid="stImage"] img{border-radius:13px}
+    @media(max-width:650px){.picture-card{padding:10px}}
+    </style>''',unsafe_allow_html=True)
+
+    st.markdown('''<div class="panel"><b>✨ Your picture workspace</b><p class="muted" style="margin:.35rem 0 0">Upload your own files or search Wikimedia Commons. Add any number of images to the collection below, remove them whenever you like, and export the collection as a ZIP for your notes.</p></div>''',unsafe_allow_html=True)
+
+    search_tab, upload_tab = st.tabs(['🔎 Search educational pictures','⬆️ Upload your pictures'])
+    with search_tab:
+        st.markdown('### Find real educational images')
+        st.caption('Searches Wikimedia Commons. Source, creator and licence details are shown when the provider supplies them.')
+        with st.form('standalone_picture_search_form'):
+            picture_query=st.text_input('What picture are you looking for?',key='standalone_picture_query',placeholder='e.g. cell structure, photosynthesis, computer network topology')
+            search_submit=st.form_submit_button('🔎 Search pictures',use_container_width=True)
+        if search_submit:
+            if not picture_query.strip():
+                st.warning('Enter a topic or picture description first.')
+            else:
+                try:
+                    with st.spinner('Searching Wikimedia Commons…'):
+                        found=search_commons_images(picture_query.strip(),limit=12)
+                    st.session_state.standalone_picture_results=found
+                    st.session_state.standalone_picture_term=picture_query.strip()
+                    if not found: st.info('No matching pictures were found. Try a different phrase, or use fewer keywords.')
+                except Exception as e:
+                    st.error('Picture search is temporarily unavailable. Check your internet connection and try again.')
+                    st.caption(str(e)[:220])
+        results=st.session_state.get('standalone_picture_results',[])
+        if results:
+            st.markdown('#### Results for: '+st.session_state.get('standalone_picture_term',''))
+            cols=st.columns(2)
+            for idx,item in enumerate(results):
+                with cols[idx%2]:
+                    st.markdown('<div class="picture-card">',unsafe_allow_html=True)
+                    try:
+                        st.image(item['image'],use_container_width=True)
+                    except Exception:
+                        st.warning('Preview unavailable for this result. Open the source page to inspect it.')
+                    st.markdown('**'+item.get('title','Educational image')+'**')
+                    st.markdown('<div class="picture-meta">Creator: '+item.get('artist','Not specified')+'<br>Licence: '+item.get('license','Check source page')+'</div>',unsafe_allow_html=True)
+                    st.markdown('[View source page]('+item.get('page','https://commons.wikimedia.org/')+')')
+                    if item.get('license_url') and item['license_url']!='Not provided':
+                        st.markdown('[View licence details]('+item['license_url']+')')
+                    if st.button('＋ Add to study materials',key='add_commons_picture_'+str(idx),use_container_width=True):
+                        try:
+                            with st.spinner('Adding image to your collection…'):
+                                image_bytes,mime=download_commons_image(item)
+                            digest_value=hashlib.sha256(image_bytes).hexdigest()
+                            if any(x.get('sha256')==digest_value for x in st.session_state.picture_collection):
+                                st.info('This picture is already in your collection.')
+                            else:
+                                ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/tiff':'tif'}.get(mime,'img')
+                                st.session_state.picture_collection.append({'name':re.sub(r'[^A-Za-z0-9._-]+','_',item.get('title','commons_image'))[:70]+'.'+ext,'bytes':image_bytes,'mime':mime,'origin':'Wikimedia Commons','source':item.get('page',''),'artist':item.get('artist','Not specified'),'license':item.get('license','Check source page'),'license_url':item.get('license_url',''),'sha256':digest_value})
+                                st.success('Picture added to your study materials.')
+                        except Exception as e:
+                            st.error('This picture could not be added. Try another result or open its source page.')
+                            st.caption(str(e)[:200])
+                    st.markdown('</div>',unsafe_allow_html=True)
+
+    with upload_tab:
+        st.markdown('### Upload your own images')
+        st.caption('Accepted formats: PNG, JPG, JPEG and WEBP. Files are kept in this active app session; they are not uploaded to a permanent server or database.')
+        uploaded_pictures=st.file_uploader('Choose one or more image files',type=['png','jpg','jpeg','webp'],accept_multiple_files=True,key='standalone_picture_upload')
+        if uploaded_pictures:
+            preview_cols=st.columns(2)
+            for idx,up in enumerate(uploaded_pictures):
+                with preview_cols[idx%2]:
+                    try: st.image(up,caption=up.name,use_container_width=True)
+                    except Exception: st.warning(f'Could not preview {up.name}. The file may be damaged.')
+            if st.button('＋ Add selected uploads to study materials',key='commit_picture_uploads',use_container_width=True):
+                added=0; skipped=0
+                for up in uploaded_pictures:
+                    try:
+                        data=up.getvalue()
+                        if not data: raise ValueError('The selected file is empty.')
+                        if len(data)>15*1024*1024: raise ValueError('File exceeds the 15 MB per-image limit.')
+                        from PIL import Image
+                        with Image.open(BytesIO(data)) as im:
+                            im.verify()
+                            fmt=(im.format or '').upper()
+                        mime={'PNG':'image/png','JPEG':'image/jpeg','WEBP':'image/webp'}.get(fmt)
+                        if not mime: raise ValueError('Only PNG, JPG, JPEG and WEBP image content is accepted.')
+                        digest_value=hashlib.sha256(data).hexdigest()
+                        if any(x.get('sha256')==digest_value for x in st.session_state.picture_collection):
+                            skipped+=1;continue
+                        st.session_state.picture_collection.append({'name':up.name,'bytes':data,'mime':mime,'origin':'Uploaded by you','source':'','artist':'You / not specified','license':'User supplied — confirm you have reuse rights','license_url':'','sha256':digest_value})
+                        added+=1
+                    except Exception as e:
+                        st.error(f'{up.name}: {str(e)[:180]}')
+                if added: st.success(f'{added} picture(s) added to your study materials.')
+                if skipped: st.info(f'{skipped} duplicate picture(s) were skipped.')
+                if added or skipped: st.rerun()
+
+    st.markdown('---')
+    collection=st.session_state.get('picture_collection',[])
+    st.markdown(f'### 📚 Your study materials · {len(collection)} picture(s)')
+    if not collection:
+        st.info('Your collection is empty. Search for an educational picture or upload your own, then choose “Add to study materials”.')
+    else:
+        for idx,item in enumerate(collection):
+            left,right=st.columns([1,2])
+            with left:
+                try: st.image(item['bytes'],use_container_width=True)
+                except Exception: st.warning('Saved image preview is unavailable.')
+            with right:
+                st.markdown('**'+item.get('name','Study picture')+'**')
+                st.caption(item.get('origin','Added image')+' · '+item.get('mime','image'))
+                st.caption('Creator: '+item.get('artist','Not specified')+' · Licence: '+item.get('license','Not specified'))
+                if item.get('source'): st.markdown('[Open original source]('+item['source']+')')
+                if item.get('license_url'): st.markdown('[Licence details]('+item['license_url']+')')
+                if st.button('🗑️ Remove picture',key='remove_study_picture_'+str(idx)):
+                    st.session_state.picture_collection.pop(idx)
+                    st.rerun()
+        zip_buffer=BytesIO()
+        try:
+            with zipfile.ZipFile(zip_buffer,'w',zipfile.ZIP_DEFLATED) as archive:
+                attribution=['SmartStudy AI — Picture collection','', 'Check each source and licence before reusing externally.','']
+                for idx,item in enumerate(collection,1):
+                    filename=item.get('name') or f'study_picture_{idx}.img'
+                    archive.writestr(f'images/{idx:02d}_{filename}',item['bytes'])
+                    attribution.extend([f"Image: {filename}",f"Origin: {item.get('origin','')}",f"Creator: {item.get('artist','')}",f"Licence: {item.get('license','')}",f"Source: {item.get('source','')}",f"Licence details: {item.get('license_url','')}",''])
+                archive.writestr('ATTRIBUTION.txt','\n'.join(attribution))
+            st.download_button('⬇️ Download all study pictures (ZIP)',data=zip_buffer.getvalue(),file_name='smartstudy_picture_collection.zip',mime='application/zip',use_container_width=True)
+        except Exception as e:
+            st.error('The picture collection could not be prepared for download. '+str(e)[:160])
+    st.caption('Collection lifetime: pictures remain available while this Streamlit session is active. Download the ZIP to keep a copy outside the app.')
+
+
 # -------------------- AI Study Assistant --------------------
 elif page=='AI Study Assistant':
-    page_header('AI Study Assistant','A simple chat space for study help, explanations, and everyday questions.','🤖')
-    top_left,top_right=st.columns([5,1])
+    page_header('AI Study Assistant','Chat with your study companion. Attach documents, photos or a voice message.','🤖')
+    top_left, top_right = st.columns([5, 1])
     with top_left:
-        st.caption('Ask anything. Your conversation stays available while this app session is active.')
+        st.caption('Ask questions, upload lecture material, or record a voice message. Your chat remains available during this app session.')
     with top_right:
-        if st.button('＋ New chat',key='new_main_chat',use_container_width=True):
-            st.session_state.chat_history=[]
+        if st.button('＋ New chat', key='new_main_chat', use_container_width=True):
+            st.session_state.chat_history = []
+            st.session_state.assistant_draft_version = st.session_state.get('assistant_draft_version', 0) + 1
+            st.session_state.assistant_upload_version = st.session_state.get('assistant_upload_version', 0) + 1
             st.rerun()
 
     if not st.session_state.chat_history:
-        st.markdown('''<div class="glass" style="max-width:780px;margin:2rem auto 1.2rem;text-align:center;padding:2rem 1.5rem">
-        <div style="font-size:2.3rem">🤖</div><h2 style="margin:.5rem 0">What can I help you with?</h2>
-        <p style="margin:0">Ask a question, understand a difficult concept, work through a problem, or explore an idea.</p></div>''',unsafe_allow_html=True)
-        st.markdown('''<div style="max-width:780px;margin:auto"><div class="tool-tile" style="min-height:0;margin-bottom:.6rem">💡 <b>Try asking:</b> Explain a difficult topic in simple words · Help me understand this code · Give me an example · Help me plan my revision</div></div>''',unsafe_allow_html=True)
+        st.markdown('''<div class="glass" style="max-width:850px;margin:1.2rem auto;text-align:center;padding:1.8rem">
+        <div style="font-size:2.5rem">🤖</div><h2 style="margin:.4rem 0">How can I help you study today?</h2>
+        <p style="margin:0">Type a question, attach your lecture material, share a photo from your gallery, or record your voice.</p></div>''', unsafe_allow_html=True)
 
-    chat_area=st.container()
-    with chat_area:
-        for who,msg in st.session_state.chat_history:
-            with st.chat_message(who,avatar='🧑‍🎓' if who=='user' else '🤖'):
-                st.markdown(msg)
+    for msg_idx, (who, msg) in enumerate(st.session_state.chat_history):
+        with st.chat_message(who, avatar='🧑‍🎓' if who == 'user' else '🤖'):
+            st.markdown(msg)
+            if who == 'assistant' and st.button('🔊 Read aloud', key=f'read_ai_reply_{msg_idx}'):
+                import streamlit.components.v1 as components
+                components.html(
+                    '<script>const utterance = new SpeechSynthesisUtterance('
+                    + json.dumps(msg) +
+                    '); window.speechSynthesis.cancel(); window.speechSynthesis.speak(utterance);</script>',
+                    height=0
+                )
 
-    user_message=st.chat_input('Message SmartStudy AI...')
-    if user_message:
-        st.session_state.chat_history.append(('user',user_message.strip()))
-        with st.spinner('Thinking...'):
-            answer=ai_conversation(st.session_state.chat_history)
-        if answer:
-            st.session_state.chat_history.append(('assistant',answer))
-        else:
-            if not api_key():
-                fallback='Live AI is not connected yet. Add GROQ_API_KEY in Streamlit Cloud → Manage app → Settings → Secrets, then restart the app. Your message is saved in this conversation; try again after connecting the key.'
-            else:
-                fallback='I could not get a response from Groq. Please open Settings → Test AI connection to check the connection and model. Your message is still in this conversation.'
-            st.session_state.chat_history.append(('assistant',fallback))
-        st.rerun()
-    st.caption('SmartStudy AI · Powered by Groq when the API connection is active.')
-
-    # Picture search is also available directly inside the AI Study Assistant.
     st.markdown('---')
-    st.markdown('### 🖼️ Visual help — find educational pictures')
-    st.caption('Search for real educational images related to the question you are studying. Images come from Wikimedia Commons; open each source to check its licence.')
-    assistant_image_query = st.text_input(
-        'What would you like to see?',
-        key='assistant_commons_image_query',
-        placeholder='e.g. mitosis stages, human heart, binary search tree'
+    st.markdown('### Your message')
+    upload_version = st.session_state.get('assistant_upload_version', 0)
+    upload_key = f'assistant_files_{upload_version}'
+    uploads = st.file_uploader(
+        '📎 Attach study files or photos from your device/gallery',
+        type=['pdf', 'docx', 'txt', 'png', 'jpg', 'jpeg', 'webp'],
+        accept_multiple_files=True,
+        key=upload_key,
+        help='Supported: PDF, DOCX, TXT, PNG, JPG, JPEG and WEBP. Up to 15 MB per file.'
     )
-    if st.button('🔎 Find pictures', key='assistant_search_pictures', use_container_width=True):
-        if not assistant_image_query.strip():
-            st.warning('Enter a topic or picture description first.')
+    if uploads:
+        preview_cols = st.columns(min(3, len(uploads)))
+        for idx, item in enumerate(uploads):
+            with preview_cols[idx % len(preview_cols)]:
+                if item.type and item.type.startswith('image/'):
+                    st.image(item, caption=item.name, use_container_width=True)
+                else:
+                    st.markdown(f'<div class="tool-tile">📄<br><b>{item.name}</b><br><small>{item.size/1024:.0f} KB</small></div>',
+                                unsafe_allow_html=True)
+
+    draft_version = st.session_state.get('assistant_draft_version', 0)
+    draft_key = f'assistant_draft_{draft_version}'
+    voice_col, voice_help = st.columns([2, 3])
+    with voice_col:
+        voice_recording = st.audio_input('🎙️ Record a voice message', key='assistant_voice_input')
+    with voice_help:
+        st.caption('Record your question using your microphone. SmartStudy AI will transcribe it and add the words to your message.')
+    if voice_recording:
+        st.audio(voice_recording)
+        if st.button('🎧 Transcribe voice to message', key='transcribe_assistant_voice'):
+            if not api_key():
+                st.error('Voice transcription needs a working GROQ_API_KEY in your app secrets.')
+            else:
+                with st.spinner('Transcribing your voice…'):
+                    transcript = transcribe_assistant_audio(voice_recording.getvalue())
+                if transcript:
+                    current_draft = st.session_state.get(draft_key, '')
+                    st.session_state[draft_key] = (current_draft + '\n' + transcript).strip()
+                    st.success('Voice message transcribed. You can edit it before sending.')
+                    st.rerun()
+                else:
+                    st.error('Voice transcription failed. Check your Groq connection and try recording again.')
+
+    draft = st.text_area(
+        'Message SmartStudy AI',
+        key=draft_key,
+        height=110,
+        placeholder='Ask a question, describe what you need, or add a prompt for your attachments…'
+    )
+    send_col, clear_col = st.columns([3, 1])
+    with send_col:
+        send_message = st.button('➤ Send message', key='send_assistant_message', use_container_width=True)
+    with clear_col:
+        clear_message = st.button('Clear', key='clear_assistant_composer', use_container_width=True)
+
+    if clear_message:
+        st.session_state.assistant_draft_version = draft_version + 1
+        st.session_state.assistant_upload_version = upload_version + 1
+        st.rerun()
+
+    if send_message:
+        if not (draft.strip() or uploads):
+            st.warning('Write a message or attach at least one file before sending.')
+        elif not api_key():
+            st.error('Live AI is not connected. Add GROQ_API_KEY in Streamlit Cloud → Manage app → Settings → Secrets.')
         else:
-            try:
-                with st.spinner('Finding educational pictures…'):
-                    st.session_state.assistant_commons_images = search_commons_images(assistant_image_query.strip())
-                    st.session_state.assistant_commons_term = assistant_image_query.strip()
-                if not st.session_state.assistant_commons_images:
-                    st.info('No matching images were found. Try a shorter or more specific search phrase.')
-            except Exception as e:
-                st.warning('Picture search is temporarily unavailable. Please try again. Details: ' + str(e)[:180])
-    if st.session_state.get('assistant_commons_images'):
-        st.caption('Picture results for: ' + st.session_state.get('assistant_commons_term', ''))
-        assistant_image_cols = st.columns(2)
-        for idx, item in enumerate(st.session_state.assistant_commons_images):
-            with assistant_image_cols[idx % 2]:
-                st.image(item['image'], use_container_width=True, caption=item['title'])
-                st.caption('Author: ' + item['artist'] + ' · Licence: ' + item['license'])
-                st.markdown('[Open image source and licence](' + item['page'] + ')')
+            image_attachments = []
+            extracted_documents = []
+            attachment_labels = []
+            for uploaded in (uploads or []):
+                try:
+                    data = uploaded.getvalue()
+                    if not data:
+                        raise ValueError('The file is empty.')
+                    if len(data) > 15 * 1024 * 1024:
+                        raise ValueError('The file exceeds the 15 MB limit.')
+                    lower_name = uploaded.name.lower()
+                    if lower_name.endswith(('.png', '.jpg', '.jpeg', '.webp')):
+                        from PIL import Image
+                        with Image.open(BytesIO(data)) as image_file:
+                            image_file.verify()
+                        mime = {'png':'image/png', 'jpg':'image/jpeg', 'jpeg':'image/jpeg', 'webp':'image/webp'}[lower_name.rsplit('.', 1)[-1]]
+                        image_attachments.append({'name': uploaded.name, 'bytes': data, 'mime': mime})
+                        attachment_labels.append('🖼️ ' + uploaded.name)
+                    else:
+                        extracted = extract_assistant_document(uploaded)
+                        if not extracted.strip():
+                            raise ValueError('No readable text could be extracted from this document.')
+                        extracted_documents.append(f'--- {uploaded.name} ---\n{extracted[:18000]}')
+                        attachment_labels.append('📄 ' + uploaded.name)
+                except Exception as exc:
+                    st.error(f'{uploaded.name}: {str(exc)[:180]}')
+            if uploads and len(attachment_labels) == 0:
+                st.warning('No attachment could be read. Please correct the file or send a text-only message.')
+            else:
+                display_text = draft.strip()
+                if attachment_labels:
+                    display_text = (display_text + '\n\n' if display_text else '') + 'Attachments: ' + ', '.join(attachment_labels)
+                st.session_state.chat_history.append(('user', display_text or 'Please explain the attached study material.'))
+                with st.spinner('SmartStudy AI is reviewing your message…'):
+                    answer = ai_assistant_reply(
+                        st.session_state.chat_history[:-1],
+                        draft.strip(),
+                        image_attachments=image_attachments,
+                        document_text='\n\n'.join(extracted_documents)
+                    )
+                if answer:
+                    st.session_state.chat_history.append(('assistant', answer))
+                else:
+                    err = st.session_state.get('last_ai_error', '')
+                    if image_attachments:
+                        message = ('I could not analyse the attached image with the configured Groq vision model. '
+                                   'Check that your Groq account has access to the vision model, then try again.')
+                    else:
+                        message = 'I could not get a response from Groq. Check your API key, model access and connection in Settings.'
+                    if err:
+                        message += '\n\nTechnical detail: ' + err
+                    st.session_state.chat_history.append(('assistant', message))
+                st.session_state.assistant_draft_version = draft_version + 1
+                st.session_state.assistant_upload_version = upload_version + 1
+                st.rerun()
+
+    st.caption('Supported attachments: PDF, DOCX, TXT and gallery images (PNG/JPG/JPEG/WEBP). Voice messages are transcribed with Groq Whisper; the assistant replies in text.')
 
 # -------------------- AI notes generator --------------------
 elif page=='AI Notes Generator':
@@ -805,15 +1121,72 @@ elif page=='Focus Mode':
         record_activity();st.success(f'{minutes} minutes added to your study record.')
     st.caption('This records completed sessions; it is not a background countdown timer.')
 
+
 # -------------------- Videos --------------------
 elif page=='Video Recommendations':
-    page_header('Video Recommendations','Find topic-specific learning videos on YouTube without using fabricated video links.','🎬')
-    topic=st.text_input('What topic do you want to learn?',value=st.session_state.last_topic)
-    kind=st.selectbox('Video style',['Beginner explanation','University lecture','Worked examples','Quick revision'])
-    if topic.strip():
-        q=urllib.parse.quote_plus(topic+' '+kind+' educational');st.link_button('Search learning videos on YouTube ↗',f'https://www.youtube.com/results?search_query={q}',use_container_width=True)
-        st.info('Choose reputable educators or university channels and check that the video matches your course syllabus.')
-    else:st.info('Enter a topic to create a YouTube search.')
+    page_header('Video Recommendations','Get AI-curated learning paths and find matching educational videos.','🎬')
+    st.markdown(
+        '<div class="glass"><div class="eyebrow">PERSONALISED VIDEO DISCOVERY</div>'
+        '<h3 style="margin:.35rem 0">What would you like to understand?</h3>'
+        '<p style="margin:0">SmartStudy AI suggests focused video searches based on your topic, level and learning goal.</p></div>',
+        unsafe_allow_html=True
+    )
+    video_topic = st.text_input('Study topic', value=st.session_state.last_topic,
+                                placeholder='e.g. Cell division, Python OOP, integration')
+    vcol1, vcol2 = st.columns(2)
+    with vcol1:
+        video_level = st.selectbox('Your level', ['Beginner', 'Intermediate', 'University level', 'Exam revision'])
+    with vcol2:
+        video_goal = st.selectbox('What do you need?', ['Understand the concepts', 'Watch worked examples',
+                                                         'Prepare for an exam', 'Quick revision'])
+    if st.button('✨ Generate AI video recommendations', key='generate_ai_video_recs',
+                 use_container_width=True):
+        if not video_topic.strip():
+            st.warning('Enter a topic first so the AI can tailor recommendations.')
+        elif not api_key():
+            st.error('Live AI is not connected. Add GROQ_API_KEY in your app secrets to generate recommendations.')
+        else:
+            rec_prompt = f'''
+Create exactly 5 distinct educational video-search recommendations for:
+Topic: {video_topic}
+Student level: {video_level}
+Learning goal: {video_goal}
+Return ONLY valid JSON:
+{{"recommendations":[{{"focus":"short learning focus","search_query":"specific YouTube search phrase","why":"why this search is useful"}}]}}
+Do not invent specific video titles, URLs, creators, or claim a video was verified.
+Use varied search intents: conceptual explanation, university lecture, animation/visual,
+worked example, and revision where appropriate. Keep search_query concise and useful.
+'''
+            with st.spinner('Planning your learning video searches…'):
+                raw_recs = ai(rec_prompt, "You are an educational video discovery assistant. Return valid JSON only.")
+            parsed = safe_json(raw_recs) if raw_recs else None
+            recommendations = (parsed or {}).get('recommendations', [])
+            if recommendations:
+                st.session_state.ai_video_recommendations = recommendations[:5]
+                st.session_state.ai_video_topic = video_topic.strip()
+            else:
+                st.error('The AI could not create recommendations this time. Please try again.')
+                if st.session_state.get('last_ai_error'):
+                    st.caption(st.session_state.last_ai_error)
+    recommendations = st.session_state.get('ai_video_recommendations', [])
+    if recommendations:
+        st.markdown('### Recommended learning searches')
+        st.caption('These are AI-generated search suggestions. Each link opens live YouTube results; individual videos are not pre-verified.')
+        for idx, rec in enumerate(recommendations, 1):
+            focus = str(rec.get('focus', f'Recommendation {idx}'))
+            query = str(rec.get('search_query', '')).strip()
+            why = str(rec.get('why', '')).strip()
+            if not query:
+                continue
+            with st.container(border=True):
+                st.markdown(f'**{idx}. {focus}**')
+                if why:
+                    st.write(why)
+                youtube_url = 'https://www.youtube.com/results?' + urllib.parse.urlencode({'search_query': query})
+                st.link_button('▶ Search YouTube: ' + query, youtube_url, use_container_width=True)
+    else:
+        st.info('Your recommendations will appear here after you generate them.')
+    st.caption('Tip: compare the video with your course syllabus and prefer university channels or trusted educators.')
 
 # -------------------- Analytics --------------------
 elif page=='My Performance & Analytics':
