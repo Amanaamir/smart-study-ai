@@ -27,7 +27,7 @@ st.set_page_config(
 )
 
 DB_PATH = "smart_study.db"
-MODEL_NAME = "llama-3.3-70b-versatile"
+MODEL_NAME = "openai/gpt-oss-120b"
 
 # ------------------------------ SESSION INIT --------------------------
 for key, default in {
@@ -54,7 +54,7 @@ if DARK:
         "surface2": "#18233E",
         "text": "#F3F6FF",
         "muted": "#9AA8C7",
-        "border": "rgba(151,170,220,.20)",
+        "border": "rgba(151,170,220,.22)",
         "primary": "#8B7CFF",
         "accent": "#39D8E8",
         "hero": "linear-gradient(120deg, #171D3A 0%, #29245B 55%, #123D54 100%)",
@@ -129,35 +129,48 @@ h1, h2, h3, h4 {{
     color: var(--muted) !important;
 }}
 
-[data-testid="stVerticalBlockBorderWrapper"] {{
+/* Containers & forms */
+[data-testid="stVerticalBlockBorderWrapper"],
+[data-testid="stForm"] {{
     background: var(--surface) !important;
     border: 1px solid var(--border) !important;
-    border-radius: 22px !important;
-    padding: 12px 16px !important;
+    border-radius: 20px !important;
+    padding: 14px 16px !important;
     box-shadow: var(--shadow) !important;
 }}
 
-.stTextInput input, .stTextArea textarea, .stNumberInput input, .stDateInput input {{
+/* Text inputs, password eye toggle, date input, textareas */
+[data-testid="stTextInput"] [data-baseweb="base-input"],
+[data-testid="stTextInput"] [data-baseweb="input"],
+[data-testid="stTextArea"] [data-baseweb="base-input"],
+[data-testid="stDateInput"] [data-baseweb="base-input"],
+[data-testid="stDateInput"] [data-baseweb="input"] {{
+    background: var(--surface2) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 12px !important;
+}}
+
+[data-testid="stTextInput"] input,
+[data-testid="stTextArea"] textarea,
+[data-testid="stDateInput"] input,
+[data-testid="stNumberInput"] input {{
     background: var(--surface2) !important;
     color: var(--text) !important;
     -webkit-text-fill-color: var(--text) !important;
-    border: 1px solid var(--border) !important;
-    border-radius: 12px !important;
+    border: 0 !important;
 }}
 
-.stTextInput [data-baseweb="input"] {{
-    background: var(--surface2) !important;
-    border: 1px solid var(--border) !important;
-    border-radius: 12px !important;
-}}
-
-.stTextInput button, [data-testid="stTextInput"] button {{
+[data-testid="stTextInput"] button,
+[data-testid="stTextInput"] [data-testid="InputInstructions"],
+[data-testid="stTextInput"] div[role="button"] {{
     background: var(--surface2) !important;
     color: var(--text) !important;
     border: 0 !important;
 }}
 
-.stTextInput button svg, [data-baseweb="select"] svg {{
+[data-testid="stTextInput"] svg,
+[data-testid="stDateInput"] svg,
+[data-baseweb="select"] svg {{
     fill: var(--text) !important;
     color: var(--text) !important;
 }}
@@ -168,6 +181,9 @@ h1, h2, h3, h4 {{
     opacity: .85;
 }}
 
+/* Selectbox & dropdown popovers */
+[data-testid="stSelectbox"] [data-baseweb="select"] > div,
+[data-testid="stSelectbox"] [data-baseweb="select"] span,
 [data-baseweb="select"] > div,
 [data-baseweb="select"] span,
 [data-baseweb="popover"],
@@ -175,20 +191,22 @@ h1, h2, h3, h4 {{
 [data-baseweb="menu"],
 [role="listbox"],
 [role="option"] {{
-    background: var(--surface) !important;
+    background: var(--surface2) !important;
     color: var(--text) !important;
     -webkit-text-fill-color: var(--text) !important;
     border-color: var(--border) !important;
 }}
 
 [role="option"]:hover {{
-    background: var(--surface2) !important;
+    background: var(--surface) !important;
 }}
 
+/* Radio buttons */
 [data-testid="stRadio"] label, [data-testid="stRadio"] span {{
     color: var(--text) !important;
 }}
 
+/* Buttons */
 div.stButton > button, div.stDownloadButton > button, div.stFormSubmitButton > button {{
     border-radius: 12px !important;
     border: 1px solid var(--border) !important;
@@ -207,9 +225,11 @@ div.stButton > button:hover, div.stDownloadButton > button:hover, div.stFormSubm
 div.stButton > button[kind="primary"], div.stFormSubmitButton > button[kind="primary"] {{
     background: linear-gradient(120deg, var(--primary), var(--accent)) !important;
     color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
     border: 0 !important;
 }}
 
+/* Hero & KPIs */
 .hero-card {{
     background: var(--hero);
     border-radius: 24px;
@@ -237,6 +257,7 @@ div.stButton > button[kind="primary"], div.stFormSubmitButton > button[kind="pri
     color: var(--text);
 }}
 
+/* Tabs, Expanders, Metrics, Chat, File Uploader */
 .stTabs [data-baseweb="tab-list"] {{
     gap: 8px;
     border-bottom: 1px solid var(--border);
@@ -251,6 +272,9 @@ div.stButton > button[kind="primary"], div.stFormSubmitButton > button[kind="pri
     font-weight: 700 !important;
 }}
 
+[data-testid="stExpander"],
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] details,
 div[data-testid="stMetric"],
 [data-testid="stChatMessage"],
 [data-testid="stAlert"],
@@ -292,18 +316,30 @@ def db():
     )""")
     conn.execute("""CREATE TABLE IF NOT EXISTS notes(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT,
-        title TEXT,
-        body TEXT,
-        created_at TEXT
+        username TEXT NOT NULL,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        created_at TEXT NOT NULL
     )""")
     conn.execute("""CREATE TABLE IF NOT EXISTS tasks(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT,
-        task TEXT,
-        due TEXT,
-        done INTEGER DEFAULT 0
+        username TEXT NOT NULL,
+        task TEXT NOT NULL,
+        due TEXT NOT NULL,
+        done INTEGER NOT NULL DEFAULT 0
     )""")
+
+    # Migrate legacy tables missing username/done columns safely
+    note_cols = [r[1] for r in conn.execute("PRAGMA table_info(notes)").fetchall()]
+    if note_cols and "username" not in note_cols:
+        conn.execute("ALTER TABLE notes ADD COLUMN username TEXT NOT NULL DEFAULT ''")
+    task_cols = [r[1] for r in conn.execute("PRAGMA table_info(tasks)").fetchall()]
+    if task_cols:
+        if "username" not in task_cols:
+            conn.execute("ALTER TABLE tasks ADD COLUMN username TEXT NOT NULL DEFAULT ''")
+        if "done" not in task_cols:
+            conn.execute("ALTER TABLE tasks ADD COLUMN done INTEGER NOT NULL DEFAULT 0")
+
     conn.commit()
     return conn
 
@@ -356,16 +392,20 @@ def ask_ai(prompt, history=None, system="You are Smart Study AI, a clear, accura
         msgs.extend(history[-10:])
     if not history or history[-1].get("content") != prompt:
         msgs.append({"role": "user", "content": prompt})
-    try:
-        res = client.chat.completions.create(
-            model=MODEL_NAME,
-            messages=msgs,
-            temperature=0.65,
-            max_tokens=1800,
-        )
-        return res.choices[0].message.content, None
-    except Exception as exc:
-        return None, f"Groq request failed: {exc}"
+    models_to_try = [MODEL_NAME, "openai/gpt-oss-20b"]
+    last_err = None
+    for model_id in models_to_try:
+        try:
+            res = client.chat.completions.create(
+                model=model_id,
+                messages=msgs,
+                temperature=0.65,
+                max_tokens=1800,
+            )
+            return res.choices[0].message.content, None
+        except Exception as exc:
+            last_err = exc
+    return None, f"Groq request failed: {last_err}"
 
 # ------------------------------ AUTH SCREEN ---------------------------
 if not st.session_state.authenticated:
