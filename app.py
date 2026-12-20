@@ -699,36 +699,6 @@ elif page=='AI Study Assistant':
         st.rerun()
     st.caption('SmartStudy AI · Powered by Groq when the API connection is active.')
 
-    # Picture search is also available directly inside the AI Study Assistant.
-    st.markdown('---')
-    st.markdown('### 🖼️ Visual help — find educational pictures')
-    st.caption('Search for real educational images related to the question you are studying. Images come from Wikimedia Commons; open each source to check its licence.')
-    assistant_image_query = st.text_input(
-        'What would you like to see?',
-        key='assistant_commons_image_query',
-        placeholder='e.g. mitosis stages, human heart, binary search tree'
-    )
-    if st.button('🔎 Find pictures', key='assistant_search_pictures', use_container_width=True):
-        if not assistant_image_query.strip():
-            st.warning('Enter a topic or picture description first.')
-        else:
-            try:
-                with st.spinner('Finding educational pictures…'):
-                    st.session_state.assistant_commons_images = search_commons_images(assistant_image_query.strip())
-                    st.session_state.assistant_commons_term = assistant_image_query.strip()
-                if not st.session_state.assistant_commons_images:
-                    st.info('No matching images were found. Try a shorter or more specific search phrase.')
-            except Exception as e:
-                st.warning('Picture search is temporarily unavailable. Please try again. Details: ' + str(e)[:180])
-    if st.session_state.get('assistant_commons_images'):
-        st.caption('Picture results for: ' + st.session_state.get('assistant_commons_term', ''))
-        assistant_image_cols = st.columns(2)
-        for idx, item in enumerate(st.session_state.assistant_commons_images):
-            with assistant_image_cols[idx % 2]:
-                st.image(item['image'], use_container_width=True, caption=item['title'])
-                st.caption('Author: ' + item['artist'] + ' · Licence: ' + item['license'])
-                st.markdown('[Open image source and licence](' + item['page'] + ')')
-
 # -------------------- AI notes generator --------------------
 elif page=='AI Notes Generator':
     page_header('AI Notes Generator','Create organised, exam-ready notes from any topic or paste your lecture text for a structured rewrite.','📚')
@@ -912,31 +882,6 @@ elif page=='AI Mind Maps':
         except Exception as e:
             st.info('The text outline is ready, but the diagram renderer could not display this result. '+str(e)[:160])
 
-
-    st.markdown('---')
-    st.markdown('### 🖼️ Find educational pictures')
-    st.caption('Search Wikimedia Commons for real educational images. Results include a source page and licence information; check the source before reusing an image.')
-    image_query = st.text_input('What picture do you need?', key='commons_image_query', placeholder='e.g. human heart anatomy, photosynthesis, solar system')
-    if st.button('🔎 Search educational pictures', key='search_educational_pictures', use_container_width=True):
-        if not image_query.strip():
-            st.warning('Enter a topic or picture description first.')
-        else:
-            try:
-                with st.spinner('Finding educational pictures…'):
-                    st.session_state.commons_images = search_commons_images(image_query.strip())
-                    st.session_state.commons_image_term = image_query.strip()
-                if not st.session_state.commons_images:
-                    st.info('No matching images were found. Try a shorter or more specific search phrase.')
-            except Exception as e:
-                st.warning('Picture search is temporarily unavailable. Please try again. Details: ' + str(e)[:180])
-    if st.session_state.get('commons_images'):
-        st.caption('Search results for: ' + st.session_state.get('commons_image_term', ''))
-        image_cols = st.columns(2)
-        for idx, item in enumerate(st.session_state.commons_images):
-            with image_cols[idx % 2]:
-                st.image(item['image'], use_container_width=True, caption=item['title'])
-                st.caption('Author: ' + item['artist'] + ' · Licence: ' + item['license'])
-                st.markdown('[Open image source and licence](' + item['page'] + ')')
 
 # -------------------- Planner --------------------
 elif page=='Study Planner':
