@@ -275,7 +275,7 @@ def streak():
     while d.isoformat() in days:n+=1;d-=timedelta(days=1)
     return n
 def page_header(title,subtitle,icon='✨'):
-    st.markdown(f'<div class="glass"><div class="eyebrow">SMARTSTUDY AI WORKSPACE</div><h1 style="margin:.3rem 0">{icon} {title}</h1><p style="margin:0">{subtitle}</p></div>',unsafe_allow_html=True)
+    st.markdown(f'<div class="glass"><h1 style="margin:.3rem 0">{icon} {title}</h1><p style="margin:0">{subtitle}</p></div>',unsafe_allow_html=True)
 def topic_controls(key='topic'):
     a,b=st.columns([3,1])
     with a:t=st.text_input('Topic / subject',key=key,placeholder='e.g. Cell biology, Python functions, calculus')
@@ -1594,3 +1594,100 @@ with st.popover('🤖',help='Open the full SmartStudy AI chat'):
         st.rerun()
 
 st.markdown('<div class="footer">Built with Streamlit + AI · Verify important academic facts with your course material.</div>',unsafe_allow_html=True)
+
+
+# -------------------- Final component color consistency --------------------
+# Catch Streamlit/BaseWeb elements that can retain their default colors in either theme.
+if _theme_light:
+    _component_css = r"""
+    [data-testid="stVerticalBlockBorderWrapper"]>div,
+    [data-testid="stForm"], [data-testid="stExpander"],
+    [data-testid="stMetric"], [data-testid="stTable"],
+    [data-testid="stDataFrame"], [data-testid="stDataEditor"],
+    [data-testid="stFileUploader"], [data-testid="stCameraInput"],
+    [data-testid="stChatMessage"], [data-testid="stChatInput"],
+    [data-testid="stAlert"], [data-testid="stNotification"],
+    [data-testid="stStatusWidget"] {
+      background:#FFFFFF!important; color:#334155!important;
+      border-color:#D6DFEF!important;
+    }
+    [data-testid="stMetricLabel"], [data-testid="stMetricValue"],
+    [data-testid="stMetricDelta"], [data-testid="stTable"] *,
+    [data-testid="stDataFrame"] *, [data-testid="stDataEditor"] *,
+    [data-testid="stFileUploader"] *, [data-testid="stCameraInput"] *,
+    [data-testid="stChatMessage"] *, [data-testid="stChatInput"] *,
+    [data-testid="stForm"] label, [data-testid="stExpander"] summary * {
+      color:#334155!important;
+    }
+    input, textarea, [data-baseweb="input"] input,
+    [data-baseweb="textarea"] textarea, [data-baseweb="select"] input,
+    [data-baseweb="select"]>div, [data-baseweb="datepicker"] input,
+    [data-baseweb="timepicker"] input {
+      background:#FFFFFF!important; color:#111827!important;
+      border-color:#C7D3E6!important;
+    }
+    [data-baseweb="menu"], [data-baseweb="popover"],
+    [role="listbox"], [role="option"],
+    [data-testid="stPopoverContent"] {
+      background:#FFFFFF!important; color:#1F2937!important;
+    }
+    [role="option"] *, [data-baseweb="menu"] * {color:#1F2937!important;}
+    [data-testid="stRadio"] label, [data-testid="stCheckbox"] label,
+    [data-testid="stToggle"] label, [data-testid="stSlider"] label,
+    [data-testid="stSelectbox"] label, [data-testid="stMultiSelect"] label,
+    [data-testid="stDateInput"] label, [data-testid="stTimeInput"] label {
+      color:#334155!important;
+    }
+    [data-testid="stTabs"] button {color:#64748B!important;}
+    [data-testid="stTabs"] button[aria-selected="true"] {color:#4338CA!important;}
+    [data-testid="stProgressBar"]>div {background:#E8EEF8!important;}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] div {color:inherit!important;}
+    [data-testid="stFileUploader"] section {background:#F8FAFC!important;border-color:#C7D3E6!important;}
+    """
+else:
+    _component_css = r"""
+    [data-testid="stVerticalBlockBorderWrapper"]>div,
+    [data-testid="stForm"], [data-testid="stExpander"],
+    [data-testid="stMetric"], [data-testid="stTable"],
+    [data-testid="stDataFrame"], [data-testid="stDataEditor"],
+    [data-testid="stFileUploader"], [data-testid="stCameraInput"],
+    [data-testid="stChatMessage"], [data-testid="stChatInput"],
+    [data-testid="stAlert"], [data-testid="stNotification"],
+    [data-testid="stStatusWidget"] {
+      background:#151D3D!important; color:#E7ECFA!important;
+      border-color:#344365!important;
+    }
+    [data-testid="stMetricLabel"], [data-testid="stMetricValue"],
+    [data-testid="stMetricDelta"], [data-testid="stTable"] *,
+    [data-testid="stDataFrame"] *, [data-testid="stDataEditor"] *,
+    [data-testid="stFileUploader"] *, [data-testid="stCameraInput"] *,
+    [data-testid="stChatMessage"] *, [data-testid="stChatInput"] *,
+    [data-testid="stForm"] label, [data-testid="stExpander"] summary * {
+      color:#E7ECFA!important;
+    }
+    input, textarea, [data-baseweb="input"] input,
+    [data-baseweb="textarea"] textarea, [data-baseweb="select"] input,
+    [data-baseweb="select"]>div, [data-baseweb="datepicker"] input,
+    [data-baseweb="timepicker"] input {
+      background:#0D1733!important; color:#F8FAFC!important;
+      border-color:#475569!important;
+    }
+    [data-baseweb="menu"], [data-baseweb="popover"],
+    [role="listbox"], [role="option"],
+    [data-testid="stPopoverContent"] {
+      background:#151D3D!important; color:#F8FAFC!important;
+    }
+    [role="option"] *, [data-baseweb="menu"] * {color:#F8FAFC!important;}
+    [data-testid="stRadio"] label, [data-testid="stCheckbox"] label,
+    [data-testid="stToggle"] label, [data-testid="stSlider"] label,
+    [data-testid="stSelectbox"] label, [data-testid="stMultiSelect"] label,
+    [data-testid="stDateInput"] label, [data-testid="stTimeInput"] label {
+      color:#CBD5E1!important;
+    }
+    [data-testid="stTabs"] button {color:#AAB6D0!important;}
+    [data-testid="stTabs"] button[aria-selected="true"] {color:#67E8F9!important;}
+    [data-testid="stProgressBar"]>div {background:#263452!important;}
+    [data-testid="stAlert"] p, [data-testid="stAlert"] div {color:inherit!important;}
+    [data-testid="stFileUploader"] section {background:#0D1733!important;border-color:#475569!important;}
+    """
+st.markdown(f"<style>{_component_css}</style>", unsafe_allow_html=True)
