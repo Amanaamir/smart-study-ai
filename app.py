@@ -25,18 +25,6 @@ div[data-baseweb="select"]>div{background:#171431;border-color:#ffffff30;border-
 .glass{background:linear-gradient(120deg,#4F46E5aa,#7C3AED88,#06B6D455);border:1px solid #ffffff2a;border-radius:20px;padding:1.25rem 1.4rem;box-shadow:0 15px 45px #09051f55}
 .panel{background:#FFFFFF14;border:1px solid #FFFFFF20;border-radius:18px;padding:1.1rem 1.2rem;box-shadow:0 12px 34px #07051b35;transition:all .3s ease}.panel:hover{border-color:#22D3EE88;box-shadow:0 12px 34px #22D3EE18}
 .tool-tile{background:#FFFFFF12;border:1px solid #FFFFFF20;border-radius:17px;padding:1rem;min-height:132px;transition:all .3s ease}.tool-tile:hover{transform:translateY(-4px);border-color:#22D3EE;box-shadow:0 12px 30px #22D3EE22}
-.visual-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:1rem 0}
-.visual-card{background:linear-gradient(145deg,#ffffff19,#ffffff08);border:1px solid #ffffff26;border-radius:17px;padding:15px;min-height:112px;box-shadow:0 10px 25px #08051b25}
-.visual-icon{font-size:1.65rem;margin-bottom:7px}.visual-card b{display:block;color:#fff;font-size:.96rem}.visual-card span{display:block;color:#CBD5E1;font-size:.8rem;margin-top:4px}
-.mindmap-wrap{background:radial-gradient(circle at 50% 0%,#7C3AED55,transparent 55%),#171431;border:1px solid #ffffff26;border-radius:20px;padding:18px;margin:1rem 0}
-.mindmap-root{max-width:420px;margin:0 auto 18px;text-align:center;padding:14px 18px;border-radius:15px;background:linear-gradient(110deg,#4F46E5,#A855F7);color:white;font-weight:800;font-size:1.15rem;box-shadow:0 8px 25px #7C3AED55}
-.mindmap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-.mindmap-branch{border:1px solid #22D3EE55;background:#ffffff0d;border-radius:14px;padding:13px;color:#E2E8F0}
-.mindmap-branch strong{display:block;color:#67E8F9;margin-bottom:7px}.mindmap-branch ul{margin:0;padding-left:18px}.mindmap-branch li{font-size:.83rem;margin:4px 0;color:#CBD5E1}
-.flashcard-visual{background:linear-gradient(145deg,#4F46E5aa,#A855F766);border:1px solid #ffffff35;border-radius:17px;padding:17px;min-height:145px;margin-bottom:12px;box-shadow:0 10px 25px #08051b25}
-.flashcard-visual .front{font-weight:800;color:#fff;font-size:1rem;margin:7px 0 12px}.flashcard-visual .back{color:#F1F5F9;font-size:.88rem;border-top:1px solid #ffffff35;padding-top:10px}
-@media(max-width:700px){.visual-strip{grid-template-columns:1fr}.mindmap-grid{grid-template-columns:1fr}}
-
 .eyebrow{font-size:.72rem;letter-spacing:1.8px;color:#22D3EE;font-weight:800}.muted{color:#CBD5E1}.successbox{background:#064E3B55;border:1px solid #34D39977;border-radius:13px;padding:12px}.warnbox{background:#78350F55;border:1px solid #FBBF2477;border-radius:13px;padding:12px}
 [data-testid="stProgressBar"]>div>div{background:linear-gradient(90deg,#22D3EE,#A855F7)}.footer{text-align:center;color:#94A3B8;border-top:1px solid #ffffff20;padding:1.5rem;margin-top:3rem;font-size:.82rem}
 /* Fixed floating tutor — top-right */ div[data-testid="stPopover"]{position:fixed!important;right:22px!important;top:68px!important;bottom:auto!important;z-index:99999!important;width:54px!important;pointer-events:auto!important}
@@ -185,31 +173,6 @@ def streak():
     return n
 def page_header(title,subtitle,icon='✨'):
     st.markdown(f'<div class="glass"><div class="eyebrow">SMARTSTUDY AI WORKSPACE</div><h1 style="margin:.3rem 0">{icon} {title}</h1><p style="margin:0">{subtitle}</p></div>',unsafe_allow_html=True)
-
-def render_mindmap(text, fallback_title='Your topic'):
-    """Turn an AI Markdown outline into a visual branch diagram."""
-    import html
-    lines=[ln.rstrip() for ln in text.splitlines() if ln.strip()]
-    title=html.escape(fallback_title);branches=[];current=None
-    for line in lines:
-        clean=line.strip().lstrip('#').strip()
-        if not clean:continue
-        if line.startswith('#') and not branches:
-            title=html.escape(clean);continue
-        if re.match(r'^(?:[-*+] |\d+[.)] )',clean):
-            item=re.sub(r'^(?:[-*+] |\d+[.)] )','',clean).strip()
-            indent=len(line)-len(line.lstrip())
-            if indent<=2 or current is None:
-                current={'title':item,'children':[]};branches.append(current)
-            else:current['children'].append(item)
-    if not branches:
-        for item in [x.strip('- *') for x in lines if x.strip('- *')][:6]:
-            branches.append({'title':item,'children':[]})
-    cards=[]
-    for branch in branches[:8]:
-        children=''.join(f'<li>{html.escape(c)}</li>' for c in branch['children'][:6])
-        cards.append(f'<div class="mindmap-branch"><strong>{html.escape(branch["title"])}</strong><ul>{children}</ul></div>')
-    st.markdown(f'<div class="mindmap-wrap"><div class="mindmap-root">✦ {title} ✦</div><div class="mindmap-grid">{"".join(cards)}</div></div>',unsafe_allow_html=True)
 def topic_controls(key='topic'):
     a,b=st.columns([3,1])
     with a:t=st.text_input('Topic / subject',key=key,placeholder='e.g. Cell biology, Python functions, calculus')
@@ -244,32 +207,24 @@ def make_quiz(topic,level,count):
     return qs,demo
 
 # -------------------- Navigation --------------------
-# One flat sidebar: every destination is directly accessible.
+# Keep every destination at one level: no expandable menus or nested options.
 menu_items = [
     ("🏠", "Dashboard"),
-    ("📚", "AI Study Studio"),
-    ("👤", "Student Profile"),
     ("🤖", "AI Study Assistant"),
+    ("📝", "Assignment Helper"),
+    ("📚", "AI Notes Generator"),
+    ("📄", "PDF Notes Reader"),
+    ("🗺️", "AI Mind Maps"),
     ("🎬", "Video Recommendations"),
-    ("✅", "Quiz Checker"),
     ("📝", "Practice & Exams"),
+    ("✅", "Quiz Checker"),
     ("🧠", "Smart Revision Mode"),
-    ("📊", "My Progress"),
+    ("🃏", "Smart Flashcards"),
     ("📅", "Study Planner"),
+    ("⏱️", "Focus Mode"),
 ]
-all_pages = [label for _, label in menu_items] + ["Settings"]
-# Send older saved page names to their new combined destinations.
-page_aliases = {
-    "Assignment Helper": "AI Study Studio",
-    "AI Notes Generator": "AI Study Studio",
-    "PDF Notes Reader": "AI Study Studio",
-    "AI Mind Maps": "AI Study Studio",
-    "Smart Flashcards": "Smart Revision Mode",
-    "My Performance & Analytics": "My Progress",
-    "Focus Mode": "Dashboard",
-}
-if st.session_state.page in page_aliases:
-    st.session_state.page = page_aliases[st.session_state.page]
+all_pages = [label for _, label in menu_items] + [
+    "Student Profile", "My Performance & Analytics", "Settings"]
 if st.session_state.page not in all_pages:
     st.session_state.page = "Dashboard"
 
@@ -282,6 +237,14 @@ with st.sidebar:
                      type="primary" if st.session_state.page==label else "secondary"):
             st.session_state.page=label
             st.rerun()
+    if st.button("📊  My Progress",key="nav_MyProgress",use_container_width=True,
+                 type="primary" if st.session_state.page=="My Performance & Analytics" else "secondary"):
+        st.session_state.page="My Performance & Analytics"
+        st.rerun()
+    if st.button("👤  Student Profile",key="nav_Profile",use_container_width=True,
+                 type="primary" if st.session_state.page=="Student Profile" else "secondary"):
+        st.session_state.page="Student Profile"
+        st.rerun()
     st.markdown('---')
     if st.button("⚙️  Settings",key="nav_Settings",use_container_width=True,
                  type="primary" if st.session_state.page=="Settings" else "secondary"):
@@ -293,6 +256,9 @@ with st.sidebar:
         st.rerun()
 
 page=st.session_state.page
+if page in ("Question Bank", "Quiz Generator", "Exam Paper Generator"):
+    page = "Practice & Exams"
+    st.session_state.page = page
 
 # -------------------- Dashboard --------------------
 if page=='Dashboard':
@@ -300,7 +266,7 @@ if page=='Dashboard':
     st.markdown('### What would you like to do?')
     quick_actions=[
         ('🤖','Ask AI','Get help with a question.','AI Study Assistant'),
-        ('📚','Study Studio','Create notes, read PDFs, build mind maps and get assignment help.','AI Study Studio'),
+        ('📝','Create notes','Turn a topic into clear study notes.','AI Notes Generator'),
         ('❓','Practise','Generate questions and test yourself.','Practice & Exams'),
     ]
     action_cols=st.columns(3)
@@ -311,15 +277,9 @@ if page=='Dashboard':
                 st.session_state.page=destination
                 st.rerun()
 
-    st.markdown('''<div class="visual-strip">
-    <div class="visual-card"><div class="visual-icon">🧩</div><b>Understand</b><span>Turn difficult ideas into clear notes and mind maps.</span></div>
-    <div class="visual-card"><div class="visual-icon">🎯</div><b>Practise</b><span>Build confidence with questions and instant feedback.</span></div>
-    <div class="visual-card"><div class="visual-icon">📈</div><b>Improve</b><span>Track only the study activity you actually record.</span></div>
-    </div>''',unsafe_allow_html=True)
-
     st.markdown('### Your activity')
     m1,m2,m3=st.columns(3)
-    m1.metric('Study activities',st.session_state.activities)
+    m1.metric('Focus time',f"{st.session_state.study_minutes} min")
     m2.metric('Quiz attempts',len(st.session_state.quiz_history))
     m3.metric('Assignments',len(st.session_state.assignments))
     if not st.session_state.study_minutes and not st.session_state.quiz_history and not st.session_state.assignments:
@@ -338,19 +298,19 @@ if page=='Dashboard':
                 st.rerun()
     else:
         st.caption('No assignments added yet.')
-    st.markdown('### ＋ Add an assignment')
-    with st.form('add_assignment'):
-        sub=st.text_input('Subject')
-        title=st.text_input('Assignment title')
-        due=st.text_input('Due date (optional)',placeholder='e.g. 24 December')
-        ok=st.form_submit_button('Add assignment')
-    if ok:
-        if sub.strip() and title.strip():
-            st.session_state.assignments.append({'subject':sub.strip(),'title':title.strip(),'due':due.strip() or 'Not set','done':False})
-            st.success('Assignment added.')
-            st.rerun()
-        else:
-            st.warning('Enter both a subject and assignment title.')
+    with st.expander('＋ Add an assignment'):
+        with st.form('add_assignment'):
+            sub=st.text_input('Subject')
+            title=st.text_input('Assignment title')
+            due=st.text_input('Due date (optional)',placeholder='e.g. 24 December')
+            ok=st.form_submit_button('Add assignment')
+        if ok:
+            if sub.strip() and title.strip():
+                st.session_state.assignments.append({'subject':sub.strip(),'title':title.strip(),'due':due.strip() or 'Not set','done':False})
+                st.success('Assignment added.')
+                st.rerun()
+            else:
+                st.warning('Enter both a subject and assignment title.')
 
     st.markdown('### More study tools')
     st.caption('All your existing tools are still available in the left menu.')
@@ -362,97 +322,7 @@ elif page=='Student Profile':
         st.text_input('Full name',value=st.session_state.full_name,disabled=True);st.text_input('Username',value=st.session_state.username,disabled=True)
         st.info('Your account is stored in the app database. Passwords are stored as salted PBKDF2 hashes.')
     st.markdown('### Learning snapshot')
-    x,y,z=st.columns(3);x.metric('Activities',st.session_state.activities);y.metric('Quiz attempts',len(st.session_state.quiz_history));z.metric('Active study days',len(st.session_state.streak_days))
-
-# -------------------- AI Study Studio --------------------
-elif page=='AI Study Studio':
-    page_header('AI Study Studio','One workspace for assignments, notes, PDF learning and visual mind maps.','📚')
-    st.markdown('<div class="visual-strip"><div class="visual-card"><div class="visual-icon">📝</div><b>Understand</b><span>Break down assignment questions and difficult concepts.</span></div><div class="visual-card"><div class="visual-icon">📄</div><b>Organise</b><span>Turn topics, lecture text and PDFs into useful notes.</span></div><div class="visual-card"><div class="visual-icon">🗺️</div><b>Visualise</b><span>Connect main ideas with clear visual mind maps.</span></div></div>',unsafe_allow_html=True)
-
-    # Each capability is a clearly separated workspace section on this page.
-    st.markdown('---')
-    st.markdown('## 📝 Assignment Helper')
-    st.caption('Understand an assignment, plan your response and improve your own work.')
-    with st.form('studio_assignment_form'):
-        studio_subject=st.text_input('Subject',key='studio_assignment_subject')
-        studio_assignment=st.text_area('Assignment question or instructions',height=120,key='studio_assignment_prompt',placeholder='Paste the full assignment brief here...')
-        studio_task=st.selectbox('How should AI help?',['Explain what the question is asking','Create a detailed outline','Develop a step-by-step solution approach','Draft a sample response for learning','Review and improve my own draft','Suggest research questions and key points'],key='studio_assignment_task')
-        studio_level=st.selectbox('Academic level',['Undergraduate','Advanced undergraduate','Postgraduate'],key='studio_assignment_level')
-        studio_go=st.form_submit_button('Get assignment help',use_container_width=True)
-    if studio_go:
-        if not studio_assignment.strip():
-            st.warning('Paste your assignment question first.')
-        else:
-            with st.spinner('Working through your assignment...'):
-                studio_out,studio_demo=ai_or_demo(f'Subject: {studio_subject}. Academic level: {studio_level}. Student needs: {studio_task}. Assignment instructions:\n{studio_assignment}\nGive structured guidance, explain reasoning, flag where sources are needed, do not fabricate references. Encourage original work and course policy compliance.','## Assignment guidance\n\n1. Identify the task verb and expected output.\n2. Break the prompt into smaller requirements.\n3. Build an outline with an introduction, main sections, evidence, and conclusion.\n4. Use your own course sources and cite them accurately.')
-            status(studio_demo);st.markdown(studio_out);record_activity()
-
-    st.markdown('---')
-    st.markdown('## 📚 AI Notes Generator')
-    st.caption('Create organised notes from a topic or your own lecture material.')
-    studio_notes_mode=st.radio('Notes source',['A topic','My pasted text'],horizontal=True,key='studio_notes_mode')
-    if studio_notes_mode=='A topic':
-        studio_notes_topic=st.text_input('Topic / subject',key='studio_notes_topic',placeholder='e.g. Cell biology or data structures')
-        studio_notes_level=st.selectbox('Explanation level',['Easy','Medium','Hard'],key='studio_notes_level')
-        studio_notes_source=''
-    else:
-        studio_notes_topic='Pasted lecture material'
-        studio_notes_level=st.selectbox('Explanation level',['Easy','Medium','Advanced'],key='studio_notes_pasted_level')
-        studio_notes_source=st.text_area('Paste lecture notes or class material',height=140,key='studio_notes_source')
-    studio_notes_style=st.selectbox('Notes format',['Detailed university notes','Concise revision notes','Exam-focused notes','Beginner-friendly notes'],key='studio_notes_style')
-    if st.button('Generate study notes',key='studio_generate_notes',use_container_width=True):
-        if studio_notes_mode=='A topic' and not studio_notes_topic.strip():
-            st.warning('Enter a topic first.')
-        elif studio_notes_mode=='My pasted text' and not studio_notes_source.strip():
-            st.warning('Paste your material first.')
-        else:
-            with st.spinner('Organising your study notes...'):
-                studio_notes_out,studio_notes_demo=ai_or_demo(f'Create {studio_notes_style} at {studio_notes_level} level. Topic: {studio_notes_topic}. Include learning objectives, definitions, clear headings, explanations, examples, key terms, common misconceptions, a recap and 5 review questions. Do not invent citations. Source material: {studio_notes_source[:20000]}',demo_summary(studio_notes_topic)+'\n\n### Important terms\n- Verify definitions with your course material.\n\n### Review questions\n1. What is the main idea?\n2. What are its key components?')
-            status(studio_notes_demo);st.markdown(studio_notes_out);record_activity()
-
-    st.markdown('---')
-    st.markdown('## 📄 PDF Notes Reader')
-    st.caption('Extract text from a PDF and turn it into study material.')
-    studio_pdf=st.file_uploader('Upload a text-based PDF',type=['pdf'],key='studio_pdf_upload')
-    if studio_pdf:
-        try:
-            from pypdf import PdfReader
-            studio_reader=PdfReader(studio_pdf)
-            studio_pdf_text='\n'.join(pg.extract_text() or '' for pg in studio_reader.pages)
-            if not studio_pdf_text.strip():
-                st.warning('No selectable text was found. This may be a scanned PDF; OCR is not included.')
-            else:
-                st.success(f'Read {len(studio_reader.pages)} pages · {len(studio_pdf_text):,} characters extracted.')
-                st.text_area('Extracted text preview',studio_pdf_text[:5000],height=130,disabled=True,key='studio_pdf_preview')
-                studio_pdf_action=st.selectbox('What should AI create?',['Concise summary','Detailed structured notes','Important definitions and key points','Practice questions with answers','Revision sheet','Explain difficult sections'],key='studio_pdf_action')
-                if st.button('Create study material from PDF',key='studio_pdf_create',use_container_width=True):
-                    with st.spinner('Reading and preparing your material...'):
-                        studio_pdf_out,studio_pdf_demo=ai_or_demo(f'Use ONLY the source text below. Task: {studio_pdf_action}. Create accurate, organised university study material. If the source does not contain an answer, say so.\n\nSOURCE:\n{studio_pdf_text[:24000]}','## PDF study material\n\n'+demo_summary(studio_pdf.name))
-                    status(studio_pdf_demo);st.markdown(studio_pdf_out);record_activity()
-        except Exception as e:
-            st.error(f'Could not read this PDF: {e}')
-    else:
-        st.info('Upload a PDF to begin. Text-based PDFs work best; scanned-image OCR is not included.')
-
-    st.markdown('---')
-    st.markdown('## 🗺️ AI Mind Maps')
-    st.caption('Turn a complex topic into a visual map of connected ideas.')
-    studio_mind_topic=st.text_input('Mind map topic',key='studio_mind_topic',placeholder='e.g. Photosynthesis, networking or Python OOP')
-    studio_mind_level=st.selectbox('Mind map level',['Easy','Medium','Hard'],key='studio_mind_level')
-    if st.button('Generate visual mind map',key='studio_generate_mindmap',use_container_width=True):
-        if not studio_mind_topic.strip():
-            st.warning('Enter a topic first.')
-        else:
-            with st.spinner('Building your mind map...'):
-                studio_mind_out,studio_mind_demo=ai_or_demo(f'Create a hierarchical mind map outline for {studio_mind_topic}, level {studio_mind_level}. Start with a Markdown heading for the central topic. Add 4 to 6 top-level bullet branches and 2 to 4 indented subtopics under each. Keep labels concise and accurate.','## '+studio_mind_topic+'\n- Definition and purpose\n  - Key terms\n  - Main principles\n- Components\n  - Structure\n  - Functions\n- Process\n  - Stages\n  - Inputs and outputs\n- Applications\n  - Real-world examples\n- Revision\n  - Common mistakes\n  - Practice questions')
-            st.session_state.studio_mind_output=studio_mind_out
-            st.session_state.studio_mind_demo=studio_mind_demo
-            record_activity()
-    if st.session_state.get('studio_mind_output'):
-        status(st.session_state.get('studio_mind_demo',True))
-        render_mindmap(st.session_state.studio_mind_output,st.session_state.get('studio_mind_topic') or 'Your topic')
-        st.markdown('### Mind map notes')
-        st.markdown(st.session_state.studio_mind_output)
+    x,y,z=st.columns(3);x.metric('Activities',st.session_state.activities);y.metric('Quiz attempts',len(st.session_state.quiz_history));z.metric('Focus minutes',st.session_state.study_minutes)
 
 # -------------------- AI Study Assistant --------------------
 elif page=='AI Study Assistant':
@@ -493,6 +363,60 @@ elif page=='AI Study Assistant':
         st.rerun()
     st.caption('SmartStudy AI · Powered by Groq when the API connection is active.')
 
+# -------------------- AI notes generator --------------------
+elif page=='AI Notes Generator':
+    page_header('AI Notes Generator','Create organised, exam-ready notes from any topic or paste your lecture text for a structured rewrite.','📚')
+    mode=st.radio('Create notes from',['A topic','My pasted text'],horizontal=True)
+    if mode=='A topic':
+        topic,level=topic_controls('notes_topic')
+        style=st.selectbox('Notes format',['Detailed university notes','Concise revision notes','Exam-focused notes','Beginner-friendly notes'])
+        source=''
+    else:
+        topic='Pasted lecture material';level=st.selectbox('Explanation level',['Easy','Medium','Advanced'],key='pasted_notes_level');style=st.selectbox('Notes format',['Detailed university notes','Concise revision notes','Exam-focused notes','Beginner-friendly notes'],key='pasted_notes_style')
+        source=st.text_area('Paste your lecture notes, textbook extract, or class material',height=180)
+    if st.button('Generate proper study notes',use_container_width=True):
+        if mode=='A topic' and not topic.strip():st.warning('Enter a topic first.')
+        elif mode=='My pasted text' and not source.strip():st.warning('Paste your material first.')
+        else:
+            with st.spinner('Organising your study notes...'):
+                prompt=f'Create {style} at {level} level. Topic: {topic}. Include a clear title, learning objectives, definitions, detailed headings and subheadings, step-by-step explanations, examples, important terms, common misconceptions, a quick recap, and 5 review questions. Do not invent citations. Source material if supplied: {source[:20000]}'
+                out,demo=ai_or_demo(prompt,demo_summary(topic)+'\n\n### Important terms\n- Add the definitions from your course material.\n\n### Review questions\n1. What is the main idea?\n2. What are its key components?')
+            status(demo);st.markdown(out);record_activity()
+
+# -------------------- PDF Notes Reader --------------------
+elif page=='PDF Notes Reader':
+    page_header('PDF Notes Reader','Upload lecture material and turn it into summaries, detailed notes, key terms, questions, and revision guides.','📄')
+    uploaded=st.file_uploader('Upload a text-based PDF',type=['pdf'])
+    if uploaded:
+        try:
+            from pypdf import PdfReader
+            reader=PdfReader(uploaded);pdf_text='\n'.join(pg.extract_text() or '' for pg in reader.pages)
+            if not pdf_text.strip():st.warning('No selectable text was found. This may be a scanned PDF; OCR is not included in this version.')
+            else:
+                st.success(f'Read {len(reader.pages)} pages · {len(pdf_text):,} characters extracted.')
+                with st.expander('Preview extracted text'):st.text(pdf_text[:7000])
+                action=st.selectbox('What should AI create?',['Concise summary','Detailed structured notes','Important definitions and key points','Practice questions with answers','Revision sheet','Explain difficult sections'])
+                if st.button('Create from my PDF',use_container_width=True):
+                    with st.spinner('Reading and preparing your material...'):
+                        out,demo=ai_or_demo(f'Use ONLY the source text below. Task: {action}. Create accurate, well-organised university study material. If the source does not contain an answer, say so.\n\nSOURCE:\n{pdf_text[:24000]}','## PDF study material\n\n'+demo_summary(uploaded.name))
+                    status(demo);st.markdown(out);record_activity()
+        except Exception as e:st.error(f'Could not read this PDF: {e}')
+    else:st.info('Choose a PDF to begin. Text-based PDFs work best; scanned-image OCR is not included.')
+
+# -------------------- Assignment helper --------------------
+elif page=='Assignment Helper':
+    page_header('Assignment Helper','Understand the task, build a strong outline, improve your writing, and learn how to develop your own answer.','📝')
+    with st.form('assignment_form'):
+        subject=st.text_input('Subject');prompt=st.text_area('Paste your assignment question or instructions',height=140,placeholder='Paste the full assignment brief here...')
+        task=st.selectbox('How should AI help?',['Explain what the question is asking','Create a detailed outline','Develop a step-by-step solution approach','Draft a sample response for me to learn from','Review and improve my own draft','Suggest research questions and key points'])
+        level=st.selectbox('Academic level',['Undergraduate','Advanced undergraduate','Postgraduate']);go=st.form_submit_button('Help me with this assignment',use_container_width=True)
+    if go:
+        if not prompt.strip():st.warning('Paste your assignment question first.')
+        else:
+            with st.spinner('Working through your assignment...'):
+                out,demo=ai_or_demo(f'Subject: {subject}. Academic level: {level}. Student needs: {task}. Assignment instructions:\n{prompt}\nGive structured guidance, explain reasoning, flag where sources are needed, do not fabricate references. Encourage original work and course policy compliance.','## Assignment guidance\n\n1. Identify the task verb and expected output.\n2. Break the prompt into smaller requirements.\n3. Build an outline with an introduction, main sections, evidence, and conclusion.\n4. Use your own course sources and cite them accurately.')
+            status(demo);st.markdown(out);record_activity()
+
 # -------------------- Smart revision --------------------
 elif page=='Smart Revision Mode':
     page_header('Smart Revision Mode','Turn a topic into a focused revision session with a recap, active-recall prompts, and a quick self-test.','🧠')
@@ -503,43 +427,7 @@ elif page=='Smart Revision Mode':
             with st.spinner('Preparing your revision session...'):
                 out,demo=gen_text(topic,level,'Create a revision pack with a 150-word recap, 8 key facts, 5 active-recall questions, common misconceptions, and a 10-minute revision sequence.')
             st.session_state.revision_output=out;st.session_state.revision_demo=demo;record_activity()
-    if st.session_state.get('revision_output'):
-        status(st.session_state.revision_demo)
-        st.markdown(st.session_state.revision_output)
-
-    st.markdown('---')
-    st.markdown('## 🃏 Smart Flashcards')
-    st.caption('Create quick active-recall cards for the same topic you are revising.')
-    flash_topic=st.text_input('Flashcard topic',key='revision_flash_topic',placeholder='Enter a topic for your flashcards')
-    flash_level=st.selectbox('Flashcard difficulty',['Easy','Medium','Hard'],key='revision_flash_level')
-    flash_count=st.slider('Number of flashcards',5,20,8,key='revision_flash_count')
-    if st.button('Generate revision flashcards',key='revision_generate_flashcards',use_container_width=True):
-        if not flash_topic.strip():
-            st.warning('Enter a topic first.')
-        else:
-            with st.spinner('Creating your flashcards...'):
-                flash_raw=ai(f'Return ONLY JSON {{"cards":[{{"front":"question or term","back":"accurate concise answer"}}]}} with exactly {flash_count} useful university flashcards about {flash_topic}, level {flash_level}.')
-            flash_data=safe_json(flash_raw)
-            flash_cards=flash_data.get('cards') if isinstance(flash_data,dict) else None
-            flash_demo=False
-            if not isinstance(flash_cards,list) or len(flash_cards)<flash_count:
-                flash_cards=[{'front':f'What is a key idea in {flash_topic}?','back':f'Define the central concept of {flash_topic}, give one example and explain its importance.'} for _ in range(flash_count)]
-                flash_demo=True
-            st.session_state.flashcards=flash_cards[:flash_count]
-            st.session_state.flashcards_topic=flash_topic
-            st.session_state.flash_demo=flash_demo
-            record_activity()
-    if st.session_state.get('flashcards'):
-        status(st.session_state.get('flash_demo',True))
-        st.markdown('### Your visual flashcards')
-        for start in range(0,len(st.session_state.flashcards),2):
-            flash_cols=st.columns(2)
-            for flash_col,(i,card) in zip(flash_cols,list(enumerate(st.session_state.flashcards))[start:start+2]):
-                with flash_col:
-                    import html
-                    flash_front=html.escape(str(card.get('front','Flashcard')))
-                    flash_back=html.escape(str(card.get('back','Review this concept in your notes.')))
-                    st.markdown(f'<div class="flashcard-visual"><div class="eyebrow">CARD {i+1:02d} · ACTIVE RECALL</div><div class="front">❓ {flash_front}</div><div class="back">💡 {flash_back}</div></div>',unsafe_allow_html=True)
+    if st.session_state.get('revision_output'):status(st.session_state.revision_demo);st.markdown(st.session_state.revision_output)
 
 # -------------------- Practice & Exams --------------------
 elif page=='Practice & Exams':
@@ -615,6 +503,33 @@ elif page=='Quiz Checker':
             st.session_state.quiz_history.append({'topic':'Answer check','score':score,'total':len(correct),'date':date.today().isoformat()})
             record_activity()
 
+# -------------------- Flashcards --------------------
+elif page=='Smart Flashcards':
+    page_header('Smart Flashcards','Generate active-recall cards for definitions, processes, formulas, and important concepts.','🃏')
+    topic,level=topic_controls('flash_topic');n=st.slider('Number of cards',5,20,8)
+    if st.button('Generate flashcards',use_container_width=True):
+        if not topic.strip():st.warning('Enter a topic first.')
+        else:
+            raw=ai(f'Return ONLY JSON {{"cards":[{{"front":"question or term","back":"accurate concise answer"}}]}} with exactly {n} useful university flashcards about {topic}, level {level}.')
+            data=safe_json(raw);cards=data.get('cards') if isinstance(data,dict) else None;demo=False
+            if not isinstance(cards,list) or len(cards)<n:cards=[{'front':f'What is a key idea in {topic}?','back':f'Define the central concept of {topic}, then give one example and explain its importance.'} for _ in range(n)];demo=True
+            st.session_state.flashcards=cards[:n];st.session_state.flash_topic=topic;st.session_state.flash_demo=demo;record_activity();st.rerun()
+    if st.session_state.flashcards:
+        status(st.session_state.get('flash_demo',True))
+        for i,card in enumerate(st.session_state.flashcards):
+            with st.expander(f"🃏 {i+1}. {card.get('front','Flashcard')}"):st.markdown(f"**Answer:** {card.get('back','Review this concept in your notes.')}")
+
+# -------------------- Mind maps --------------------
+elif page=='AI Mind Maps':
+    page_header('AI Mind Maps','Break a complex topic into a clear hierarchy of main ideas, branches, and subtopics.','🗺️')
+    topic,level=topic_controls('mind_topic')
+    if st.button('Generate mind map',use_container_width=True):
+        if not topic.strip():st.warning('Enter a topic first.')
+        else:
+            out,demo=ai_or_demo(f'Create a hierarchical mind map for {topic}, level {level}. Use a central topic, 4-6 main branches, and subtopics beneath each. Output a clean nested Markdown outline, not Mermaid.','## '+topic+'\n- Definition and purpose\n  - Key terms\n  - Main principles\n- Components\n  - Structure\n  - Functions\n- Process\n  - Stages\n  - Inputs and outputs\n- Applications\n  - Real-world examples\n- Revision\n  - Common mistakes\n  - Practice questions')
+            st.session_state.mind_output=out;st.session_state.mind_demo=demo;record_activity()
+    if st.session_state.get('mind_output'):status(st.session_state.mind_demo);st.markdown(st.session_state.mind_output)
+
 # -------------------- Planner --------------------
 elif page=='Study Planner':
     page_header('Study Planner','Build a realistic study schedule around your subject, deadline, and available time.','📅')
@@ -625,6 +540,14 @@ elif page=='Study Planner':
         else:
             out,demo=ai_or_demo(f'Create a practical {days}-day plan for {subject}. Topics: {topics}. Available: {hours} hours/day. Include day-by-day tasks, active recall, breaks, revision, and a final self-test.','## Study plan\n\n1. Divide the topic list into manageable sections.\n2. Study one section each day and write concise notes.\n3. Practise retrieval questions after each section.\n4. Reserve the final sessions for mixed practice and revision.')
             status(demo);st.markdown(out);record_activity()
+
+# -------------------- Focus --------------------
+elif page=='Focus Mode':
+    page_header('Focus Mode','Choose a focus block, minimise distractions, and record completed study time.','⏱️')
+    minutes=st.select_slider('Focus session length',options=[15,20,25,30,45,60],value=25,format_func=lambda x:f'{x} minutes')
+    st.markdown(f'<div class="glass" style="text-align:center"><div class="eyebrow">FOCUS BLOCK</div><div style="font-size:4rem;font-weight:800;color:#22D3EE">{minutes}:00</div><p>Keep this page open while you work. Use your device timer; then record the completed session.</p></div>',unsafe_allow_html=True)
+    if st.button('Record completed focus session',use_container_width=True):st.session_state.study_minutes+=minutes;record_activity();st.success(f'{minutes} minutes added to your study record.')
+    st.caption('This records completed sessions; it is not a background countdown timer.')
 
 # -------------------- Videos --------------------
 elif page=='Video Recommendations':
@@ -637,16 +560,13 @@ elif page=='Video Recommendations':
     else:st.info('Enter a topic to create a YouTube search.')
 
 # -------------------- Analytics --------------------
-elif page=='My Progress':
-    page_header('My Progress','Review your recorded quizzes, learning activity and study consistency.','📊')
+elif page=='My Performance & Analytics':
+    page_header('My Performance & Analytics','Review your recorded quizzes, study activities, and focus time.','📊')
     scores=st.session_state.quiz_history
-    a,b,c,d=st.columns(4);a.metric('Study streak',f'{streak()} days');b.metric('Activities',st.session_state.activities);c.metric('Quiz attempts',len(scores));d.metric('Active study days',len(st.session_state.streak_days))
+    a,b,c,d=st.columns(4);a.metric('Study streak',f'{streak()} days');b.metric('Activities',st.session_state.activities);c.metric('Quiz attempts',len(scores));d.metric('Focus time',f"{st.session_state.study_minutes} min")
     if scores:
         st.markdown('### Quiz history')
         for item in reversed(scores[-15:]):st.markdown(f"- **{item['topic']}** — {item['score']}/{item['total']} ({round(item['score']/item['total']*100)}%) · {item['date']}")
-        st.markdown('### Visual score history')
-        chart_data=[{'Attempt':f"{i+1}",'Score (%)':round(x['score']/x['total']*100)} for i,x in enumerate(scores[-10:])]
-        st.bar_chart(chart_data,x='Attempt',y='Score (%)',color='#A78BFA')
         avg=sum(x['score']/x['total'] for x in scores)/len(scores);st.progress(avg);st.caption(f'Average quiz performance: {round(avg*100)}%')
     else:st.info('Your quiz history will appear here after you complete a quiz.')
     st.caption('Current analytics are tracked for this active app session. They reset when the session is cleared.')
@@ -680,8 +600,8 @@ elif page=='Settings':
                     st.info('Groq rate limit reached. Wait briefly and try again, or review your Groq account limits.')
                 st.code(error_text,language='text')
     if st.session_state.get('last_ai_error'):
-        st.markdown('### Last AI connection error')
-        st.code(st.session_state.last_ai_error,language='text')
+        with st.expander('Last AI connection error'):
+            st.code(st.session_state.last_ai_error,language='text')
     st.code('GROQ_API_KEY = "your_actual_key_here"',language='toml')
     st.caption('Add the real key in Streamlit Cloud → Manage app → Settings → Secrets. Never paste it into app.py or GitHub.')
 
