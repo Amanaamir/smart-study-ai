@@ -1,8 +1,6 @@
 import os, re, json, sqlite3, hashlib, secrets, urllib.parse, urllib.request
 from datetime import date, datetime, timedelta
 import streamlit as st
-import matplotlib.pyplot as plt
-import networkx as nx
 from io import BytesIO
 from collections import defaultdict
 from dotenv import load_dotenv
@@ -11,9 +9,9 @@ st.set_page_config(page_title='SmartStudy AI', page_icon='🎓', layout='wide', 
 
 # -------------------- Visual system --------------------
 st.markdown(r'''<style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
-:root{color-scheme:dark}.stApp{background:linear-gradient(135deg,#070B1C 0%,#101B3D 58%,#071426 100%);color:#fff;font-family:'DM Sans',sans-serif}
-.block-container{max-width:1440px;padding-top:1.25rem;padding-bottom:3rem}h1,h2,h3{font-family:'Space Grotesk',sans-serif!important;color:#fff!important}
+
+:root{color-scheme:dark}.stApp{background:linear-gradient(135deg,#070B1C 0%,#101B3D 58%,#071426 100%);color:#fff;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+.block-container{max-width:1440px;padding-top:1.25rem;padding-bottom:3rem}h1,h2,h3{font-family:system-ui,-apple-system,'Segoe UI',sans-serif!important;color:#fff!important}
 p,li,label,.stMarkdown{color:#CBD5E1}.stCaption{color:#AEBBD0}[data-testid="stHeader"]{background:transparent}
 [data-testid="stSidebar"]{background:#0B1430;border-right:1px solid #ffffff20}[data-testid="stSidebar"]>div{padding-top:1.2rem}
 .brand{font:700 1.35rem 'Space Grotesk';color:#fff}.brand span{color:#22D3EE}.profile-chip{background:#ffffff10;border:1px solid #ffffff20;border-radius:15px;padding:12px;margin:14px 0}
@@ -273,12 +271,15 @@ def save_study_session(username, minutes, subject):
     with sqlite3.connect(DB) as c:
         c.execute('INSERT INTO study_sessions(username,session_date,minutes,subject) VALUES(?,?,?,?)',
                   (username, date.today().isoformat(), int(minutes), subject.strip() or 'General'))
+    load_progress.clear()
 
 def save_quiz_result(username, item):
     with sqlite3.connect(DB) as c:
         c.execute('INSERT INTO quiz_results(username,topic,score,total,result_date) VALUES(?,?,?,?,?)',
                   (username, item.get('topic','Quiz'), int(item['score']), int(item['total']), item.get('date',date.today().isoformat())))
+    load_progress.clear()
 
+@st.cache_data(ttl=15, show_spinner=False)
 def load_progress(username):
     with sqlite3.connect(DB) as c:
         study=c.execute('SELECT session_date,minutes,subject FROM study_sessions WHERE username=? ORDER BY session_date', (username,)).fetchall()
@@ -295,8 +296,12 @@ def save_user_picture(username, filename, mime_type, image_data=None, image_url=
             VALUES(?,?,?,?,?,?,?,?,?,?)''',
             (username, filename, mime_type, image_data, image_url, source_url, artist,
              license_name, fingerprint, datetime.now().isoformat(timespec='seconds')))
-        return cur.rowcount == 1
+        added = cur.rowcount == 1
+    if added:
+        load_user_pictures.clear()
+    return added
 
+@st.cache_data(ttl=30, show_spinner=False)
 def load_user_pictures(username):
     with sqlite3.connect(DB) as c:
         return c.execute('''SELECT id,filename,mime_type,image_data,image_url,source_url,artist,license,added_at
@@ -305,8 +310,12 @@ def load_user_pictures(username):
 def delete_user_picture(username, picture_id):
     with sqlite3.connect(DB) as c:
         cur = c.execute('DELETE FROM user_pictures WHERE id=? AND username=?', (int(picture_id), username))
-        return cur.rowcount == 1
+        removed = cur.rowcount == 1
+    if removed:
+        load_user_pictures.clear()
+    return removed
 
+@st.cache_data(ttl=900, show_spinner=False)
 def search_commons_images(query, limit=8):
     """Search Wikimedia Commons for reusable educational reference images."""
     params = {
@@ -341,6 +350,8 @@ def search_commons_images(query, limit=8):
 
 def render_topic_diagram(markdown_text, title, style='Mind map'):
     """Turn a nested AI outline into a downloadable NetworkX diagram."""
+    import matplotlib.pyplot as plt
+    import networkx as nx
     lines=[ln.rstrip() for ln in (markdown_text or '').splitlines() if ln.strip()]
     root=title.strip() or 'Main topic'
     graph=nx.DiGraph(); graph.add_node(0,label=root,depth=0)
@@ -518,43 +529,38 @@ _ac1, _ac2, _ac_soft = _accent_palettes.get(st.session_state.accent_choice, _acc
 if _theme_light:
     _theme_css = f"""
     :root {{ color-scheme:light!important; --ss-accent-1:{_ac1}; --ss-accent-2:{_ac2}; --ss-accent-soft:{_ac_soft}; }}
-    .stApp, [data-testid="stAppViewContainer"] {{ background:#F8FAFC!important; color:#172033!important; }}
-    [data-testid="stMain"] {{ background:#F8FAFC!important; }}
-    [data-testid="stHeader"] {{ background:rgba(248,250,252,.94)!important; }}
-    .block-container {{ color:#263449!important; }}
+    .stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],.main {{ background:#F8FAFC!important; color:#172033!important; }}
+    [data-testid="stHeader"],[data-testid="stToolbar"] {{ background:rgba(248,250,252,.92)!important; }}
     h1,h2,h3,h4,h5,h6 {{ color:#172033!important; }}
     p,li,label,[data-testid="stMarkdownContainer"],[data-testid="stCaptionContainer"] {{ color:#334155!important; }}
     .stCaption,.muted {{ color:#64748B!important; }}
-    .glass {{ background:linear-gradient(112deg,#DCEEFF 0%,#E7F5FF 54%,#D7EEFF 100%)!important; border:1px solid #C5E3F8!important; box-shadow:0 12px 28px rgba(51,99,145,.10)!important; }}
-    .glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b {{ color:#14263B!important; }}
-    .eyebrow {{ color:#245B78!important; }}
-    .panel,.tool-tile,[data-testid="stMetric"] {{ background:#FFFFFF!important; color:#263449!important; border:1px solid #E1E8F0!important; box-shadow:0 5px 16px rgba(15,23,42,.045)!important; }}
-    .panel h1,.panel h2,.panel h3,.panel h4,.panel b,.tool-tile b {{ color:#172033!important; }}
-    .panel p,.tool-tile p {{ color:#526174!important; }}
-    [data-testid="stSidebar"] {{ background:#F1F6FB!important; border-right:1px solid #DCE6F0!important; }}
-    [data-testid="stSidebar"]>div {{ background:#F1F6FB!important; }}
-    [data-testid="stSidebar"] .brand {{ color:#172033!important; }}
-    [data-testid="stSidebar"] .brand span {{ color:#0891B2!important; }}
+    .glass-wrap::before {{ background:radial-gradient(circle,rgba(56,189,248,.35),transparent 70%)!important; }}
+    .glass-wrap::after {{ background:radial-gradient(circle,rgba(129,140,248,.28),transparent 70%)!important; }}
+    .glass {{ background:linear-gradient(135deg,#E0F2FE 0%,#DBEAFE 65%,#EDE9FE 100%)!important; border:1px solid #BFDBFE!important; box-shadow:0 12px 28px rgba(15,23,42,.06)!important; }}
+    .glass .ss-bubble {{ background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.92),rgba(99,102,241,.14))!important; }}
+    .glass h1,.glass h2,.glass h3,.glass p,.glass span,.glass b {{ color:#0F172A!important; }}
+    .eyebrow {{ color:#2563EB!important; }}
+    .panel,.tool-tile,[data-testid="stMetric"] {{ background:#FFFFFF!important; color:#1E293B!important; border:1px solid #E2E8F0!important; box-shadow:0 6px 18px rgba(15,23,42,.05)!important; }}
+    .panel h1,.panel h2,.panel h3,.panel h4,.panel b,.tool-tile b {{ color:#0F172A!important; }}
+    .panel p,.tool-tile p {{ color:#475569!important; }}
+    [data-testid="stSidebar"],[data-testid="stSidebar"]>div {{ background:linear-gradient(180deg,#F8FAFC 0%,#F1F5F9 100%)!important; border-right:1px solid #E2E8F0!important; }}
+    [data-testid="stSidebar"] .brand {{ color:#0F172A!important; }}
     [data-testid="stSidebar"] .sidebar-label {{ color:#64748B!important; }}
-    [data-testid="stSidebar"] .profile-chip {{ background:#FFFFFF!important; border:1px solid #E0E8F0!important; color:#1E293B!important; box-shadow:0 2px 8px #0F172A08!important; }}
-    [data-testid="stSidebar"] .profile-chip * {{ color:#475569!important; }}
-    [data-testid="stSidebar"] .stButton>button {{ background:#FFFFFF!important; color:#263449!important; border:1px solid #E1E8F0!important; box-shadow:0 2px 6px rgba(15,23,42,.025)!important; }}
-    [data-testid="stSidebar"] .stButton>button:hover {{ background:linear-gradient(105deg,#E6F1FF,#DDF5FF)!important; color:#173B60!important; border-color:#B8DDF2!important; box-shadow:0 7px 18px rgba(39,119,170,.12)!important; transform:translateX(3px)!important; }}
-    [data-testid="stSidebar"] .stButton>button[kind="primary"] {{ background:linear-gradient(105deg,var(--ss-accent-1),var(--ss-accent-2))!important; color:#FFFFFF!important; border-color:transparent!important; box-shadow:0 7px 20px color-mix(in srgb,var(--ss-accent-1) 30%,transparent)!important; }}
-    [data-testid="stSidebar"] .stButton>button[kind="primary"]:hover {{ filter:brightness(1.06); }}
-    [data-testid="stSidebar"] .stButton>button:before {{ border-color:#C7D2DE!important; background:#FFFFFF!important; }}
-    [data-testid="stSidebar"] .stButton>button[kind="primary"]:before {{ background:#FFFFFF!important; border:4px solid rgba(255,255,255,.30)!important; box-shadow:0 0 12px #FFFFFF!important; }}
-    .stButton>button,.stDownloadButton>button,.stFormSubmitButton>button {{ background:linear-gradient(105deg,var(--ss-accent-1),var(--ss-accent-2))!important; color:#FFFFFF!important; border:1px solid transparent!important; }}
-    .stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover {{ filter:brightness(1.07); box-shadow:0 8px 22px color-mix(in srgb,var(--ss-accent-1) 25%,transparent)!important; }}
-    input,textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea,[data-baseweb="select"] input {{ background:#FFFFFF!important; color:#1E293B!important; border-color:#CBD8E5!important; }}
-    div[data-baseweb="select"]>div {{ background:#FFFFFF!important; border-color:#CBD8E5!important; }}
-    [data-testid="stRadio"] label,[data-testid="stCheckbox"] label,[data-testid="stSelectbox"] label {{ color:#334155!important; }}
-    [data-testid="stExpander"],[data-testid="stForm"],[data-testid="stVerticalBlockBorderWrapper"]>div {{ background:#FFFFFF!important; border-color:#E1E8F0!important; }}
-    [data-testid="stProgressBar"]>div {{ background:#E8EEF5!important; }}
+    [data-testid="stSidebar"] .profile-chip {{ background:#FFFFFF!important; border:1px solid #E2E8F0!important; color:#0F172A!important; }}
+    [data-testid="stSidebar"] .stButton>button:not([kind="primary"]) {{ background:#FFFFFF!important; color:#1E293B!important; border:1px solid #E2E8F0!important; border-radius:999px!important; box-shadow:0 6px 16px rgba(15,23,42,.05)!important; }}
+    [data-testid="stSidebar"] .stButton>button:not([kind="primary"]):hover {{ background:linear-gradient(90deg,#EFF6FF,#EEF2FF)!important; color:#0F172A!important; border-color:#93C5FD!important; transform:translateX(4px)!important; box-shadow:0 10px 22px rgba(59,130,246,.14)!important; }}
+    [data-testid="stSidebar"] .stButton>button[kind="primary"] {{ background:linear-gradient(90deg,var(--ss-accent-1),var(--ss-accent-2))!important; color:#FFFFFF!important; border-radius:999px!important; border-color:transparent!important; box-shadow:0 10px 24px rgba(37,99,235,.26)!important; }}
+    .stButton>button,.stDownloadButton>button,.stFormSubmitButton>button {{ background:linear-gradient(90deg,var(--ss-accent-1),var(--ss-accent-2))!important; color:#FFFFFF!important; border:none!important; }}
+    input,textarea,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea,[data-baseweb="select"] input {{ background:#FFFFFF!important; color:#0F172A!important; border:1.5px solid #0F172A!important; border-radius:14px!important; }}
+    div[data-baseweb="select"]>div {{ background:#FFFFFF!important; border-color:#CBD5E1!important; color:#0F172A!important; }}
+    [data-testid="stExpander"],[data-testid="stForm"],[data-testid="stVerticalBlockBorderWrapper"]>div {{ background:#FFFFFF!important; border-color:#E2E8F0!important; }}
+    [data-testid="stAlert"] {{ background:#1E293B!important; color:#E2E8F0!important; border:1px solid #334155!important; border-radius:12px!important; }}
+    [data-testid="stAlert"] p,[data-testid="stAlert"] div {{ color:#E2E8F0!important; }}
+    [data-testid="stProgressBar"]>div {{ background:#E2E8F0!important; }}
     [data-testid="stProgressBar"]>div>div {{ background:linear-gradient(90deg,var(--ss-accent-1),var(--ss-accent-2))!important; }}
-    [data-testid="stPopover"] button {{ background:linear-gradient(135deg,#2563EB,#06B6D4)!important; color:#FFFFFF!important; }}
+    .successbox {{ background:#ECFDF5!important; border:1px solid #A7F3D0!important; color:#065F46!important; }}
+    .warnbox {{ background:#FFFBEB!important; border:1px solid #FDE68A!important; color:#92400E!important; }}
     .footer {{ color:#64748B!important; border-color:#E2E8F0!important; }}
-    hr {{ border-color:#E2E8F0!important; }}
     """
 else:
     _theme_css = f"""
@@ -618,6 +624,22 @@ _menu_css = f"""
   filter:brightness(1.08)!important; transform:translateX(2px)!important;
   box-shadow:0 10px 30px color-mix(in srgb,var(--ss-accent-1) 42%,transparent)!important;
 }}
+/* User-requested compact sidebar spacing and floating tutor position */
+[data-testid="stSidebar"] .profile-chip {{
+  background:rgba(255,255,255,.04)!important;
+  border:1px solid rgba(148,163,184,.16)!important;
+  border-radius:14px!important; padding:10px 12px!important;
+}}
+[data-testid="stSidebar"] .stButton > button {{
+  padding:.55rem .75rem .55rem 2.15rem!important;
+  min-height:2.55rem!important; font-size:.9rem!important;
+  border-radius:12px!important;
+}}
+[data-testid="stSidebar"] .stButton > button:before {{
+  left:10px!important; width:13px!important; height:13px!important;
+}}
+[data-testid="stSidebar"] .stButton > button[kind="primary"]:after {{content:none!important;}}
+div[data-testid="stPopover"] {{top:78px!important;}}
 /* Consistent heading scale across every feature page */
 [data-testid="stMain"] h1 {{font-size:2.15rem!important;line-height:1.16!important;font-weight:800!important;letter-spacing:-.035em!important;}}
 [data-testid="stMain"] h2 {{font-size:1.55rem!important;line-height:1.25!important;font-weight:750!important;}}
@@ -682,6 +704,16 @@ else:
 [data-testid="stMain"] .ss-metric-card{background:linear-gradient(135deg,#19234C,#181F41)!important;border-color:rgba(139,157,255,.27)!important}
 [data-testid="stMain"] .ss-badge-card{background:rgba(23,27,49,.88)!important;border-color:rgba(145,157,196,.20)!important}
 [data-testid="stMain"] .ss-badge-card.unlocked{background:linear-gradient(145deg,rgba(89,73,180,.24),rgba(19,37,73,.88))!important;border-color:rgba(116,130,255,.68)!important}
+/* Requested polish for the dark-theme Overall performance metric cards */
+[data-testid="stMain"] .ss-metric-card{
+  background:linear-gradient(145deg,rgba(24,32,68,.95),rgba(18,25,54,.95))!important;
+  border:1px solid rgba(148,163,184,.22)!important;
+  border-radius:18px!important; padding:16px!important; min-height:112px!important;
+}
+[data-testid="stMain"] .ss-metric-card:hover{
+  border-color:rgba(56,189,248,.55)!important;
+  transform:translateY(-2px); transition:all .2s ease;
+}
 """
 st.markdown(f"<style>{_menu_css}</style>", unsafe_allow_html=True)
 
@@ -1334,6 +1366,7 @@ elif page=='Video Recommendations':
 
 # -------------------- Analytics --------------------
 elif page=='My Performance & Analytics':
+    import matplotlib.pyplot as plt
     page_header('My Progress','Explore your real study time, quiz results, consistency and assignment completion.','📊')
     study_rows,quiz_rows=load_progress(st.session_state.username)
     today=date.today();last7=[(today-timedelta(days=i)).isoformat() for i in range(6,-1,-1)]

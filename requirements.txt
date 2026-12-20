@@ -1,6 +1,6 @@
-streamlit>=1.40.0
-matplotlib>=3.8.0
-networkx>=3.2
-python-dotenv>=1.0.0
-groq>=0.11.0
-pypdf>=5.0.0
+streamlit
+matplotlib
+networkx
+python-dotenv
+groq
+pypdf
