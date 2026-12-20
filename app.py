@@ -10,6 +10,7 @@ import re
 import sqlite3
 import hashlib
 import secrets
+import time
 import streamlit as st
 from dotenv import load_dotenv
 
@@ -19,7 +20,7 @@ st.set_page_config(
     page_title="SmartStudy AI",
     page_icon="🎓",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 
 # ---------- Theme and responsive styling ----------
@@ -83,11 +84,11 @@ div[data-testid="stExpander"] {background:#ffffff09;border:1px solid #ffffff20;b
 .footer {text-align:center;color:#94A3B8;font-size:.82rem;border-top:1px solid #ffffff20;padding:1.5rem 0;margin-top:3rem;}
 /* Floating Streamlit popover button: fixed in place, with subtle breathing animation */
 div[data-testid="stPopover"] {
- position:fixed!important; right:26px!important; top:18px!important; bottom:auto!important; z-index:9999!important;
+ position:fixed!important; right:22px!important; top:16px!important; bottom:auto!important; z-index:9999!important;
 }
 div[data-testid="stPopover"] > button {
- width:62px!important;height:62px!important;border-radius:50%!important;
- padding:0!important;font-size:27px!important;
+ width:46px!important;height:46px!important;border-radius:50%!important;
+ padding:0!important;font-size:21px!important;
  background:linear-gradient(135deg,#7C3AED,#A855F7)!important;
  border:1px solid #ffffff66!important;
  box-shadow:0 0 0 0 rgba(168,85,247,.45),0 8px 28px rgba(0,0,0,.35)!important;
@@ -104,10 +105,34 @@ div[data-testid="stPopover"] > button:hover {
  .block-container{padding-left:1rem;padding-right:1rem;}
  .navbar{align-items:flex-start;flex-direction:column;}
  div[data-testid="stPopover"]{right:16px!important;top:12px!important;bottom:auto!important;}
- div[data-testid="stPopover"] > button{width:55px!important;height:55px!important;}
+ div[data-testid="stPopover"] > button{width:42px!important;height:42px!important;font-size:19px!important;}
 }
 </style>
 """, unsafe_allow_html=True)
+
+# Light theme overrides; dark remains the default exhibition palette.
+if st.session_state.get("theme", "Dark") == "Light":
+    st.markdown("""
+    <style>
+    :root { color-scheme: light; }
+    .stApp {background:linear-gradient(135deg,#F8FAFC 0%,#F3E8FF 58%,#EDE9FE 100%); color:#1E293B;}
+    h1,h2,h3 {color:#1E1B4B!important;}
+    p,li,label,.stMarkdown {color:#334155;}
+    .brand {color:#1E1B4B;}
+    .hero p,.tool-card p {color:#475569;}
+    .glass,.tool-card {background:rgba(255,255,255,.82);border-color:#C4B5FD;box-shadow:0 12px 32px rgba(76,29,149,.08);}
+    .tool-card:hover {border-color:#7C3AED;box-shadow:0 12px 28px rgba(124,58,237,.14);}
+    .navbar {border-color:#7C3AED30;}
+    .navlinks {color:#475569;}
+    .stTextInput input,.stTextArea textarea {background:#fff!important;color:#1E293B!important;}
+    div[data-baseweb="select"]>div {background:#fff;border-color:#C4B5FD;}
+    [data-testid="stExpander"] {background:#fff;border-color:#DDD6FE;}
+    .answer,.keypoint {background:#fff;border-color:#DDD6FE;color:#334155;}
+    .footer {color:#64748B;border-color:#7C3AED30;}
+    [data-testid="stSidebar"] {background:#F5F3FF;border-right:1px solid #DDD6FE;}
+    [data-testid="stSidebar"] * {color:#312E81;}
+    </style>
+    """, unsafe_allow_html=True)
 
 # ---------- AI provider with automatic Demo Mode fallback ----------
 MODEL = "llama-3.3-70b-versatile"
@@ -295,8 +320,11 @@ if not st.session_state.logged_in:
                     elif new_password != confirm_password:
                         st.warning("Your passwords do not match.")
                     elif register_user(full_name, new_username, new_password):
-                        st.success("Account created! Please log in.")
+                        # Automatically sign the student in after successful registration.
+                        st.session_state.logged_in = True
+                        st.session_state.full_name = full_name.strip()
                         st.session_state.auth_view = "Login"
+                        st.session_state.just_registered = True
                         st.rerun()
                     else:
                         st.error("That username is already taken.")
@@ -305,6 +333,9 @@ if not st.session_state.logged_in:
                     st.rerun()
     st.markdown('<div class="footer">Built with Streamlit + AI · Your learning starts here.</div>', unsafe_allow_html=True)
     st.stop()
+
+if st.session_state.pop("just_registered", False):
+    st.toast("Your account is ready. Welcome to SmartStudy AI!", icon="🎓")
 
 # ---------- General-purpose floating assistant ----------
 def answer_anything(question):
@@ -330,7 +361,8 @@ def answer_anything(question):
 defaults = {
     "active_tool":"Summary", "topic":"", "level":"Medium",
     "quiz_data":None, "quiz_answers":{}, "quiz_result":None,
-    "flashcards":None, "flipped":set(), "outputs":{}, "menu_open":False, "show_how":False,
+    "flashcards":None, "flipped":set(), "outputs":{}, "menu_open":False, "show_how":False, "theme":"Dark",
+    "progress": {"generated": 0, "quizzes": 0, "focus_minutes": 0},
 }
 for key, value in defaults.items():
     if key not in st.session_state:
@@ -344,6 +376,7 @@ def run_tool(tool):
     days = st.session_state.get("days", 3)
     result, demo = generate(topic, st.session_state.level, tool, days)
     st.session_state.outputs[tool] = {"text":result, "demo":demo}
+    st.session_state.progress["generated"] = st.session_state.progress.get("generated", 0) + 1
     if tool == "Quiz":
         try:
             parsed = json.loads(result)
@@ -369,7 +402,25 @@ def run_tool(tool):
             )["cards"]
             st.session_state.outputs[tool] = {"text":result,"demo":True}
 
-# ---------- Navbar and hamburger menu ----------
+# ---------- Left navigation toolbar ----------
+menu_items = [
+    "Dashboard", "AI Study Assistant", "Notes & PDF Tools",
+    "Quizzes & Flashcards", "Study Planner", "Focus Mode",
+    "Video Recommendations", "My Progress", "Settings"
+]
+if st.session_state.get("left_toolbar_choice") not in menu_items:
+    st.session_state.left_toolbar_choice = "Dashboard"
+with st.sidebar:
+    st.markdown("### 🎓 SmartStudy AI")
+    st.caption("YOUR STUDY SPACE")
+    sidebar_choice = st.radio("MENU", menu_items, key="left_toolbar_choice")
+    st.markdown("---")
+    if sidebar_choice == "Settings":
+        st.markdown("**Appearance**")
+        st.radio("Choose theme", ["Dark", "Light"], key="theme", horizontal=True)
+        st.caption("Your theme applies across the dashboard.")
+
+# ---------- Top navigation ----------
 nav_left, nav_right = st.columns([5, 1])
 with nav_left:
     st.markdown('<div class="brand" style="padding:.55rem 0 1rem">🎓 SmartStudy <span>AI</span></div>', unsafe_allow_html=True)
@@ -379,7 +430,8 @@ with nav_right:
 if st.session_state.get("menu_open", False):
     m1, m2, m3, m4 = st.columns(4)
     with m1:
-        if st.button("⌂ Home", use_container_width=True):
+        if st.button("⌂ Dashboard", use_container_width=True):
+            st.session_state.left_toolbar_choice = "Dashboard"
             st.session_state.menu_open = False
             st.rerun()
     with m2:
@@ -388,6 +440,7 @@ if st.session_state.get("menu_open", False):
     with m3:
         if st.button("Live Demo", use_container_width=True):
             st.session_state.topic = "Photosynthesis"
+            st.session_state.left_toolbar_choice = "Dashboard"
             st.session_state.active_tool = "Summary"
             run_tool("Summary")
             st.session_state.menu_open = False
@@ -398,135 +451,170 @@ if st.session_state.get("menu_open", False):
             st.session_state.auth_view = "Login"
             st.rerun()
 if st.session_state.get("show_how", False):
-    st.info("Enter a topic, choose a learning level, then open Summary, Quiz, Flashcards or Study Plan. The floating AI assistant can answer general questions too.")
+    st.info("Choose a tool from the left menu. Enter a topic to create study material, or open the floating AI assistant to ask general questions.")
 
-st.markdown("""
-<div class="hero">
- <div class="eyebrow">YOUR PERSONAL AI STUDY COMPANION</div>
- <h1>Learn Faster.<br><span style="color:#22D3EE">Revise Smarter.</span></h1>
- <p>Turn any university topic into clear notes, quick quizzes, memory cards, and a study plan — all in one place.</p>
-</div>
-""", unsafe_allow_html=True)
+st.markdown(f'<div class="hero"><div class="eyebrow">YOUR PERSONAL AI STUDY COMPANION</div><h1>{sidebar_choice if sidebar_choice != "Dashboard" else "Learn Faster."}<br><span style="color:#22D3EE">Revise Smarter.</span></h1><p>One focused workspace for learning, practice, planning, and progress.</p></div>', unsafe_allow_html=True)
 
-with st.container():
-    c1, c2 = st.columns([3,1])
+# Shared topic and level controls for study tools
+if sidebar_choice in ["Dashboard", "AI Study Assistant", "Notes & PDF Tools", "Quizzes & Flashcards", "Study Planner", "Video Recommendations"]:
+    c1, c2 = st.columns([3, 1])
     with c1:
-        topic = st.text_input("What are you studying today?", key="topic",
-                              placeholder="Enter Topic... e.g. Photosynthesis, Python, Cell Biology")
+        st.text_input("What are you studying today?", key="topic", placeholder="e.g. Photosynthesis, Python, Cell Biology")
     with c2:
-        level = st.selectbox("Learning level", ["Easy","Medium","Hard"], index=1, key="level")
+        st.selectbox("Learning level", ["Easy", "Medium", "Hard"], key="level")
 
-st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
+if sidebar_choice == "Dashboard":
+    st.markdown("### Your study tools")
+    cards = [
+        ("📝", "Summary", "Understand a topic quickly"),
+        ("🎯", "Quiz", "Check your understanding"),
+        ("🗂️", "Flashcards", "Practise active recall"),
+        ("📅", "Study Plan", "Organise your revision"),
+    ]
+    cols = st.columns(4)
+    for col, (emoji, name, desc) in zip(cols, cards):
+        with col:
+            st.markdown(f'<div class="tool-card"><div class="emoji">{emoji}</div><h3>{name}</h3><p>{desc}</p></div>', unsafe_allow_html=True)
+            if st.button(f"Open {name}", key=f"dashboard_{name}", use_container_width=True):
+                st.session_state.active_tool = name
+                st.session_state.left_toolbar_choice = "Quizzes & Flashcards" if name in ["Quiz", "Flashcards"] else "Study Planner" if name == "Study Plan" else "Dashboard"
+                if name != "Study Plan": run_tool(name)
+                st.rerun()
+    st.markdown('<div class="glass"><h3>Quick start</h3><p>Enter a topic above, then use the menu to create notes, practise a quiz, plan your week, or ask the AI assistant.</p></div>', unsafe_allow_html=True)
 
-# Four compact tool cards, one active tool displayed below.
-tools = [
-    ("Summary","📝","Understand the topic quickly"),
-    ("Quiz","🎯","Test what you know"),
-    ("Flashcards","🗂️","Remember key ideas"),
-    ("Study Plan","📅","Build a focused routine"),
-]
-cols = st.columns(4)
-for col, (name, emoji, desc) in zip(cols, tools):
-    with col:
-        st.markdown(f'<div class="tool-card"><div class="emoji">{emoji}</div><h3>{name}</h3><p>{desc}</p></div>', unsafe_allow_html=True)
-        if st.button(f"Open {name}", key=f"open_{name}", use_container_width=True):
-            st.session_state.active_tool = name
-            run_tool(name)
+elif sidebar_choice == "AI Study Assistant":
+    st.markdown("### Ask anything")
+    st.caption("Get explanations, study tips, recommendations, and help across subjects.")
+    with st.form("assistant_page_form"):
+        q = st.text_area("Your question", placeholder="Explain a difficult concept, recommend a study method, or ask anything...")
+        submitted = st.form_submit_button("Ask AI", use_container_width=True)
+    if submitted:
+        if not q.strip(): st.warning("Please type a question first.")
+        else:
+            with st.spinner("SmartStudy AI is thinking..."):
+                answer, demo = answer_anything(q.strip())
+            if demo: st.markdown('<div class="demo-banner">Demo Mode: live AI is unavailable right now.</div>', unsafe_allow_html=True)
+            else: st.markdown('<div class="live-banner">Live AI Mode · Powered by Groq</div>', unsafe_allow_html=True)
+            st.markdown(answer)
 
-st.markdown("<div style='height:18px'></div>", unsafe_allow_html=True)
-active = st.session_state.active_tool
-st.markdown(f'<div class="glass"><div class="eyebrow">STUDY TOOL</div><h2 style="margin:.35rem 0 1rem">{active}</h2>', unsafe_allow_html=True)
+elif sidebar_choice == "Notes & PDF Tools":
+    st.markdown("### Turn your notes into clear study material")
+    uploaded = st.file_uploader("Upload a PDF", type=["pdf"], help="Text-based PDFs work best.")
+    if uploaded:
+        try:
+            from pypdf import PdfReader
+            reader = PdfReader(uploaded)
+            extracted = "\n".join((page.extract_text() or "") for page in reader.pages)
+            if not extracted.strip(): st.warning("I couldn't extract selectable text. This PDF may be scanned or image-only.")
+            else:
+                st.success(f"Extracted text from {len(reader.pages)} page(s).")
+                with st.expander("Preview extracted text"): st.text(extracted[:6000])
+                if st.button("✨ Summarise my PDF", use_container_width=True):
+                    with st.spinner("Creating your notes..."):
+                        answer = ask_groq("Create clear study notes from this source. Include a short summary, headings, and key points. Do not invent facts. Source:\n" + extracted[:18000])
+                    if answer: st.markdown(answer)
+                    else: st.warning("Live AI is unavailable. Please try again when your Groq connection is available.")
+        except ImportError: st.error("PDF support is not installed. Update requirements.txt with the provided version.")
+        except Exception as e: st.error(f"I couldn't read this PDF: {e}")
 
-if active == "Study Plan":
-    days = st.slider("Plan length (days)", min_value=1, max_value=7, value=3, key="days")
-else:
-    days = st.session_state.get("days",3)
+elif sidebar_choice == "Quizzes & Flashcards":
+    st.markdown("### Practise and remember")
+    choice = st.radio("Choose a practice tool", ["Quiz", "Flashcards"], horizontal=True, key="practice_choice")
+    st.session_state.active_tool = choice
+    if st.button(f"Generate {choice}", use_container_width=True): run_tool(choice)
+    output = st.session_state.outputs.get(choice)
+    if output:
+        if output["demo"]: st.markdown('<div class="demo-banner">Demo Mode: sample practice content</div>', unsafe_allow_html=True)
+        else: st.markdown('<div class="live-banner">Live AI Mode · Powered by Groq</div>', unsafe_allow_html=True)
+        if choice == "Quiz":
+            questions = st.session_state.quiz_data or []
+            if questions:
+                with st.form("quiz_form"):
+                    selected = {}
+                    for i, item in enumerate(questions):
+                        st.markdown(f"**{i+1}. {item['q']}**")
+                        selected[i] = st.radio(f"Answer {i+1}", item["options"], key=f"quiz_{i}_{hash(st.session_state.topic)}", index=None, label_visibility="collapsed")
+                    submitted = st.form_submit_button("Check My Quiz", use_container_width=True)
+                if submitted:
+                    score = sum(1 for i, item in enumerate(questions) if selected[i] in item["options"] and item["options"].index(selected[i]) == int(item["answer"]))
+                    st.session_state.quiz_answers = {i: (item["options"].index(selected[i]) if selected[i] in item["options"] else -1) for i, item in enumerate(questions)}
+                    st.session_state.quiz_result = score
+                    st.session_state.progress["quizzes"] += 1
+                if st.session_state.quiz_result is not None:
+                    score = st.session_state.quiz_result
+                    st.markdown(f"### Your score: {score}/5")
+                    st.progress(score/5)
+                    for i, item in enumerate(questions):
+                        correct = int(item["answer"]); chosen = st.session_state.quiz_answers.get(i, -1)
+                        if chosen == correct: st.success(f"Q{i+1}: Correct — {item['options'][correct]}")
+                        else: st.error(f"Q{i+1}: Correct answer: {item['options'][correct]}")
+                        st.caption(item.get("why", "Review this concept in your notes."))
+                    if score == 5: st.balloons()
+        else:
+            for i, card in enumerate(st.session_state.flashcards or []):
+                with st.expander(f"🗂️ Card {i+1} · {card['front']}"): st.markdown(f"**Answer:** {card['back']}")
 
-if st.button(f"✨ Generate {active}", key="generate_active", use_container_width=True):
-    run_tool(active)
+elif sidebar_choice == "Study Planner":
+    st.markdown("### Build a realistic revision plan")
+    days = st.slider("How many days do you have?", 1, 7, 3, key="planner_days")
+    if st.button("Create my study plan", use_container_width=True):
+        result, demo = generate(st.session_state.topic, st.session_state.level, "Study Plan", days)
+        if result:
+            st.session_state.outputs["Study Plan"] = {"text": result, "demo": demo}
+            st.session_state.progress["generated"] += 1
+        else: st.warning("Enter a topic first.")
+    plan = st.session_state.outputs.get("Study Plan")
+    if plan:
+        if plan["demo"]: st.markdown('<div class="demo-banner">Demo Mode · Sample plan</div>', unsafe_allow_html=True)
+        st.markdown(plan["text"])
 
-output = st.session_state.outputs.get(active)
-if output:
-    if output["demo"]:
-        st.markdown('<div class="demo-banner">⚠️ Demo Mode: Showing sample AI output - Connect API for live AI</div>', unsafe_allow_html=True)
-    else:
-        st.markdown('<div class="live-banner">✦ Live AI Mode · Powered by Groq</div>', unsafe_allow_html=True)
+elif sidebar_choice == "Focus Mode":
+    st.markdown("### ⏱️ Focus session")
+    st.caption("Choose a focus block, work without distractions, then record your completed session.")
+    minutes = st.select_slider("Focus duration", options=[15, 20, 25, 30, 45, 60], value=25, format_func=lambda x: f"{x} minutes")
+    st.markdown(f'<div class="glass" style="text-align:center"><div class="eyebrow">YOUR NEXT FOCUS BLOCK</div><div style="font-size:3rem;font-weight:800;color:#22D3EE">{minutes}:00</div><p>Keep this page open and use your device clock or timer while you focus.</p></div>', unsafe_allow_html=True)
+    if st.button("Mark focus session complete", use_container_width=True):
+        st.session_state.progress["focus_minutes"] += minutes
+        st.success(f"Great work! {minutes} focused minutes added to your progress.")
 
-    if active == "Summary":
-        st.markdown(output["text"])
-    elif active == "Quiz":
-        questions = st.session_state.quiz_data or []
-        if questions:
-            st.caption("Choose one answer for each question, then check your result.")
-            with st.form("quiz_form"):
-                selected = {}
-                for i, q in enumerate(questions):
-                    st.markdown(f"**{i+1}. {q['q']}**")
-                    selected[i] = st.radio(
-                        f"Answer {i+1}", q["options"], key=f"quiz_{i}_{hash(st.session_state.topic)}",
-                        index=None, label_visibility="collapsed"
-                    )
-                submitted = st.form_submit_button("Check My Quiz", use_container_width=True)
-            if submitted:
-                score = 0
-                answers = {}
-                for i, q in enumerate(questions):
-                    chosen = selected[i]
-                    chosen_index = q["options"].index(chosen) if chosen in q["options"] else -1
-                    answers[i] = chosen_index
-                    if chosen_index == int(q["answer"]):
-                        score += 1
-                st.session_state.quiz_answers = answers
-                st.session_state.quiz_result = score
-            if st.session_state.quiz_result is not None:
-                score = st.session_state.quiz_result
-                st.markdown(f"### Your score: {score}/5")
-                st.progress(score/5)
-                for i, q in enumerate(questions):
-                    correct = int(q["answer"])
-                    chosen = st.session_state.quiz_answers.get(i,-1)
-                    if chosen == correct:
-                        st.success(f"Q{i+1}: Correct — {q['options'][correct]}")
-                    else:
-                        st.error(f"Q{i+1}: Not quite. Correct answer: {q['options'][correct]}")
-                    st.caption(q.get("why","Review this concept in your notes."))
-                if score == 5:
-                    st.balloons()
-    elif active == "Flashcards":
-        cards = st.session_state.flashcards or []
-        st.caption("Tap a card to reveal its answer.")
-        for i, card in enumerate(cards):
-            with st.expander(f"🗂️ Card {i+1} · {card['front']}"):
-                st.markdown(f"**Answer:** {card['back']}")
-    elif active == "Study Plan":
-        st.markdown(output["text"])
-else:
-    st.markdown("<p>Enter a topic, then select a tool above to create your study material.</p>", unsafe_allow_html=True)
+elif sidebar_choice == "Video Recommendations":
+    st.markdown("### 🎬 Find learning videos")
+    st.caption("Open a YouTube search for your topic. Search results update on YouTube, so links are not made-up individual videos.")
+    if st.session_state.topic.strip():
+        import urllib.parse
+        query = urllib.parse.quote_plus(st.session_state.topic.strip() + " explained for students")
+        st.link_button("Search YouTube for learning videos ↗", f"https://www.youtube.com/results?search_query={query}", use_container_width=True)
+        st.info("Tip: choose videos from trusted educators or universities and check the upload date and description.")
+    else: st.info("Enter a topic above to get relevant video search results.")
 
-st.markdown("</div>", unsafe_allow_html=True)
+elif sidebar_choice == "My Progress":
+    st.markdown("### 📊 Your learning progress")
+    a,b,c = st.columns(3)
+    a.metric("Study outputs", st.session_state.progress["generated"])
+    b.metric("Quizzes completed", st.session_state.progress["quizzes"])
+    c.metric("Focus minutes", st.session_state.progress["focus_minutes"])
+    st.caption("Progress is tracked in this active session. It resets when the app session is cleared.")
 
-# ---------- Floating AI helper: general-purpose chat ----------
+elif sidebar_choice == "Settings":
+    st.markdown('<div class="glass"><div class="eyebrow">PREFERENCES</div><h2>Settings</h2><p>Choose Light or Dark appearance from the left menu. Your account and API key remain separate from the theme setting.</p></div>', unsafe_allow_html=True)
+
+# Count generated tool output for progress (avoid counting every rerun).
+if sidebar_choice == "Dashboard" and st.session_state.get("active_tool") in st.session_state.outputs:
+    pass
+
+# ---------- Floating AI assistant: compact popup ----------
 with st.popover("🤖", help="Ask SmartStudy AI anything"):
     st.markdown("### ✨ Ask AI Anything")
-    st.caption("Ask about study topics, technology, writing, science, or everyday questions.")
+    st.caption("Ask about study topics, recommendations, writing, science, or everyday questions.")
     with st.form("floating_ai_form", clear_on_submit=False):
-        general_question = st.text_area("Your question", key="general_ai_question",
-                                        placeholder="What would you like to know?", height=100)
+        general_question = st.text_area("Your question", key="general_ai_question", placeholder="What would you like to know?", height=100)
         ask_clicked = st.form_submit_button("Ask SmartStudy AI", use_container_width=True)
     if ask_clicked:
-        if not general_question.strip():
-            st.warning("Type a question first.")
+        if not general_question.strip(): st.warning("Type a question first.")
         else:
-            with st.spinner("Thinking..."):
-                general_answer, general_demo = answer_anything(general_question.strip())
-            if general_demo:
-                st.markdown('<div class="demo-banner">⚠️ Demo Mode: Showing sample AI output - Connect API for live AI</div>', unsafe_allow_html=True)
-            else:
-                st.markdown('<div class="live-banner">✦ Live AI Mode · Powered by Groq</div>', unsafe_allow_html=True)
+            with st.spinner("Thinking..."): general_answer, general_demo = answer_anything(general_question.strip())
+            if general_demo: st.markdown('<div class="demo-banner">Demo Mode: live AI is unavailable right now.</div>', unsafe_allow_html=True)
+            else: st.markdown('<div class="live-banner">Live AI Mode · Powered by Groq</div>', unsafe_allow_html=True)
             st.markdown(general_answer)
 
-st.markdown("""
-<div class="footer">
- Built with Streamlit + AI &nbsp;·&nbsp; Verify important facts from your book.
-</div>
-""", unsafe_allow_html=True)
+st.markdown('<div class="footer">Built with Streamlit + AI · Verify important facts from your book.</div>', unsafe_allow_html=True)
