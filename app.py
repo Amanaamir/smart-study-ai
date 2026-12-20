@@ -39,7 +39,7 @@ DEFAULTS = {
     "theme": "dark",
     "authenticated": False,
     "is_demo": False,
-    "student_id": "",
+    "username": "",
     "full_name": "",
     "degree": "BS Computer Science",
     "university": "Air University Kharian",
@@ -276,7 +276,7 @@ footer {{ visibility: hidden; }}
 def db():
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.execute("""CREATE TABLE IF NOT EXISTS users(
-        student_id TEXT PRIMARY KEY,
+        username TEXT PRIMARY KEY,
         full_name TEXT NOT NULL,
         university TEXT NOT NULL,
         degree TEXT NOT NULL,
@@ -285,7 +285,7 @@ def db():
     )""")
     conn.execute("""CREATE TABLE IF NOT EXISTS notes(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        student_id TEXT NOT NULL,
+        username TEXT NOT NULL,
         subject TEXT NOT NULL,
         title TEXT NOT NULL,
         body TEXT NOT NULL,
@@ -293,12 +293,45 @@ def db():
     )""")
     conn.execute("""CREATE TABLE IF NOT EXISTS tasks(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        student_id TEXT NOT NULL,
+        username TEXT NOT NULL,
         title TEXT NOT NULL,
         subject TEXT NOT NULL,
         due TEXT NOT NULL,
         done INTEGER NOT NULL DEFAULT 0
     )""")
+    user_cols = [r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
+    if user_cols and "username" not in user_cols:
+        conn.execute("DROP TABLE IF EXISTS users")
+        conn.execute("""CREATE TABLE users(
+            username TEXT PRIMARY KEY,
+            full_name TEXT NOT NULL,
+            university TEXT NOT NULL,
+            degree TEXT NOT NULL,
+            salt TEXT NOT NULL,
+            password_hash TEXT NOT NULL
+        )""")
+    for tbl in ("notes", "tasks"):
+        cols = [r[1] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()]
+        if cols and "username" not in cols:
+            conn.execute(f"DROP TABLE IF EXISTS {tbl}")
+            if tbl == "notes":
+                conn.execute("""CREATE TABLE notes(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username TEXT NOT NULL,
+                    subject TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )""")
+            else:
+                conn.execute("""CREATE TABLE tasks(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    subject TEXT NOT NULL,
+                    due TEXT NOT NULL,
+                    done INTEGER NOT NULL DEFAULT 0
+                )""")
     conn.commit()
     return conn
 
@@ -309,22 +342,22 @@ def hash_pw(pw, salt=None):
     digest = hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 200_000).hex()
     return salt, digest
 
-def create_account(full_name, student_id, university, pw):
+def create_account(full_name, username, university, pw):
     salt, digest = hash_pw(pw)
     try:
         conn.execute(
             "INSERT INTO users VALUES(?,?,?,?,?,?)",
-            (student_id, full_name, university, "BS Computer Science", salt, digest),
+            (username, full_name, university, "BS Computer Science", salt, digest),
         )
         conn.commit()
         return True
     except sqlite3.IntegrityError:
         return False
 
-def verify_login(student_id, pw):
+def verify_login(username, pw):
     row = conn.execute(
-        "SELECT full_name, university, degree, salt, password_hash FROM users WHERE student_id=?",
-        (student_id,),
+        "SELECT full_name, university, degree, salt, password_hash FROM users WHERE username=?",
+        (username,),
     ).fetchone()
     if not row:
         return None
@@ -394,36 +427,36 @@ if not st.session_state.authenticated:
             tab = st.session_state.auth_tab
             if tab == "Login":
                 with st.form("login_form"):
-                    sid = st.text_input("Student ID", placeholder="e.g. demo_student")
+                    sid = st.text_input("Username", placeholder="e.g. demo_user")
                     pw = st.text_input("Password", type="password", placeholder="Enter password")
                     if st.form_submit_button("Login", type="primary", use_container_width=True):
                         clean_id = sid.strip().lower()
                         user = verify_login(clean_id, pw)
                         if user:
                             st.session_state.update(
-                                authenticated=True, is_demo=False, student_id=clean_id,
+                                authenticated=True, is_demo=False, username=clean_id,
                                 full_name=user["full_name"], university=user["university"],
                                 degree=user["degree"], page="Dashboard",
                             )
                             st.rerun()
-                        st.error("Invalid Student ID or password.")
+                        st.error("Invalid Username or password.")
             elif tab == "Create account":
                 with st.form("signup_form"):
                     full = st.text_input("Full name", placeholder="e.g. Aman Aamir")
-                    sid = st.text_input("Student ID (letters/numbers, 3-20 chars)", placeholder="e.g. bscys_f26_01")
+                    sid = st.text_input("Username (letters/numbers, 3-20 chars)", placeholder="e.g. aman_cys")
                     uni = st.text_input("University / college", value="Air University Kharian")
                     pw = st.text_input("Password (min 6 characters)", type="password")
                     if st.form_submit_button("Create my account", type="primary", use_container_width=True):
                         clean_id = sid.strip().lower()
                         if not full.strip() or not re.fullmatch(r"[a-z0-9_-]{3,20}", clean_id):
-                            st.error("Enter full name and a valid Student ID (3-20 chars).")
+                            st.error("Enter full name and a valid Username (3-20 chars).")
                         elif len(pw) < 6:
                             st.error("Password must be at least 6 characters.")
                         elif not create_account(full.strip(), clean_id, uni.strip() or "Air University Kharian", pw):
-                            st.error("That Student ID is already taken.")
+                            st.error("That Username is already taken.")
                         else:
                             st.session_state.update(
-                                authenticated=True, is_demo=False, student_id=clean_id,
+                                authenticated=True, is_demo=False, username=clean_id,
                                 full_name=full.strip(), university=uni.strip() or "Air University Kharian",
                                 page="Dashboard",
                             )
@@ -432,14 +465,14 @@ if not st.session_state.authenticated:
                 st.info("Demo mode loads a sample student with synthetic quiz history so you can present every feature instantly. Demo data is clearly labelled and kept separate from real students.")
                 if st.button("Start demo as 'Demo Student'", type="primary", use_container_width=True):
                     st.session_state.update(
-                        authenticated=True, is_demo=True, student_id="demo_student",
+                        authenticated=True, is_demo=True, username="demo_student",
                         full_name="Demo Student", degree="BS Computer Science", page="Dashboard",
                     )
                     st.rerun()
     st.stop()
 
 # ------------------------------ SIDEBAR -------------------------------
-sid = st.session_state.student_id
+sid = st.session_state.username
 NAV = [
     ("Dashboard", "📊"),
     ("Student Profile", "👤"),
@@ -547,7 +580,7 @@ elif page == "Student Profile":
         c1, c2 = st.columns(2)
         full = c1.text_input("Full name", value=st.session_state.full_name)
         uni = c2.text_input("University / college", value=st.session_state.university)
-        c1.text_input("Student ID", value=sid, disabled=True)
+        c1.text_input("Username", value=sid, disabled=True)
         deg = c2.text_input("Degree program", value=st.session_state.degree)
         sem = c1.number_input("Semester", min_value=1, max_value=8, value=st.session_state.semester)
         subs = c2.text_input("Subjects (comma separated)", value=st.session_state.subjects)
@@ -610,10 +643,10 @@ elif page == "PDF Notes Reader":
         chap = c2.text_input("Chapter / title")
         if up and st.button("Save notes", type="primary"):
             txt = extract_pdf_text(up)
-            conn.execute("INSERT INTO notes(student_id,subject,title,body,created_at) VALUES(?,?,?,?,?)", (sid, subj, chap.strip() or up.name, txt[:15000], datetime.now().isoformat(timespec="minutes")))
+            conn.execute("INSERT INTO notes(username,subject,title,body,created_at) VALUES(?,?,?,?,?)", (sid, subj, chap.strip() or up.name, txt[:15000], datetime.now().isoformat(timespec="minutes")))
             conn.commit()
             st.success("Saved PDF notes.")
-    rows = conn.execute("SELECT id,subject,title,body,created_at FROM notes WHERE student_id=? ORDER BY id DESC", (sid,)).fetchall()
+    rows = conn.execute("SELECT id,subject,title,body,created_at FROM notes WHERE username=? ORDER BY id DESC", (sid,)).fetchall()
     with tabs[1]:
         for _, sub, title, body, dt in rows:
             with st.expander(f"{title} ({sub}) · {dt}"):
@@ -708,19 +741,19 @@ elif page == "Study Planner":
         sub = c2.selectbox("Subject", ["Programming", "Mathematics", "Physics"])
         due = c3.date_input("Due", value=date.today() + timedelta(days=1))
         if st.form_submit_button("Add task", type="primary") and title.strip():
-            conn.execute("INSERT INTO tasks(student_id,title,subject,due,done) VALUES(?,?,?,?,0)", (sid, title.strip(), sub, due.isoformat()))
+            conn.execute("INSERT INTO tasks(username,title,subject,due,done) VALUES(?,?,?,?,0)", (sid, title.strip(), sub, due.isoformat()))
             conn.commit()
             st.rerun()
-    for tid, title, sub, due, done in conn.execute("SELECT id,title,subject,due,done FROM tasks WHERE student_id=? ORDER BY done,due,id", (sid,)):
+    for tid, title, sub, due, done in conn.execute("SELECT id,title,subject,due,done FROM tasks WHERE username=? ORDER BY done,due,id", (sid,)):
         a, b, c = st.columns([0.1, 0.75, 0.15])
         chk = a.checkbox("d", value=bool(done), key=f"chk_{tid}", label_visibility="collapsed")
         if int(chk) != done:
-            conn.execute("UPDATE tasks SET done=? WHERE id=? AND student_id=?", (int(chk), tid, sid))
+            conn.execute("UPDATE tasks SET done=? WHERE id=? AND username=?", (int(chk), tid, sid))
             conn.commit()
             st.rerun()
         b.markdown(f"~~{title}~~ ({sub} · {due})" if done else f"**{title}** ({sub} · {due})")
         if c.button("Delete", key=f"del_{tid}"):
-            conn.execute("DELETE FROM tasks WHERE id=? AND student_id=?", (tid, sid))
+            conn.execute("DELETE FROM tasks WHERE id=? AND username=?", (tid, sid))
             conn.commit()
             st.rerun()
 
@@ -829,5 +862,5 @@ elif page == "Settings":
         st.session_state.groq_model = st.selectbox("Groq model", DEFAULT_MODELS, index=DEFAULT_MODELS.index(st.session_state.groq_model))
         st.caption("AI status: Connected" if get_groq() else "AI status: No GROQ_API_KEY configured (AI features disabled in Settings)")
         st.subheader("Privacy")
-        payload = json.dumps({"student_id": sid, "full_name": st.session_state.full_name, "degree": st.session_state.degree}, indent=2)
+        payload = json.dumps({"username": sid, "full_name": st.session_state.full_name, "degree": st.session_state.degree}, indent=2)
         st.download_button("Download my data (JSON)", payload, file_name="smart_study_data.json", mime="application/json")
