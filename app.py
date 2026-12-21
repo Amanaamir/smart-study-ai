@@ -218,7 +218,7 @@ def login(u,p):
     with sqlite3.connect(DB) as c:r=c.execute('SELECT salt,password_hash,full_name FROM users WHERE username=?',(u.lower().strip(),)).fetchone()
     return r if r and secrets.compare_digest(digest(p,r[0]),r[1]) else None
 init_db()
-for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[],'activities':0,'chat_history':[],'flashcards':[],'last_topic':'','notes_output':'','notes_demo':False,'notes_title':'','practice_output':'','practice_demo':False,'practice_title':'','planner_output':'','planner_demo':False,'planner_subject':'','focus_running':False,'focus_paused':False,'focus_started_at':None,'focus_elapsed_seconds':0,'focus_duration':25}.items():
+for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[],'activities':0,'chat_history':[],'last_topic':'','notes_output':'','notes_demo':False,'notes_title':'','practice_output':'','practice_demo':False,'practice_title':'','planner_output':'','planner_demo':False,'planner_subject':'','focus_running':False,'focus_paused':False,'focus_started_at':None,'focus_elapsed_seconds':0,'focus_duration':25}.items():
     if k not in st.session_state:st.session_state[k]=v
 # Keep the selected appearance separate from the Settings radio widget.
 # Streamlit cleans up widget state when its page is not rendered, so the
@@ -326,14 +326,14 @@ if st.session_state.theme=='Light':
 
 def clear_user_session():
     user_keys = [
-        'username','full_name','assignments','activities','chat_history','flashcards','last_topic',
+        'username','full_name','assignments','activities','chat_history','last_topic',
         'notes_output','notes_demo','notes_title','practice_output','practice_demo',
         'practice_title','planner_output','planner_demo','planner_subject','focus_running','focus_paused',
         'focus_started_at','focus_elapsed_seconds','focus_duration','generated_quiz','exam_result',
         'exam_submitted','exam_saved','uploaded_exam_text','uploaded_exam_name','uploaded_exam_result',
         'uploaded_exam_saved','uploaded_exam_answers','uploaded_exam_fingerprint','manual_check_result','assistant_chat_id',
         'assistant_chat_loaded','revision_output','revision_demo','mind_output','mind_demo','mind_title',
-        'mind_style','flash_topic','flash_demo','focus_subject_input','focus_length_widget',
+        'mind_style','focus_subject_input','focus_length_widget',
         'assistant_attachment_context','assistant_attachment_name','assistant_file_upload',
         'assistant_voice_recording','assistant_voice_fingerprint','assistant_voice_text_widget',
         'video_recommendations','video_demo','video_topic','assignment_helper_upload'
@@ -772,9 +772,7 @@ def _render_topic_diagram_graphviz(markdown_text, title, style='Mind map'):
             else:
                 border = '#5D83C8'
         else:
-            # A concept map uses distinct component-shaped nodes rather than
-            # reusing the mind-map's rectangular branch boxes.
-            shape = 'ellipse' if style == 'Diagram' else 'box'
+            shape = 'box'
             if depth == 0:
                 fill, border, text_color = '#633BFF', '#9B8AFF', '#FFFFFF'
             elif depth == 1:
@@ -1236,7 +1234,6 @@ menu_items = [
     ("📝", "Practice & Exams"),
     ("✅", "Quiz Checker"),
     ("🧠", "Smart Revision Mode"),
-    ("🃏", "Smart Flashcards"),
     ("📅", "Study Planner"),
     ("⏱️", "Focus Mode"),
 ]
@@ -1923,22 +1920,6 @@ elif page=='Quiz Checker':
                 st.write(('✅ Correct' if q.get('is_correct') is True else '❌ Needs review' if q.get('is_correct') is False else '⚠️ Uncertain'))
                 st.caption(str(q.get('feedback',''))+' · Confidence: '+str(q.get('confidence','not stated')))
             st.warning('AI marking is an estimate, especially for essays and questions without an official marking scheme. Review uncertain answers with your teacher.')
-# -------------------- Flashcards --------------------
-elif page=='Smart Flashcards':
-    page_header('Smart Flashcards','Generate active-recall cards for definitions, processes, formulas, and important concepts.','🃏')
-    topic,level=topic_controls('flash_topic');n=st.slider('Number of cards',5,20,8)
-    if st.button('Generate flashcards',use_container_width=True):
-        if not topic.strip():st.warning('Enter a topic first.')
-        else:
-            raw=ai(f'Return ONLY JSON {{"cards":[{{"front":"question or term","back":"accurate concise answer"}}]}} with exactly {n} useful university flashcards about {topic}, level {level}.')
-            data=safe_json(raw);cards=data.get('cards') if isinstance(data,dict) else None;demo=False
-            if not isinstance(cards,list) or len(cards)<n:cards=[{'front':f'What is a key idea in {topic}?','back':f'Define the central concept of {topic}, then give one example and explain its importance.'} for _ in range(n)];demo=True
-            st.session_state.flashcards=cards[:n];st.session_state.flash_topic=topic;st.session_state.flash_demo=demo;record_activity();st.rerun()
-    if st.session_state.flashcards:
-        status(st.session_state.get('flash_demo',True))
-        for i,card in enumerate(st.session_state.flashcards):
-            with st.expander(f"🃏 {i+1}. {card.get('front','Flashcard')}"):st.markdown(f"**Answer:** {card.get('back','Review this concept in your notes.')}")
-
 # -------------------- Mind maps --------------------
 elif page=='AI Mind Maps':
     page_header('AI Mind Maps & Diagrams','Create visual mind maps, concept maps and step-by-step flowcharts from any study topic.','🗺️')
@@ -1947,14 +1928,7 @@ elif page=='AI Mind Maps':
     if st.button('Generate visual diagram',use_container_width=True):
         if not topic.strip():st.warning('Enter a topic first.')
         else:
-            if diagram_style == 'Flowchart':
-                structure_rules = "Return a nested Markdown sequence. Put [START] first and [END] last. Use [DECISION] only for real yes/no questions, followed by exactly two indented branches [YES] and [NO] with the next action. Use [INPUT] for genuine input/output. Keep the process in correct order."
-            elif diagram_style == 'Diagram':
-                structure_rules = "Return a nested Markdown outline describing a real subject-specific structure, not a mind map. Use 4-7 actual components or stages and concise subpoints. Show how components connect, affect, contain, transform, or depend on one another. Include relationship words in labels. Choose the best structure for this topic: anatomy, pathway, molecular structure, system architecture, cycle, timeline, comparison, or cause-effect."
-            else:
-                structure_rules = "Return a nested Markdown mind map with 4-6 distinct semantic branches and 1-3 concise subpoints per branch. Group related concepts into meaningful families; avoid generic repeated headings."
-            prompt=f'''Create a distinctive, accurate university-level {diagram_style.lower()} for: {topic}. Difficulty: {level}. Make every label specific to this topic. {structure_rules} Keep node labels short, precise and unique. Use a heading followed by Markdown bullets with exactly two spaces per nesting level. Return only the outline.'''
-
+            prompt=f'''Design a distinctive, accurate university-level {diagram_style.lower()} for: {topic}. Difficulty: {level}. First determine what visual structure genuinely explains this topic. Return ONLY a nested Markdown outline: one heading, 4-6 meaningful top-level branches, and 1-3 concise subpoints per branch. Never reuse generic headings unless they truly fit this subject. MIND MAP: organise concepts into non-repeating semantic families, with short memorable sub-ideas. DIAGRAM: choose the best subject-specific structure (for example biological pathway, cell/organelle structure, chemical bonding or molecular parts, computer architecture, feedback loop, comparison, timeline, or system relationships); show real components and connections, not a generic list. FLOWCHART: give the real sequence in order. Put [START] first and [END] last. Mark genuine questions [DECISION]. Under each decision, add exactly two indented branches prefixed [YES] and [NO], each followed by the actual next action; do not write Yes/No as plain text. Use [INPUT] only for genuine input/output steps. Do not invent decisions for a simple linear process. Keep each node short, precise, and unique. Use indentation consistently (two spaces per nesting level).'''
             # Do not silently substitute the same generic demo outline for every topic.
             # A diagram is only saved when the AI actually returns topic-specific content.
             st.session_state.mind_output=''
@@ -1988,14 +1962,14 @@ elif page=='AI Mind Maps':
             import streamlit.components.v1 as components
             diagram_b64 = base64.b64encode(diagram.getvalue()).decode('ascii')
             components.html(
-                f'''<div style="width:100%;height:680px;overflow:auto;background:#11152B;border-radius:14px;padding:12px;box-sizing:border-box;">
+                f'''<div style="width:100%;height:720px;overflow:auto;background:#11152B;border-radius:14px;padding:12px;box-sizing:border-box;">
                     <img src="data:image/png;base64,{diagram_b64}" alt="Generated study diagram"
-                         style="display:block;width:100%;max-width:100%;height:auto;object-fit:contain;margin:0 auto;">
+                         style="display:block;width:2200px;max-width:none;height:auto;margin:0 auto;">
                     </div>''',
-                height=700,
+                height=740,
                 scrolling=False
             )
-            st.caption('Diagram is fitted to the available width. Use browser zoom or open the downloaded PNG for extra detail.')
+            st.caption('Enlarged diagram: scroll inside the diagram area horizontally or vertically to read every label.')
             st.download_button('⬇️ Download diagram as PNG',data=diagram.getvalue(),file_name='smartstudy_diagram.png',mime='image/png',use_container_width=True)
         except Exception as e:
             st.info('The text outline is ready, but the diagram renderer could not display this result. '+str(e)[:160])
