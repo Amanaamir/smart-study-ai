@@ -364,12 +364,25 @@ def search_commons_images(query, limit=8):
     return results
 
 def render_topic_diagram(markdown_text, title, style='Mind map'):
-    """Render the AI's topic-specific outline with a layout suited to the selected diagram."""
+    """Render a topic-specific visual with varied palettes and distinct layouts."""
     import matplotlib.pyplot as plt
     import networkx as nx
     import textwrap
+    import math
+    import zlib
 
     root = (title or 'Main topic').strip()[:72]
+    # A stable topic-derived palette prevents every subject from looking identical.
+    palettes = [
+        ['#6D28D9', '#C4B5FD', '#EDE9FE', '#A78BFA'], # violet
+        ['#0369A1', '#7DD3FC', '#E0F2FE', '#38BDF8'], # ocean
+        ['#047857', '#6EE7B7', '#D1FAE5', '#34D399'], # botanical
+        ['#BE123C', '#FDA4AF', '#FFE4E6', '#FB7185'], # rose
+        ['#B45309', '#FCD34D', '#FEF3C7', '#F59E0B'], # amber
+        ['#0F766E', '#5EEAD4', '#CCFBF1', '#2DD4BF'], # teal
+        ['#4338CA', '#A5B4FC', '#E0E7FF', '#818CF8'], # indigo
+    ]
+    palette = palettes[zlib.crc32(root.lower().encode('utf-8')) % len(palettes)]
     graph = nx.DiGraph()
     graph.add_node(0, label=root, depth=0)
     stack = [(0, 0)]
@@ -393,74 +406,75 @@ def render_topic_diagram(markdown_text, title, style='Mind map'):
         graph.add_edge(parent, next_id)
         stack.append((next_id, depth))
         next_id += 1
-
     children = {n: list(graph.successors(n)) for n in graph.nodes}
     if len(graph) < 4 or len(children[0]) < 2:
         raise ValueError('The AI outline was too small. Please regenerate with a more specific topic.')
 
-    # Use a real hierarchy layout rather than a generic spring layout for every diagram.
     pos = {}
     if style == 'Flowchart':
-        ordered = list(nx.dfs_preorder_nodes(graph, source=0))
-        # Flowcharts are deliberately sequential: each main step is a clear stage.
-        pos[0] = (0, 0)
-        for i, node in enumerate(ordered[1:], 1):
-            pos[node] = (0, -i * 1.55)
-    elif style == 'Concept map':
+        # Sequential stages descend; genuine branches fan sideways from their parent.
         levels = {}
         for node, data in graph.nodes(data=True):
             levels.setdefault(data['depth'], []).append(node)
-        max_depth = max(levels)
         for depth, nodes in levels.items():
             count = len(nodes)
             for i, node in enumerate(nodes):
-                pos[node] = ((i - (count - 1) / 2) * max(2.25, 12 / max(1, count)), -depth * 2.35)
+                pos[node] = ((i - (count - 1) / 2) * 3.2, -depth * 2.15)
+    elif style == 'Diagram':
+        # A clear layered system/relationship diagram, with room for labels.
+        levels = {}
+        for node, data in graph.nodes(data=True):
+            levels.setdefault(data['depth'], []).append(node)
+        for depth, nodes in levels.items():
+            count = len(nodes)
+            width = max(3.0, 13.0 / max(1, count - 1))
+            for i, node in enumerate(nodes):
+                pos[node] = ((i - (count - 1) / 2) * width, -depth * 2.55)
     else:
-        # Radial mind map: major branches radiate from the central topic;
-        # their own details sit on smaller spokes around each branch.
-        import math
+        # Radial mind map: topic branches occupy distinct sectors.
         pos[0] = (0, 0)
         main = children[0]
         for i, branch in enumerate(main):
             angle = (2 * math.pi * i / max(1, len(main))) - math.pi / 2
-            bx, by = 3.3 * math.cos(angle), 3.3 * math.sin(angle)
+            bx, by = 3.6 * math.cos(angle), 3.6 * math.sin(angle)
             pos[branch] = (bx, by)
             subs = children.get(branch, [])
-            spread = min(1.0, 2.3 / max(1, len(subs)))
+            spread = min(1.0, 2.5 / max(1, len(subs)))
             for j, sub in enumerate(subs):
                 offset = (j - (len(subs) - 1) / 2) * spread
                 a = angle + offset
-                pos[sub] = (bx + 2.25 * math.cos(a), by + 2.25 * math.sin(a))
+                pos[sub] = (bx + 2.5 * math.cos(a), by + 2.5 * math.sin(a))
                 for k, leaf in enumerate(children.get(sub, [])):
-                    la = a + (k - (len(children[sub]) - 1) / 2) * .22
-                    pos[leaf] = (pos[sub][0] + 1.45 * math.cos(la), pos[sub][1] + 1.45 * math.sin(la))
+                    la = a + (k - (len(children[sub]) - 1) / 2) * .2
+                    pos[leaf] = (pos[sub][0] + 1.55 * math.cos(la), pos[sub][1] + 1.55 * math.sin(la))
 
-    fig, ax = plt.subplots(figsize=(13, 8 if style != 'Flowchart' else max(8, min(15, len(graph) * .62))))
     bg = '#F8FAFC' if st.session_state.theme == 'Light' else '#171431'
+    fg = '#172554' if st.session_state.theme == 'Light' else '#FFFFFF'
+    fig, ax = plt.subplots(figsize=(14, max(8, min(17, len(graph) * .48))))
     fig.patch.set_facecolor(bg); ax.set_facecolor(bg)
-    title_color = '#172554' if st.session_state.theme == 'Light' else '#FFFFFF'
-    edge_color = '#64748B' if style == 'Concept map' else '#8B5CF6'
-    nx.draw_networkx_edges(graph, pos, ax=ax, edge_color=edge_color, width=1.7,
-                           arrows=style == 'Flowchart', arrowsize=18,
-                           connectionstyle='arc3,rad=0.04')
+    edge_color = palette[0] if style != 'Diagram' else palette[3]
+    nx.draw_networkx_edges(graph, pos, ax=ax, edge_color=edge_color, width=2.0,
+                           arrows=style in ('Flowchart', 'Diagram'), arrowsize=19,
+                           connectionstyle='arc3,rad=0.035', min_source_margin=18, min_target_margin=18)
     for depth in sorted({d['depth'] for _, d in graph.nodes(data=True)}):
         nodes = [n for n, d in graph.nodes(data=True) if d['depth'] == depth]
         if style == 'Flowchart':
-            shape = 's'; size = 3000
-        elif style == 'Concept map':
-            shape = 's' if depth == 0 else 'o'; size = 3300 if depth == 0 else 2500
+            shape = 'D' if any(graph.out_degree(n) > 1 for n in nodes) else 's'
+            size = 3000
+        elif style == 'Diagram':
+            shape = 's' if depth == 0 else 'o'
+            size = 3600 if depth == 0 else 2700 if depth == 1 else 2100
         else:
-            shape = 'o'; size = 3700 if depth == 0 else 2600 if depth == 1 else 1900
-        colors = ['#4F46E5' if depth == 0 else '#C7D2FE' if depth == 1 else '#E0F2FE']
+            shape = 'o'; size = 3900 if depth == 0 else 2850 if depth == 1 else 2050
+        color = palette[min(depth, 3)]
         nx.draw_networkx_nodes(graph, pos, nodelist=nodes, node_shape=shape,
-                               node_color=colors, edgecolors='#6366F1', linewidths=1.8,
+                               node_color=color, edgecolors=palette[0], linewidths=2.0,
                                node_size=size, ax=ax)
-    labels = {n: '\n'.join(textwrap.wrap(d['label'], width=20 if style == 'Flowchart' else 18))
+    labels = {n: '\n'.join(textwrap.wrap(d['label'], width=19 if style != 'Flowchart' else 17))
               for n, d in graph.nodes(data=True)}
-    label_color = '#FFFFFF' if st.session_state.theme == 'Dark' else '#172554'
     nx.draw_networkx_labels(graph, pos, labels=labels, font_size=8, font_weight='bold',
-                            font_color=label_color, ax=ax)
-    ax.set_title(root, fontsize=16, fontweight='bold', color=title_color, pad=20)
+                            font_color=fg, ax=ax)
+    ax.set_title(root, fontsize=17, fontweight='bold', color=fg, pad=22)
     ax.axis('off'); fig.tight_layout()
     output = BytesIO()
     fig.savefig(output, format='png', dpi=190, bbox_inches='tight', facecolor=fig.get_facecolor())
@@ -1395,17 +1409,17 @@ elif page=='Smart Flashcards':
 elif page=='AI Mind Maps':
     page_header('AI Mind Maps & Diagrams','Create visual mind maps, concept maps and step-by-step flowcharts from any study topic.','🗺️')
     topic,level=topic_controls('mind_topic')
-    diagram_style=st.selectbox('Visual style',['Mind map','Flowchart','Concept map'],key='diagram_style')
+    diagram_style=st.selectbox('Visual style',['Mind map','Flowchart','Diagram'],key='diagram_style')
     if st.button('Generate visual diagram',use_container_width=True):
         if not topic.strip():st.warning('Enter a topic first.')
         else:
-            prompt=f'''Create a genuinely topic-specific {diagram_style.lower()} for the university topic: {topic}. Difficulty: {level}. Do NOT use generic repeated headings such as definition, components, process, applications, revision unless they are genuinely relevant. First identify the actual subject structure. Return ONLY a nested Markdown outline with one heading and 4-6 meaningful branches, each with 1-3 precise subpoints. For a Mind map, group related ideas into distinct branches radiating from the central topic. For a Concept map, show important concepts and meaningful relationships; use short linking phrases where possible. For a Flowchart, show the actual chronological/decision sequence with numbered steps and decision branches only where the topic requires them. Use subject-specific terminology, avoid duplicate ideas, and keep each node short enough to fit in a diagram. If the topic is a process, do not force it into a generic mind-map template.'''
+            prompt=f'''Create a genuinely topic-specific {diagram_style.lower()} for the university topic: {topic}. Difficulty: {level}. Do NOT use generic repeated headings such as definition, components, process, applications, revision unless they are genuinely relevant. First identify the actual subject structure. Return ONLY a nested Markdown outline with one heading and 4-6 meaningful branches, each with 1-3 precise subpoints. For a Mind map, group related ideas into distinct branches radiating from the central topic. For a Diagram, show the actual parts, stages, relationships or structure of this subject; choose an appropriate hierarchy and meaningful connections. For a Flowchart, show the actual chronological/decision sequence with numbered steps and decision branches only where the topic requires them. Use Start/End only when appropriate, and label decision branches clearly. Use subject-specific terminology, avoid duplicate ideas, and keep each node short enough to fit in a diagram. If the topic is a process, do not force it into a generic mind-map template.'''
             fallback='## '+topic+'\n- Definition and purpose\n  - Key terms\n  - Main principles\n- Components\n  - Structure\n  - Functions\n- Process\n  - Stages\n  - Inputs and outputs\n- Applications\n  - Real-world examples\n- Revision\n  - Common mistakes\n  - Practice questions'
             out,demo=ai_or_demo(prompt,fallback)
             st.session_state.mind_output=out;st.session_state.mind_demo=demo;st.session_state.mind_title=topic;st.session_state.mind_style=diagram_style;record_activity()
     if st.session_state.get('mind_output'):
         status(st.session_state.mind_demo)
-        st.markdown('### Topic-specific structure')
+        st.markdown('### AI-generated topic structure')
         st.markdown(st.session_state.mind_output)
         try:
             diagram=render_topic_diagram(st.session_state.mind_output,st.session_state.get('mind_title',topic or 'Study topic'),st.session_state.get('mind_style','Mind map'))
