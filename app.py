@@ -668,7 +668,7 @@ def _render_topic_diagram_fallback(markdown_text, title, style='Mind map'):
         ax.add_patch(FancyBboxPatch((x-bw/2,y-bh/2),bw,bh,
             boxstyle='round,pad=0.04,rounding_size=0.16',facecolor=face,
             edgecolor=palette[0],linewidth=2,zorder=3))
-        ax.text(x,y,labels[n],ha='center',va='center',fontsize=12,
+        ax.text(x,y,labels[n],ha='center',va='center',fontsize=15,
                 fontweight='bold',color=color,linespacing=1.15,zorder=4)
     ax.set_xlim(-.4,w-.6); ax.set_ylim(ys[-1]-heights[-1]/2-.5,heights[0]/2+.5)
     ax.set_aspect('equal'); ax.axis('off'); fig.subplots_adjust(left=.01,right=.99,top=.99,bottom=.01)
@@ -747,13 +747,16 @@ def _render_topic_diagram_graphviz(markdown_text, title, style='Mind map'):
     fg = '#172033' if light else '#F8FAFF'
     branch_colors = ['#18C7C7', '#438BFF', '#A879FF', '#F472B6', '#F5A623', '#38BDF8']
     graph = Digraph('SmartStudy', format='png')
-    graph.attr('graph', bgcolor=bg, pad='0.35', nodesep='0.42', ranksep='0.72',
+    graph.attr('graph', bgcolor=bg, pad='0.22', nodesep='0.24', ranksep='0.48',
                splines='ortho', outputorder='edgesfirst', fontname='Arial',
-               rankdir='TB' if style == 'Flowchart' else 'LR')
-    graph.attr('node', fontname='Arial', fontsize='12', style='filled,rounded',
-               penwidth='1.6', margin='0.18,0.12', color='#64748B')
-    graph.attr('edge', color='#27C5D2', penwidth='1.8', arrowsize='0.75',
-               fontname='Arial', fontsize='10', fontcolor=fg)
+               rankdir='TB' if style == 'Flowchart' else 'LR',
+               dpi='150', ratio='compress')
+    # Larger text and compact spacing keep the complete flowchart readable
+    # when Streamlit scales it to the available page width.
+    graph.attr('node', fontname='Arial', fontsize='17', style='filled,rounded',
+               penwidth='1.8', margin='0.24,0.18', color='#64748B')
+    graph.attr('edge', color='#27C5D2', penwidth='2.0', arrowsize='0.85',
+               fontname='Arial', fontsize='13', fontcolor=fg)
 
     for node in nodes:
         depth = node['depth']
@@ -777,7 +780,11 @@ def _render_topic_diagram_graphviz(markdown_text, title, style='Mind map'):
                 fill, border, text_color = color, color, '#FFFFFF'
             else:
                 fill, border, text_color = ('#263451' if not light else '#E8EDFA'), '#7186B5', fg
-        graph.node(node['id'], label=node['label'], shape=shape, fillcolor=fill,
+        # Explicit line wrapping prevents long labels from becoming tiny,
+        # extra-wide boxes when the full diagram is fitted to the page.
+        import textwrap
+        wrapped_label = '\n'.join(textwrap.wrap(node['label'], width=22, break_long_words=True))
+        graph.node(node['id'], label=wrapped_label, shape=shape, fillcolor=fill,
                    color=border, fontcolor=text_color)
 
     for parent, child, edge_label in edges:
