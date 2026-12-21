@@ -71,28 +71,6 @@ def ai_conversation(history, system="You are SmartStudy AI, a helpful general-pu
     except Exception as e:
         st.session_state.last_ai_error=str(e)[:240]
         return None
-def openai_api_key():
-    try:
-        value=st.secrets.get('OPENAI_API_KEY','')
-        if value:return value
-    except Exception:pass
-    return os.environ.get('OPENAI_API_KEY','')
-
-def generate_ai_picture(prompt):
-    # Generate a real image through OpenAI Images API.
-    key=openai_api_key()
-    if not key:return None, 'Add OPENAI_API_KEY to Streamlit Secrets to enable real AI image generation.'
-    try:
-        from openai import OpenAI
-        client=OpenAI(api_key=key,timeout=120,max_retries=1)
-        result=client.images.generate(model='gpt-image-2.6-sunburst',prompt=prompt,size='1024x1024')
-        encoded=getattr(result.data[0],'b64_json',None)
-        if not encoded:return None, 'The image service did not return image data.'
-        import base64
-        return base64.b64decode(encoded), None
-    except Exception as exc:
-        return None, str(exc)[:300]
-
 def extract_uploaded_text(upload):
     name=upload.name.lower(); raw=upload.getvalue()
     if name.endswith('.pdf'):
@@ -101,15 +79,7 @@ def extract_uploaded_text(upload):
     if name.endswith(('.txt','.md')):
         return raw.decode('utf-8',errors='replace')
     if name.endswith(('.png','.jpg','.jpeg','.webp')):
-        key=openai_api_key()
-        if not key:return ''
-        import base64, mimetypes
-        from openai import OpenAI
-        mime=mimetypes.guess_type(name)[0] or 'image/png'
-        data_url=f'data:{mime};base64,{base64.b64encode(raw).decode()}'
-        client=OpenAI(api_key=key,timeout=90,max_retries=1)
-        result=client.chat.completions.create(model='gpt-4o',messages=[{'role':'user','content':[{'type':'text','text':'Read this uploaded quiz or exam page carefully. Transcribe all questions, options, question numbers, and any visible student answers. Preserve numbering. Do not invent missing text.'},{'type':'image_url','image_url':{'url':data_url}}]}],max_tokens=5000)
-        return result.choices[0].message.content or ''
+        return ''  # Image OCR is not available in the free, Groq-only configuration.
     return ''
 
 def parse_quiz_upload_with_ai(paper_text, answers_text, subject='Uploaded paper'):
@@ -1237,21 +1207,6 @@ elif page=='Student Profile':
 # -------------------- AI Study Assistant --------------------
 elif page=='AI Study Assistant':
     page_header('AI Study Assistant','Ask questions, work through problems, and learn from your mistakes.','🤖')
-    with st.expander('🎨 Generate an AI picture or educational diagram',expanded=False):
-        st.caption('Create an original image or a labelled educational illustration from your own description.')
-        image_prompt=st.text_area('Describe the picture or diagram',placeholder='e.g. A clear, accurately labelled biology diagram of the human heart, showing chambers and blood flow.',key='assistant_image_prompt',height=90)
-        if st.button('Generate AI image',key='assistant_generate_image',use_container_width=True):
-            if not image_prompt.strip():st.warning('Describe the image you want first.')
-            else:
-                with st.spinner('Generating your original AI image...'):
-                    image_bytes,image_error=generate_ai_picture(image_prompt.strip())
-                if image_bytes:
-                    st.session_state.generated_ai_image=image_bytes
-                    st.session_state.generated_ai_image_prompt=image_prompt.strip()
-                else:st.error(image_error)
-        if st.session_state.get('generated_ai_image'):
-            st.image(st.session_state.generated_ai_image,caption=st.session_state.get('generated_ai_image_prompt','AI-generated image'),use_container_width=True)
-            st.download_button('Download generated image',data=st.session_state.generated_ai_image,file_name='SmartStudy_AI_Image.png',mime='image/png',key='download_generated_ai_image')
     response_style=st.radio('Answer length',['Brief','Balanced','Detailed'],horizontal=True,index=0,key='assistant_response_style',help='Choose how much explanation you want. You can change this at any time.')
     style_rules={
         'Brief':'Give a short, direct answer. Usually 1–4 sentences or a few concise bullets. Do not add background information unless essential.',
@@ -1260,7 +1215,7 @@ elif page=='AI Study Assistant':
     }
     system=("You are SmartStudy AI, a careful and encouraging university tutor. Answer the exact question first. "
             +style_rules[response_style]+
-            " When the student shares an attempted solution, working, code, or an answer they think is wrong, act as a mistake coach: inspect their attempt, identify the first incorrect step, explain briefly why it is wrong, show the corrected step, and invite them to try the next step. Do not simply give the final answer when guided learning is more useful. Use the conversation history to remember the problem and previous steps within this chat. Ask one concise clarification only when necessary. Do not invent facts or claim certainty when unsure. If asked to create a picture, direct the student to the AI picture generator in this page; never claim an image exists unless the image API returned it.")
+            " When the student shares an attempted solution, working, code, or an answer they think is wrong, act as a mistake coach: inspect their attempt, identify the first incorrect step, explain briefly why it is wrong, show the corrected step, and invite them to try the next step. Do not simply give the final answer when guided learning is more useful. Use the conversation history to remember the problem and previous steps within this chat. Ask one concise clarification only when necessary. Do not invent facts or claim certainty when unsure.")
     top_left,top_right=st.columns([5,1])
     with top_left:
         st.caption('Your conversation and previous steps stay available while this app session remains active. You can tell the AI exactly where you got stuck.')
@@ -1489,7 +1444,7 @@ elif page=='Practice & Exams':
 elif page=='Quiz Checker':
     page_header('Quiz & Exam Checker','Upload a quiz or exam from your device, then submit your answers for marking.','✅')
     st.info('You can upload a paper created by SmartStudy AI or one from your own files. It does not have to be generated here.')
-    uploaded=st.file_uploader('Upload your quiz or exam paper (PDF, TXT, PNG, JPG)',type=['pdf','txt','md','png','jpg','jpeg','webp'],key='exam_checker_upload')
+    uploaded=st.file_uploader('Upload your quiz or exam paper (PDF, TXT, PNG, JPG)',type=['pdf','txt','md'],key='exam_checker_upload')
     if uploaded:
         try:
             with st.spinner('Reading your uploaded paper...'):
@@ -1499,15 +1454,13 @@ elif page=='Quiz Checker':
                 with st.expander('Preview extracted questions'):st.text(paper_text[:5000])
                 st.session_state.uploaded_exam_text=paper_text
                 st.session_state.uploaded_exam_name=uploaded.name
-            elif uploaded.name.lower().endswith(('.png','.jpg','.jpeg','.webp')) and not openai_api_key():
-                st.warning('Image reading needs OPENAI_API_KEY in Streamlit Secrets. You can upload a text-based PDF or TXT instead.')
-            else:st.warning('No readable text was found. Scanned PDFs may need OCR or a clearer image.')
+            else:st.warning('No readable text was found. Scanned PDFs need OCR before upload; try a text-based PDF or TXT file.')
         except Exception as exc:st.error('Could not read this upload: '+str(exc)[:220])
     paper_text=st.session_state.get('uploaded_exam_text','')
     if paper_text:
         st.markdown('### Submit your answers')
         st.caption('You can type answers, or upload a completed answer sheet as a second file.')
-        answer_upload=st.file_uploader('Optional: upload your completed answer sheet (PDF, TXT, PNG, JPG)',type=['pdf','txt','md','png','jpg','jpeg','webp'],key='exam_answer_sheet_upload')
+        answer_upload=st.file_uploader('Optional: upload your completed answer sheet (PDF, TXT, PNG, JPG)',type=['pdf','txt','md'],key='exam_answer_sheet_upload')
         uploaded_answer_text=''
         if answer_upload:
             try:
