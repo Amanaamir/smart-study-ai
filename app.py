@@ -113,7 +113,7 @@ def calculate_exam_score(questions):
 
 def status(demo):
     if demo:st.markdown('<div class="warnbox">🟡 Demo Mode: live Groq AI is unavailable. Connect GROQ_API_KEY in Streamlit secrets to enable generated answers. Sample content is provided so the interface remains usable.</div>',unsafe_allow_html=True)
-    else:st.markdown('<div class="successbox">🟢 Live AI · Powered by Groq · GPT-OSS 120B</div>',unsafe_allow_html=True)
+    else:st.markdown('<div class="successbox">🟢 Live AI · Powered by Groq · GPT-OSS 20B</div>',unsafe_allow_html=True)
 def safe_json(raw):
     if not raw:return None
     raw=re.sub(r'^```(?:json)?\s*|\s*```$','',raw.strip(),flags=re.I)
@@ -1647,8 +1647,12 @@ elif page=='AI Study Assistant':
             with st.spinner('Thinking…'):
                 answer=ai_conversation(st.session_state.chat_history,system=system)
             if not answer:
-                answer=('Live AI is unavailable because no API key is connected. Your message is saved; connect your Groq key to receive an AI-generated answer.'
-                        if not api_key() else 'I could not get an AI response just now. Please try again.')
+                if not api_key():
+                    answer=('🟡 **Offline notice:** SmartStudy AI cannot reach Groq because `GROQ_API_KEY` is not available in Streamlit Secrets. '
+                            'Your message has been saved. Add the key under Manage app → Settings → Secrets, then restart the app and send your question again.')
+                else:
+                    answer=('🟡 **Temporary AI connection issue:** Groq did not return an answer (this can happen during rate limits or service interruptions). '
+                            'Your message has been saved. Please try again after the API limit resets. No AI-generated answer was produced for this message.')
             st.session_state.chat_history.append(('assistant',answer))
             save_assistant_chat(username,st.session_state.assistant_chat_id,st.session_state.chat_history)
             st.session_state.assistant_chat_loaded=True
