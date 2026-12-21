@@ -6,3 +6,4 @@ groq
 pypdf
 reportlab
 streamlit-autorefresh
+openai>=2.0.0

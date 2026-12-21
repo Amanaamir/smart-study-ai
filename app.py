@@ -71,6 +71,52 @@ def ai_conversation(history, system="You are SmartStudy AI, a helpful general-pu
     except Exception as e:
         st.session_state.last_ai_error=str(e)[:240]
         return None
+def openai_api_key():
+    try:
+        value=st.secrets.get('OPENAI_API_KEY','')
+        if value:return value
+    except Exception:pass
+    return os.environ.get('OPENAI_API_KEY','')
+
+def generate_ai_picture(prompt):
+    # Generate a real image through OpenAI Images API.
+    key=openai_api_key()
+    if not key:return None, 'Add OPENAI_API_KEY to Streamlit Secrets to enable real AI image generation.'
+    try:
+        from openai import OpenAI
+        client=OpenAI(api_key=key,timeout=120,max_retries=1)
+        result=client.images.generate(model='gpt-image-2.6-sunburst',prompt=prompt,size='1024x1024')
+        encoded=getattr(result.data[0],'b64_json',None)
+        if not encoded:return None, 'The image service did not return image data.'
+        import base64
+        return base64.b64decode(encoded), None
+    except Exception as exc:
+        return None, str(exc)[:300]
+
+def extract_uploaded_text(upload):
+    name=upload.name.lower(); raw=upload.getvalue()
+    if name.endswith('.pdf'):
+        from pypdf import PdfReader
+        return '\n'.join(page.extract_text() or '' for page in PdfReader(BytesIO(raw)).pages)
+    if name.endswith(('.txt','.md')):
+        return raw.decode('utf-8',errors='replace')
+    if name.endswith(('.png','.jpg','.jpeg','.webp')):
+        key=openai_api_key()
+        if not key:return ''
+        import base64, mimetypes
+        from openai import OpenAI
+        mime=mimetypes.guess_type(name)[0] or 'image/png'
+        data_url=f'data:{mime};base64,{base64.b64encode(raw).decode()}'
+        client=OpenAI(api_key=key,timeout=90,max_retries=1)
+        result=client.chat.completions.create(model='gpt-4o',messages=[{'role':'user','content':[{'type':'text','text':'Read this uploaded quiz or exam page carefully. Transcribe all questions, options, question numbers, and any visible student answers. Preserve numbering. Do not invent missing text.'},{'type':'image_url','image_url':{'url':data_url}}]}],max_tokens=5000)
+        return result.choices[0].message.content or ''
+    return ''
+
+def parse_quiz_upload_with_ai(paper_text, answers_text, subject='Uploaded paper'):
+    prompt=f'''You are an accurate university exam marker. Read this uploaded question paper and the student's submitted answers. Extract every question you can identify. Determine the correct answer independently when no official key is included, but clearly flag uncertain or ambiguous questions. Mark the student's responses. Return ONLY JSON with this schema: {{"title":"...","questions":[{{"number":1,"question":"...","correct_answer":"...","student_answer":"...","is_correct":true,"feedback":"...","confidence":"high|medium|low"}}],"summary":"..."}}. Never fabricate unreadable questions; omit them and mention them in summary. Paper text: {paper_text[:24000]} Student answers: {answers_text[:12000]}'''
+    raw=ai(prompt,system='You are a careful exam marker. Be fair, show uncertainty, and never invent unreadable content.')
+    return safe_json(raw)
+
 def status(demo):
     if demo:st.markdown('<div class="warnbox">🟡 Demo Mode: live Groq AI is unavailable. Connect GROQ_API_KEY in Streamlit secrets to enable generated answers. Sample content is provided so the interface remains usable.</div>',unsafe_allow_html=True)
     else:st.markdown('<div class="successbox">🟢 Live AI · Powered by Groq · GPT-OSS 120B</div>',unsafe_allow_html=True)
@@ -1191,6 +1237,21 @@ elif page=='Student Profile':
 # -------------------- AI Study Assistant --------------------
 elif page=='AI Study Assistant':
     page_header('AI Study Assistant','Ask questions, work through problems, and learn from your mistakes.','🤖')
+    with st.expander('🎨 Generate an AI picture or educational diagram',expanded=False):
+        st.caption('Create an original image or a labelled educational illustration from your own description.')
+        image_prompt=st.text_area('Describe the picture or diagram',placeholder='e.g. A clear, accurately labelled biology diagram of the human heart, showing chambers and blood flow.',key='assistant_image_prompt',height=90)
+        if st.button('Generate AI image',key='assistant_generate_image',use_container_width=True):
+            if not image_prompt.strip():st.warning('Describe the image you want first.')
+            else:
+                with st.spinner('Generating your original AI image...'):
+                    image_bytes,image_error=generate_ai_picture(image_prompt.strip())
+                if image_bytes:
+                    st.session_state.generated_ai_image=image_bytes
+                    st.session_state.generated_ai_image_prompt=image_prompt.strip()
+                else:st.error(image_error)
+        if st.session_state.get('generated_ai_image'):
+            st.image(st.session_state.generated_ai_image,caption=st.session_state.get('generated_ai_image_prompt','AI-generated image'),use_container_width=True)
+            st.download_button('Download generated image',data=st.session_state.generated_ai_image,file_name='SmartStudy_AI_Image.png',mime='image/png',key='download_generated_ai_image')
     response_style=st.radio('Answer length',['Brief','Balanced','Detailed'],horizontal=True,index=0,key='assistant_response_style',help='Choose how much explanation you want. You can change this at any time.')
     style_rules={
         'Brief':'Give a short, direct answer. Usually 1–4 sentences or a few concise bullets. Do not add background information unless essential.',
@@ -1199,7 +1260,7 @@ elif page=='AI Study Assistant':
     }
     system=("You are SmartStudy AI, a careful and encouraging university tutor. Answer the exact question first. "
             +style_rules[response_style]+
-            " When the student shares an attempted solution, working, code, or an answer they think is wrong, act as a mistake coach: inspect their attempt, identify the first incorrect step, explain briefly why it is wrong, show the corrected step, and invite them to try the next step. Do not simply give the final answer when guided learning is more useful. Use the conversation history to remember the problem and previous steps within this chat. Ask one concise clarification only when necessary. Do not invent facts or claim certainty when unsure. If asked to create a picture, do not pretend an image was generated: this app currently supports educational diagrams in AI Mind Maps, while photo/illustration generation needs a separate image-generation API and key.")
+            " When the student shares an attempted solution, working, code, or an answer they think is wrong, act as a mistake coach: inspect their attempt, identify the first incorrect step, explain briefly why it is wrong, show the corrected step, and invite them to try the next step. Do not simply give the final answer when guided learning is more useful. Use the conversation history to remember the problem and previous steps within this chat. Ask one concise clarification only when necessary. Do not invent facts or claim certainty when unsure. If asked to create a picture, direct the student to the AI picture generator in this page; never claim an image exists unless the image API returned it.")
     top_left,top_right=st.columns([5,1])
     with top_left:
         st.caption('Your conversation and previous steps stay available while this app session remains active. You can tell the AI exactly where you got stuck.')
@@ -1322,98 +1383,165 @@ elif page=='Smart Revision Mode':
 
 # -------------------- Practice & Exams --------------------
 elif page=='Practice & Exams':
-    page_header('Practice & Exams','Create one complete practice paper with a balanced mix of MCQs, short answers, and longer exam questions.','📝')
-    st.caption('Question Bank, Quiz Generator, and Exam Paper Generator are combined here. There are no separate sub-menus to choose from.')
+    page_header('Practice & Exams','Choose whether you want a quick quiz or a full exam paper.','📝')
+    assessment_type=st.radio('What would you like to generate?',['Quiz','Exam'],horizontal=True,key='assessment_type')
     with st.form('unified_practice_form'):
-        topic=st.text_input('Subject / topic / chapters',placeholder='e.g. Data Structures — Trees, Graphs and Traversals')
+        topic=st.text_input('Subject / topic / chapters',placeholder='e.g. Biology — Cell Structure and Function')
         level=st.selectbox('Difficulty',['Easy','Balanced','Challenging'])
-        number=st.slider('Total questions',5,30,10)
-        marks=st.selectbox('Total marks',[20,30,50,60,75,100])
-        duration=st.selectbox('Suggested time',['30 minutes','1 hour','1.5 hours','2 hours','3 hours'])
-        include_answers=st.checkbox('Include answer key and explanations',value=True)
-        go=st.form_submit_button('Generate practice paper',use_container_width=True)
-    if go:
-        if not topic.strip():
-            st.warning('Enter a subject or topic first.')
+        if assessment_type=='Quiz':
+            number=st.slider('Number of questions',5,20,10)
+            include_answers=False
+            st.caption('Your correct answers and explanations will stay hidden until you submit the quiz.')
         else:
-            prompt=(
-                f'Create a complete university practice paper on: {topic}. '
-                f'Difficulty: {level}. Exactly {number} numbered questions. '
-                f'Total marks must add up to exactly {marks}. Suggested duration: {duration}. '
-                'Use a balanced mix of multiple-choice questions, short-answer questions, '
-                'and longer application/essay questions. Include clear section headings, '
-                'marks beside every question, plausible MCQ distractors, and no duplicate questions. '
-                'Ensure the number of questions and marks are consistent. '
-                f'Include a separate answer key with explanations: {include_answers}. '
-                'Do not invent syllabus-specific facts; if context is insufficient, make the scope explicit.'
-            )
-            fallback=(
-                '## Practice Paper\n\n'
-                f'**Topic:** {topic}  |  **Difficulty:** {level}  |  **Time:** {duration}  |  **Total:** {marks} marks\n\n'
-                '### Section A — Multiple choice\n1. Which statement best describes the central concept?\n'
-                'A. A relevant definition  B. An unrelated process  C. An incorrect assumption  D. An incomplete description\n\n'
-                '### Section B — Short answers\n2. Define the key concept and explain its purpose.\n'
-                '3. Identify its main components and describe their roles.\n\n'
-                '### Section C — Application\n4. Apply the concept to a suitable example and explain your reasoning.\n\n'
-                '### Answer guide\nUse your lecture notes and prescribed textbook to verify answers.'
-            )
-            with st.spinner('Creating your practice paper...'):
-                out,demo=ai_or_demo(prompt,fallback)
-            st.session_state.practice_output=out
-            st.session_state.practice_demo=demo
-            st.session_state.practice_title=topic
+            number=st.slider('Total questions',5,30,10)
+            marks=st.selectbox('Total marks',[20,30,50,60,75,100])
+            duration=st.selectbox('Suggested time',['30 minutes','1 hour','1.5 hours','2 hours','3 hours'])
+            show_solutions=st.checkbox('Show solutions for each question after submission',value=True)
+        go=st.form_submit_button('Generate '+assessment_type,use_container_width=True)
+    if go:
+        if not topic.strip():st.warning('Enter a subject or topic first.')
+        elif assessment_type=='Quiz':
+            with st.spinner('Generating your interactive quiz...'):
+                qs,demo=make_quiz(topic.strip(),level,number)
+            st.session_state.generated_quiz={'topic':topic.strip(),'questions':qs,'demo':demo,'submitted':False,'answers':{}}
+            st.session_state.practice_output='';st.session_state.practice_demo=demo
             record_activity()
-    if st.session_state.get('practice_output'):
+        else:
+            prompt=(f'Create a complete university exam paper on {topic}. Difficulty {level}. Exactly {number} questions and exactly {marks} total marks. Duration {duration}. Use a balanced mix of MCQ, short answer and long/application questions. Number all questions, show marks per question, make total marks add up exactly. Do NOT include answers, solutions, hints, or an answer key anywhere in the paper. Do not invent syllabus-specific facts.')
+            fallback=f'## Exam Paper\n\n**Subject:** {topic}  |  **Difficulty:** {level}  |  **Duration:** {duration}  |  **Total marks:** {marks}\n\n### Section A — Multiple choice\n1. Define the central concept and select the most accurate description.\n\n### Section B — Short answers\n2. Explain the main principles and give an example.\n\n### Section C — Application\n3. Apply the concepts to a relevant scenario and justify your answer.'
+            with st.spinner('Creating your exam paper...'):out,demo=ai_or_demo(prompt,fallback)
+            st.session_state.practice_output=out;st.session_state.practice_demo=demo;st.session_state.practice_title=topic.strip();st.session_state.exam_submitted=False;st.session_state.exam_result=None;st.session_state.exam_show_solutions=show_solutions;record_activity()
+    quiz=st.session_state.get('generated_quiz')
+    if quiz and assessment_type=='Quiz':
+        st.markdown(f"### Quiz: {quiz['topic']}")
+        if quiz.get('demo'):status(True)
+        if not quiz.get('submitted'):
+            with st.form('generated_quiz_attempt'):
+                selected={}
+                for i,q in enumerate(quiz['questions']):
+                    st.markdown(f"**Q{i+1}. {q['question']}**")
+                    selected[i]=st.radio('Choose one answer',q['options'],index=None,key=f'generated_quiz_choice_{i}',label_visibility='collapsed')
+                submitted=st.form_submit_button('Submit quiz for marking',use_container_width=True)
+            if submitted:
+                quiz['answers']={str(i):v for i,v in selected.items()};quiz['submitted']=True
+                st.session_state.generated_quiz=quiz;st.rerun()
+        else:
+            qs=quiz['questions'];answers=quiz['answers'];score=0
+            for i,q in enumerate(qs):
+                chosen=answers.get(str(i));correct=q['options'][q['answer']]
+                if chosen==correct:score+=1
+            st.markdown(f"### Result: {score} / {len(qs)} ({round(score/len(qs)*100)}%)")
+            st.progress(score/len(qs))
+            for i,q in enumerate(qs):
+                chosen=answers.get(str(i));correct=q['options'][q['answer']]
+                st.markdown(f"**Q{i+1}. {q['question']}**")
+                st.write('Your answer: '+(chosen or 'Not answered'))
+                st.write(('✅ Correct' if chosen==correct else '❌ Incorrect')+' · Correct answer: '+correct)
+                st.caption(q.get('explanation',''))
+            item={'topic':quiz['topic'],'score':score,'total':len(qs),'date':date.today().isoformat()}
+            if not quiz.get('saved'):
+                st.session_state.quiz_history.append(item);save_quiz_result(st.session_state.username,item);record_activity();quiz['saved']=True;st.session_state.generated_quiz=quiz
+            if st.button('Generate another quiz',key='new_generated_quiz'):
+                st.session_state.generated_quiz=None;st.rerun()
+    if assessment_type=='Exam' and st.session_state.get('practice_output'):
         status(st.session_state.practice_demo)
         st.markdown(st.session_state.practice_output)
-        st.download_button('⬇️ Download practice paper',data=st.session_state.practice_output.encode('utf-8'),file_name='SmartStudy_Practice_Paper.md',mime='text/markdown',use_container_width=True)
-
-# -------------------- Quiz answer checker --------------------
-elif page=='Quiz Checker':
-    page_header('Quiz & Exam Checker','Upload a question paper or answer sheet, then check answers against a marking key. MCQ marking is automatic; written-answer AI marking needs a supplied rubric and available AI connection.','✅')
-    exam_file=st.file_uploader('Upload a question paper or answer sheet (PDF, TXT)',type=['pdf','txt'],key='exam_checker_upload')
-    if exam_file:
-        try:
-            if exam_file.name.lower().endswith('.pdf'):
-                from pypdf import PdfReader
-                exam_text='\n'.join(pg.extract_text() or '' for pg in PdfReader(exam_file).pages)
-            else: exam_text=exam_file.getvalue().decode('utf-8',errors='replace')
-            if exam_text.strip():
-                st.success(f'Read {len(exam_text):,} characters from {exam_file.name}.')
-                with st.expander('Preview uploaded exam text'): st.text(exam_text[:6000])
-            else: st.warning('No selectable text found. Scanned PDFs need OCR and cannot be read in this version.')
-        except Exception as e: st.error('Could not read this upload: '+str(e)[:140])
-    st.markdown('For MCQs, enter the official key and your responses below. For written exams, use the extracted text as context and provide a teacher marking rubric.')
-    with st.form('quiz_checker_form'):
-        quiz_topic=st.text_input('Subject / quiz topic',placeholder='e.g. Biology - Cell Structure')
-        answer_key=st.text_area('Correct answer key',placeholder='1:A, 2:C, 3:B',height=90)
-        student_answers=st.text_area('Your answers',placeholder='1:B, 2:C, 3:B',height=90)
-        check=st.form_submit_button('Check my answers',use_container_width=True)
-    if check:
-        def read_answer_pairs(value):
-            pairs={}
-            for number,letter in re.findall(r'(?:Q)?\s*(\d+)\s*[:.)-]\s*([A-D])\b',value.upper()):
-                pairs[int(number)]=letter
-            return pairs
-        correct=read_answer_pairs(answer_key)
-        submitted=read_answer_pairs(student_answers)
-        if not correct or not submitted:
-            st.warning('Please enter both sets using the format 1:A, 2:C, 3:B.')
+        st.download_button('⬇️ Download exam paper',data=st.session_state.practice_output.encode('utf-8'),file_name='SmartStudy_Exam_Paper.md',mime='text/markdown',use_container_width=True)
+        st.markdown('### Attempt your exam')
+        st.caption('Write your answers below. Your paper is marked only after you submit it.')
+        if not st.session_state.get('exam_submitted',False):
+            with st.form('generated_exam_attempt'):
+                exam_answers=st.text_area('Your answers',height=260,placeholder='1. Your answer...\n2. Your answer...\n3. Your answer...')
+                submit_exam=st.form_submit_button('Submit exam for marking',use_container_width=True)
+            if submit_exam:
+                if not exam_answers.strip():
+                    st.warning('Write at least one answer before submitting.')
+                else:
+                    with st.spinner('Marking your exam...'):
+                        marked=parse_quiz_upload_with_ai(st.session_state.practice_output,exam_answers,st.session_state.get('practice_title','Generated exam'))
+                    if marked:
+                        st.session_state.exam_result=marked
+                        st.session_state.exam_submitted=True
+                        st.rerun()
+                    else:
+                        st.error('The exam could not be marked. Please try submitting again.')
         else:
-            common=sorted(set(correct)&set(submitted))
-            score=sum(correct[q]==submitted[q] for q in common)
-            st.markdown(f'### Your result: {score} / {len(correct)}')
-            st.progress(score/len(correct))
-            st.caption(f'{round(score/len(correct)*100)}% · {len(correct)-len(common)} unanswered or unmatched question(s).')
-            for q in sorted(correct):
-                if q not in submitted:st.markdown(f'- **Q{q}:** Not answered · Correct answer: **{correct[q]}**')
-                elif correct[q]==submitted[q]:st.markdown(f'- **Q{q}:** <span style="color:#34D399">Correct</span> · {submitted[q]}',unsafe_allow_html=True)
-                else:st.markdown(f'- **Q{q}:** Incorrect · Your answer: **{submitted[q]}** · Correct: **{correct[q]}**')
-            quiz_item={'topic':quiz_topic.strip() or 'Answer check','score':score,'total':len(correct),'date':date.today().isoformat()}
-            st.session_state.quiz_history.append(quiz_item)
-            save_quiz_result(st.session_state.username,quiz_item)
-            record_activity()
+            result=st.session_state.get('exam_result') or {}
+            questions=result.get('questions',[])
+            correct=sum(1 for q in questions if q.get('is_correct'))
+            total=len(questions)
+            st.markdown('### Your exam result')
+            if total:
+                st.metric('Questions marked correctly',f'{correct} / {total}')
+                st.progress(correct/total)
+            st.write(result.get('summary','Your submitted answers have been reviewed.'))
+            for q in questions:
+                st.markdown(f"**Question {q.get('number','')}: {q.get('question','')}**")
+                st.write('Your answer: '+str(q.get('student_answer','Not identified')))
+                st.write('✅ Correct' if q.get('is_correct') else '❌ Needs improvement')
+                if st.session_state.get('exam_show_solutions',True):
+                    st.write('Suggested answer: '+str(q.get('correct_answer','Not confidently determined')))
+                    st.caption(str(q.get('feedback','')))
+            if st.button('Generate another exam',key='new_generated_exam'):
+                st.session_state.practice_output='';st.session_state.exam_submitted=False;st.session_state.exam_result=None;st.rerun()
 
+# -------------------- Quiz & exam checker --------------------
+elif page=='Quiz Checker':
+    page_header('Quiz & Exam Checker','Upload a quiz or exam from your device, then submit your answers for marking.','✅')
+    st.info('You can upload a paper created by SmartStudy AI or one from your own files. It does not have to be generated here.')
+    uploaded=st.file_uploader('Upload your quiz or exam paper (PDF, TXT, PNG, JPG)',type=['pdf','txt','md','png','jpg','jpeg','webp'],key='exam_checker_upload')
+    if uploaded:
+        try:
+            with st.spinner('Reading your uploaded paper...'):
+                paper_text=extract_uploaded_text(uploaded)
+            if paper_text.strip():
+                st.success(f'Read your paper: {uploaded.name}')
+                with st.expander('Preview extracted questions'):st.text(paper_text[:5000])
+                st.session_state.uploaded_exam_text=paper_text
+                st.session_state.uploaded_exam_name=uploaded.name
+            elif uploaded.name.lower().endswith(('.png','.jpg','.jpeg','.webp')) and not openai_api_key():
+                st.warning('Image reading needs OPENAI_API_KEY in Streamlit Secrets. You can upload a text-based PDF or TXT instead.')
+            else:st.warning('No readable text was found. Scanned PDFs may need OCR or a clearer image.')
+        except Exception as exc:st.error('Could not read this upload: '+str(exc)[:220])
+    paper_text=st.session_state.get('uploaded_exam_text','')
+    if paper_text:
+        st.markdown('### Submit your answers')
+        st.caption('You can type answers, or upload a completed answer sheet as a second file.')
+        answer_upload=st.file_uploader('Optional: upload your completed answer sheet (PDF, TXT, PNG, JPG)',type=['pdf','txt','md','png','jpg','jpeg','webp'],key='exam_answer_sheet_upload')
+        uploaded_answer_text=''
+        if answer_upload:
+            try:
+                with st.spinner('Reading your answer sheet...'):
+                    uploaded_answer_text=extract_uploaded_text(answer_upload)
+                if uploaded_answer_text:st.success('Answer sheet read successfully.')
+                else:st.warning('Could not read the answer sheet. Type or paste your answers below.')
+            except Exception as exc:st.warning('Could not read the answer sheet: '+str(exc)[:160])
+        student_work=st.text_area('Your answers / completed exam',value=uploaded_answer_text,key='uploaded_exam_answers',height=180,placeholder='1: B\n2: ...\n3: ...')
+        if st.button('Check my uploaded quiz / exam',use_container_width=True,key='mark_uploaded_exam'):
+            if not student_work.strip():st.warning('Upload a completed answer sheet or enter your answers first.')
+            else:
+                with st.spinner('Marking your answers with AI...'):
+                    marked=parse_quiz_upload_with_ai(paper_text,student_work,st.session_state.get('uploaded_exam_name','Uploaded paper'))
+                if not marked or not isinstance(marked.get('questions'),list):
+                    st.error('The AI could not reliably mark this paper. Check that your paper text is readable and try again.')
+                else:
+                    st.session_state.uploaded_exam_result=marked
+                    record_activity()
+        result=st.session_state.get('uploaded_exam_result')
+        if result:
+            st.markdown('### Marking report')
+            st.markdown(result.get('summary','Review the question-by-question feedback below.'))
+            qs=result.get('questions',[]);marked_q=[q for q in qs if isinstance(q,dict) and isinstance(q.get('is_correct'),bool)]
+            if marked_q:
+                score=sum(q['is_correct'] for q in marked_q);st.metric('AI-estimated MCQ / answer score',f'{score} / {len(marked_q)}')
+                st.progress(score/len(marked_q))
+            for q in qs:
+                st.markdown(f"**Question {q.get('number','?')}: {q.get('question','')}")
+                st.write('Your answer: '+str(q.get('student_answer','Not detected')))
+                st.write('Suggested correct answer: '+str(q.get('correct_answer','Not determined')))
+                st.write(('✅ Correct' if q.get('is_correct') is True else '❌ Needs review' if q.get('is_correct') is False else '⚠️ Uncertain'))
+                st.caption(str(q.get('feedback',''))+' · Confidence: '+str(q.get('confidence','not stated')))
+            st.warning('AI marking is an estimate, especially for essays and questions without an official marking scheme. Review uncertain answers with your teacher.')
 # -------------------- Flashcards --------------------
 elif page=='Smart Flashcards':
     page_header('Smart Flashcards','Generate active-recall cards for definitions, processes, formulas, and important concepts.','🃏')
