@@ -1,8 +1,8 @@
-streamlit
-matplotlib
-networkx
-python-dotenv
-groq
-pypdf
-reportlab
-streamlit-autorefresh
+streamlit>=1.40
+groq>=0.11
+pandas>=2.0
+numpy>=1.24
+scikit-learn>=1.3
+plotly>=5.18
+PyMuPDF>=1.23
+reportlab>=4.0
