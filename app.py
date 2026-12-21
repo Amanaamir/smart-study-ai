@@ -132,7 +132,7 @@ def login(u,p):
     with sqlite3.connect(DB) as c:r=c.execute('SELECT salt,password_hash,full_name FROM users WHERE username=?',(u.lower().strip(),)).fetchone()
     return r if r and secrets.compare_digest(digest(p,r[0]),r[1]) else None
 init_db()
-for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'floating_chat':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[],'study_sessions':[],'uploaded_pdf_names':set()}.items():
+for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'floating_chat':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[],'study_sessions':[],'uploaded_pdf_names':set(),'notes_output':'','notes_demo':False,'notes_title':'','practice_output':'','practice_demo':False,'practice_title':'','pdf_output':'','pdf_demo':False,'pdf_output_title':'','focus_running':False,'focus_started_at':None,'focus_duration':25}.items():
     if k not in st.session_state:st.session_state[k]=v
 # Keep the selected appearance separate from the Settings radio widget.
 # Streamlit cleans up widget state when its page is not rendered, so the
@@ -845,7 +845,6 @@ menu_items = [
     ("📝", "Practice & Exams"),
     ("✅", "Quiz Checker"),
     ("🧠", "Smart Revision Mode"),
-    ("🃏", "Smart Flashcards"),
     ("📅", "Study Planner"),
     ("⏱️", "Focus Mode"),
 ]
@@ -1279,7 +1278,32 @@ elif page=='AI Notes Generator':
             with st.spinner('Organising your study notes...'):
                 prompt=f'Create {style} at {level} level. Topic: {topic}. Include a clear title, learning objectives, definitions, detailed headings and subheadings, step-by-step explanations, examples, important terms, common misconceptions, a quick recap, and 5 review questions. Do not invent citations. Source material if supplied: {source[:20000]}'
                 out,demo=ai_or_demo(prompt,demo_summary(topic)+'\n\n### Important terms\n- Add the definitions from your course material.\n\n### Review questions\n1. What is the main idea?\n2. What are its key components?')
-            status(demo);st.markdown(out);record_activity()
+            st.session_state.notes_output=out
+            st.session_state.notes_demo=demo
+            st.session_state.notes_title=topic
+            record_activity()
+    if st.session_state.get('notes_output'):
+        status(st.session_state.notes_demo)
+        st.markdown(st.session_state.notes_output)
+        try:
+            from reportlab.lib.pagesizes import A4
+            from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+            from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+            from reportlab.lib import colors
+            from reportlab.lib.units import inch
+            import io, html
+            pdf_buffer=io.BytesIO(); styles=getSampleStyleSheet()
+            story=[Paragraph(html.escape(st.session_state.notes_title or 'Study Notes'),styles['Title']),Spacer(1,12)]
+            for line in st.session_state.notes_output.splitlines():
+                line=line.strip()
+                if not line: story.append(Spacer(1,6)); continue
+                clean=html.escape(line.replace('**','').replace('`',''))
+                style=styles['Heading2'] if line.startswith('##') else styles['Heading3'] if line.startswith('###') else styles['BodyText']
+                clean=clean.lstrip('# ').replace('&lt;','&amp;')
+                story.append(Paragraph(clean,style));story.append(Spacer(1,5))
+            SimpleDocTemplate(pdf_buffer,pagesize=A4,rightMargin=0.65*inch,leftMargin=0.65*inch,topMargin=0.65*inch,bottomMargin=0.65*inch).build(story)
+            st.download_button('⬇️ Download notes as PDF',data=pdf_buffer.getvalue(),file_name='SmartStudy_Notes.pdf',mime='application/pdf',use_container_width=True)
+        except Exception as e: st.info('PDF export is unavailable: '+str(e)[:120])
 
 # -------------------- PDF Notes Reader --------------------
 elif page=='PDF Notes Reader':
@@ -1298,9 +1322,16 @@ elif page=='PDF Notes Reader':
                 if st.button('Create from my PDF',use_container_width=True):
                     with st.spinner('Reading and preparing your material...'):
                         out,demo=ai_or_demo(f'Use ONLY the source text below. Task: {action}. Create accurate, well-organised university study material. If the source does not contain an answer, say so.\n\nSOURCE:\n{pdf_text[:24000]}','## PDF study material\n\n'+demo_summary(uploaded.name))
-                    status(demo);st.markdown(out);record_activity()
+                    st.session_state.pdf_output=out;st.session_state.pdf_demo=demo;st.session_state.pdf_output_title=uploaded.name
+                    record_activity()
+                    status(demo);st.markdown(out)
+                    st.download_button('⬇️ Download PDF study material',data=out.encode('utf-8'),file_name='SmartStudy_PDF_Notes.md',mime='text/markdown')
         except Exception as e:st.error(f'Could not read this PDF: {e}')
     else:st.info('Choose a PDF to begin. Text-based PDFs work best; scanned-image OCR is not included.')
+    if st.session_state.get('pdf_output') and not uploaded:
+        st.markdown('### Your previous PDF study material')
+        status(st.session_state.pdf_demo);st.markdown(st.session_state.pdf_output)
+        st.download_button('⬇️ Download previous study material',data=st.session_state.pdf_output.encode('utf-8'),file_name='SmartStudy_PDF_Notes.md',mime='text/markdown',key='download_previous_pdf_notes')
 
 # -------------------- Assignment helper --------------------
 elif page=='Assignment Helper':
@@ -1367,14 +1398,31 @@ elif page=='Practice & Exams':
             )
             with st.spinner('Creating your practice paper...'):
                 out,demo=ai_or_demo(prompt,fallback)
-            status(demo)
-            st.markdown(out)
+            st.session_state.practice_output=out
+            st.session_state.practice_demo=demo
+            st.session_state.practice_title=topic
             record_activity()
+    if st.session_state.get('practice_output'):
+        status(st.session_state.practice_demo)
+        st.markdown(st.session_state.practice_output)
+        st.download_button('⬇️ Download practice paper',data=st.session_state.practice_output.encode('utf-8'),file_name='SmartStudy_Practice_Paper.md',mime='text/markdown',use_container_width=True)
 
 # -------------------- Quiz answer checker --------------------
 elif page=='Quiz Checker':
-    page_header('Quiz Checker','Check your multiple-choice answers against an answer key and see your score.','✅')
-    st.markdown('Paste answers in a simple format such as **1:A, 2:C, 3:B**.')
+    page_header('Quiz & Exam Checker','Upload a question paper or answer sheet, then check answers against a marking key. MCQ marking is automatic; written-answer AI marking needs a supplied rubric and available AI connection.','✅')
+    exam_file=st.file_uploader('Upload a question paper or answer sheet (PDF, TXT)',type=['pdf','txt'],key='exam_checker_upload')
+    if exam_file:
+        try:
+            if exam_file.name.lower().endswith('.pdf'):
+                from pypdf import PdfReader
+                exam_text='\n'.join(pg.extract_text() or '' for pg in PdfReader(exam_file).pages)
+            else: exam_text=exam_file.getvalue().decode('utf-8',errors='replace')
+            if exam_text.strip():
+                st.success(f'Read {len(exam_text):,} characters from {exam_file.name}.')
+                with st.expander('Preview uploaded exam text'): st.text(exam_text[:6000])
+            else: st.warning('No selectable text found. Scanned PDFs need OCR and cannot be read in this version.')
+        except Exception as e: st.error('Could not read this upload: '+str(e)[:140])
+    st.markdown('For MCQs, enter the official key and your responses below. For written exams, use the extracted text as context and provide a teacher marking rubric.')
     with st.form('quiz_checker_form'):
         quiz_topic=st.text_input('Subject / quiz topic',placeholder='e.g. Biology - Cell Structure')
         answer_key=st.text_area('Correct answer key',placeholder='1:A, 2:C, 3:B',height=90)
@@ -1459,16 +1507,34 @@ elif page=='Study Planner':
 
 # -------------------- Focus --------------------
 elif page=='Focus Mode':
-    page_header('Focus Mode','Choose a focus block, minimise distractions, and record completed study time.','⏱️')
-    focus_subject=st.text_input('Study subject (for your progress charts)',placeholder='e.g. Biology, Mathematics, Computer Science')
-    minutes=st.select_slider('Focus session length',options=[15,20,25,30,45,60],value=25,format_func=lambda x:f'{x} minutes')
-    st.markdown(f'<div class="glass" style="text-align:center"><div class="eyebrow">FOCUS BLOCK</div><div style="font-size:4rem;font-weight:800;color:#22D3EE">{minutes}:00</div><p>Keep this page open while you work. Use your device timer; then record the completed session.</p></div>',unsafe_allow_html=True)
-    if st.button('Record completed focus session',use_container_width=True):
-        st.session_state.study_minutes+=minutes
-        st.session_state.study_sessions.append({'date':date.today().isoformat(),'minutes':minutes,'subject':focus_subject.strip() or 'General'})
-        save_study_session(st.session_state.username,minutes,focus_subject.strip() or 'General')
-        record_activity();st.success(f'{minutes} minutes added to your study record.')
-    st.caption('This records completed sessions; it is not a background countdown timer.')
+    import time
+    from streamlit_autorefresh import st_autorefresh
+    page_header('Focus Mode','Run a timed study block, pause or finish it, and save completed study time.','⏱️')
+    focus_subject=st.text_input('Study subject',placeholder='e.g. Biology, Mathematics, Computer Science',key='focus_subject_input')
+    minutes=st.select_slider('Focus session length',options=[15,20,25,30,45,60],value=25,format_func=lambda x:f'{x} minutes',key='focus_length_widget')
+    if not st.session_state.get('focus_running'):
+        st.info('Choose a duration and start your session. Keep this page open while studying.')
+        if st.button('▶ Start focus session',use_container_width=True):
+            st.session_state.focus_running=True;st.session_state.focus_started_at=time.time();st.session_state.focus_duration=minutes;st.rerun()
+    else:
+        st_autorefresh(interval=1000,key='focus_countdown_refresh')
+        elapsed=max(0,int(time.time()-st.session_state.focus_started_at));remaining=max(0,int(st.session_state.focus_duration*60-elapsed))
+        st.markdown(f'<div class="glass" style="text-align:center"><div class="eyebrow">FOCUS SESSION</div><div style="font-size:3.5rem;font-weight:800;color:#22D3EE">{remaining//60:02d}:{remaining%60:02d}</div><p>Stay on this page. The countdown updates every second.</p></div>',unsafe_allow_html=True)
+        if remaining==0:
+            st.success('Your focus block is complete!')
+        a,b=st.columns(2)
+        with a:
+            if st.button('✓ Finish & save session',use_container_width=True):
+                completed=min(st.session_state.focus_duration,max(1,elapsed//60))
+                subject=focus_subject.strip() or 'General'
+                st.session_state.study_minutes+=completed;st.session_state.study_sessions.append({'date':date.today().isoformat(),'minutes':completed,'subject':subject})
+                save_study_session(st.session_state.username,completed,subject);record_activity()
+                st.session_state.focus_running=False;st.session_state.focus_started_at=None
+                st.success(f'{completed} minutes saved to your study record.');st.rerun()
+        with b:
+            if st.button('End without saving',use_container_width=True):
+                st.session_state.focus_running=False;st.session_state.focus_started_at=None;st.rerun()
+    st.caption('Note: Streamlit reruns update the timer; this page does not block other apps or websites.')
 
 # -------------------- Videos --------------------
 elif page=='Video Recommendations':
