@@ -1946,9 +1946,28 @@ elif page=='AI Mind Maps':
         if not topic.strip():st.warning('Enter a topic first.')
         else:
             prompt=f'''Design a distinctive, accurate university-level {diagram_style.lower()} for: {topic}. Difficulty: {level}. First determine what visual structure genuinely explains this topic. Return ONLY a nested Markdown outline: one heading, 4-6 meaningful top-level branches, and 1-3 concise subpoints per branch. Never reuse generic headings unless they truly fit this subject. MIND MAP: organise concepts into non-repeating semantic families, with short memorable sub-ideas. DIAGRAM: choose the best subject-specific structure (for example biological pathway, cell/organelle structure, chemical bonding or molecular parts, computer architecture, feedback loop, comparison, timeline, or system relationships); show real components and connections, not a generic list. FLOWCHART: give the real sequence in order. Put [START] first and [END] last. Mark genuine questions [DECISION]. Under each decision, add exactly two indented branches prefixed [YES] and [NO], each followed by the actual next action; do not write Yes/No as plain text. Use [INPUT] only for genuine input/output steps. Do not invent decisions for a simple linear process. Keep each node short, precise, and unique. Use indentation consistently (two spaces per nesting level).'''
-            fallback='## '+topic+'\n- Definition and purpose\n  - Key terms\n  - Main principles\n- Components\n  - Structure\n  - Functions\n- Process\n  - Stages\n  - Inputs and outputs\n- Applications\n  - Real-world examples\n- Revision\n  - Common mistakes\n  - Practice questions'
-            out,demo=ai_or_demo(prompt,fallback)
-            st.session_state.mind_output=out;st.session_state.mind_demo=demo;st.session_state.mind_title=topic;st.session_state.mind_style=diagram_style;record_activity()
+            # Do not silently substitute the same generic demo outline for every topic.
+            # A diagram is only saved when the AI actually returns topic-specific content.
+            st.session_state.mind_output=''
+            st.session_state.mind_demo=False
+            out=ai(prompt, system=(
+                'You are an expert subject tutor and visual learning designer. '
+                'Create a genuinely topic-specific structure; never use generic placeholder branches. '
+                'Use accurate concepts and relationships unique to the requested topic. '
+                'Return only the requested nested Markdown outline.'
+            ))
+            if not out:
+                error=st.session_state.get('last_ai_error','')
+                if not api_key():
+                    st.error('AI diagram generation needs GROQ_API_KEY. Add it in Streamlit Cloud → Settings → Secrets, then try again. No generic sample diagram was shown.')
+                else:
+                    st.error('The AI could not generate this diagram. Please check your GROQ_API_KEY and try again. '+(error[:180] if error else ''))
+            else:
+                st.session_state.mind_output=out
+                st.session_state.mind_demo=False
+                st.session_state.mind_title=topic
+                st.session_state.mind_style=diagram_style
+                record_activity()
     if st.session_state.get('mind_output'):
         status(st.session_state.mind_demo)
         st.markdown('### AI-generated topic structure')
