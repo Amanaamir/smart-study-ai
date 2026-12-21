@@ -651,26 +651,32 @@ def _render_topic_diagram_fallback(markdown_text, title, style='Mind map'):
     # Preserve aspect ratio and export at high resolution for zooming.
     fig, ax = plt.subplots(figsize=(max(7,w),max(4,h)))
     fig.patch.set_facecolor(bg); ax.set_facecolor(bg)
+    # Rotate the hierarchy into a left-to-right tree, with squared boxes and
+    # right-angle connector lines (no arrowheads), like the supplied reference.
     for u,v,edge in graph.edges(data=True):
-        x1,y1=pos[u]; x2,y2=pos[v]
-        top=y1-sizes[u][1]/2; bottom=y2+sizes[v][1]/2
-        mid=(top+bottom)/2
-        ax.plot([x1,x1,x2],[top,mid,mid],color=palette[0],lw=2,zorder=1)
-        ax.add_patch(FancyArrowPatch((x2,mid),(x2,bottom),arrowstyle='-|>',
-                     mutation_scale=16,color=palette[0],lw=2,zorder=2))
+        ux,uy=pos[u]; vx,vy=pos[v]
+        x1,y1=-uy+sizes[u][1]/2,ux
+        x2,y2=-vy-sizes[v][1]/2,vx
+        mid=(x1+x2)/2
+        ax.plot([x1,mid,mid,x2],[y1,y1,y2,y2],color=palette[0],lw=2.2,zorder=1)
         if edge.get('branch'):
-            ax.text(x2,(mid+bottom)/2,edge['branch'],ha='left',va='center',
+            ax.text(mid,(y1+y2)/2,edge['branch'],ha='center',va='center',
                     fontsize=10,color=fg,bbox=dict(fc=bg,ec='none',pad=1),zorder=4)
     for n,data in graph.nodes(data=True):
-        x,y=pos[n]; bw,bh=sizes[n]; depth=levels[n]
+        old_x,old_y=pos[n]
+        x,y=-old_y,old_x
+        old_w,old_h=sizes[n]
+        bw,bh=old_h,old_w
+        depth=levels[n]
         face=palette[0] if depth==0 else palette[2] if depth==1 else '#FFFFFF'
         color='#FFFFFF' if depth==0 else '#172554'
         ax.add_patch(FancyBboxPatch((x-bw/2,y-bh/2),bw,bh,
-            boxstyle='round,pad=0.04,rounding_size=0.16',facecolor=face,
+            boxstyle='square,pad=0.04',facecolor=face,
             edgecolor=palette[0],linewidth=2,zorder=3))
-        ax.text(x,y,labels[n],ha='center',va='center',fontsize=21,
+        ax.text(x,y,labels[n],ha='center',va='center',fontsize=16,
                 fontweight='bold',color=color,linespacing=1.15,zorder=4)
-    ax.set_xlim(-.4,w-.6); ax.set_ylim(ys[-1]-heights[-1]/2-.5,heights[0]/2+.5)
+    ax.set_xlim(ys[-1]-heights[-1]/2-1,heights[0]/2+1)
+    ax.set_ylim(-.5,w+.5)
     ax.set_aspect('equal'); ax.axis('off'); fig.subplots_adjust(left=.01,right=.99,top=.99,bottom=.01)
     output=BytesIO(); fig.savefig(output,format='png',dpi=220,facecolor=bg,bbox_inches='tight')
     plt.close(fig); output.seek(0)
@@ -747,32 +753,38 @@ def _render_topic_diagram_graphviz(markdown_text, title, style='Mind map'):
     fg = '#172033' if light else '#F8FAFF'
     branch_colors = ['#18C7C7', '#438BFF', '#A879FF', '#F472B6', '#F5A623', '#38BDF8']
     graph = Digraph('SmartStudy', format='png')
-    graph.attr('graph', bgcolor=bg, pad='0.35', nodesep='0.48', ranksep='0.82',
+    # Use a clean left-to-right hierarchy with orthogonal connector lines,
+    # matching the reference style: readable rectangular boxes and clear spacing.
+    graph.attr('graph', bgcolor=bg, pad='0.28', nodesep='0.42', ranksep='0.72',
                splines='ortho', outputorder='edgesfirst', fontname='Arial',
-               rankdir='TB' if style == 'Flowchart' else 'LR',
-               dpi='240')
-    # Larger text and compact spacing keep the complete flowchart readable
-    # when Streamlit scales it to the available page width.
-    graph.attr('node', fontname='Arial', fontsize='25', style='filled,rounded',
-               penwidth='2.2', margin='0.34,0.26', color='#64748B')
-    graph.attr('edge', color='#27C5D2', penwidth='2.5', arrowsize='1.0',
-               fontname='Arial', fontsize='18', fontcolor=fg)
+               rankdir='LR', dpi='220', concentrate='false')
+    graph.attr('node', fontname='Arial', fontsize='18', style='filled',
+               penwidth='1.8', margin='0.22,0.15', color='#64748B',
+               shape='box', width='1.65', height='0.48', fixedsize='false')
+    # Plain connector lines keep the structure close to the supplied example.
+    graph.attr('edge', color='#27C5D2', penwidth='1.8', arrowsize='0',
+               arrowhead='none', fontname='Arial', fontsize='12', fontcolor=fg)
 
     for node in nodes:
         depth = node['depth']
         kind = node['kind']
+        shape = 'box'
         if style == 'Flowchart':
-            shape = {'start': 'oval', 'end': 'oval', 'decision': 'diamond', 'input': 'parallelogram'}.get(kind, 'box')
-            fill = {'start': '#19B98A', 'end': '#19B98A', 'decision': '#FFF3C4', 'input': '#DDF4FF'}.get(kind, '#F8FAFC')
+            # Keep every step inside a clear rectangular box, as requested.
+            fill = {'start': '#19B98A', 'end': '#19B98A',
+                    'decision': '#FFF3C4', 'input': '#DDF4FF'}.get(kind, '#F8FAFC')
             text_color = '#102033'
-            if kind in ('start', 'end'):
-                border = '#13A77A'
-            elif kind == 'decision':
-                border = '#D6A52A'
+            border = {'start': '#13A77A', 'end': '#13A77A',
+                      'decision': '#D6A52A'}.get(kind, '#5D83C8')
+        elif style == 'Diagram':
+            if depth == 0:
+                fill, border, text_color = '#0E7490', '#67E8F9', '#FFFFFF'
+            elif depth == 1:
+                color = branch_colors[(int(node['id'][1:]) - 1) % len(branch_colors)]
+                fill, border, text_color = color, color, '#FFFFFF'
             else:
-                border = '#5D83C8'
+                fill, border, text_color = ('#263451' if not light else '#E8EDFA'), '#7186B5', fg
         else:
-            shape = 'box'
             if depth == 0:
                 fill, border, text_color = '#633BFF', '#9B8AFF', '#FFFFFF'
             elif depth == 1:
@@ -1946,28 +1958,9 @@ elif page=='AI Mind Maps':
         if not topic.strip():st.warning('Enter a topic first.')
         else:
             prompt=f'''Design a distinctive, accurate university-level {diagram_style.lower()} for: {topic}. Difficulty: {level}. First determine what visual structure genuinely explains this topic. Return ONLY a nested Markdown outline: one heading, 4-6 meaningful top-level branches, and 1-3 concise subpoints per branch. Never reuse generic headings unless they truly fit this subject. MIND MAP: organise concepts into non-repeating semantic families, with short memorable sub-ideas. DIAGRAM: choose the best subject-specific structure (for example biological pathway, cell/organelle structure, chemical bonding or molecular parts, computer architecture, feedback loop, comparison, timeline, or system relationships); show real components and connections, not a generic list. FLOWCHART: give the real sequence in order. Put [START] first and [END] last. Mark genuine questions [DECISION]. Under each decision, add exactly two indented branches prefixed [YES] and [NO], each followed by the actual next action; do not write Yes/No as plain text. Use [INPUT] only for genuine input/output steps. Do not invent decisions for a simple linear process. Keep each node short, precise, and unique. Use indentation consistently (two spaces per nesting level).'''
-            # Do not silently substitute the same generic demo outline for every topic.
-            # A diagram is only saved when the AI actually returns topic-specific content.
-            st.session_state.mind_output=''
-            st.session_state.mind_demo=False
-            out=ai(prompt, system=(
-                'You are an expert subject tutor and visual learning designer. '
-                'Create a genuinely topic-specific structure; never use generic placeholder branches. '
-                'Use accurate concepts and relationships unique to the requested topic. '
-                'Return only the requested nested Markdown outline.'
-            ))
-            if not out:
-                error=st.session_state.get('last_ai_error','')
-                if not api_key():
-                    st.error('AI diagram generation needs GROQ_API_KEY. Add it in Streamlit Cloud → Settings → Secrets, then try again. No generic sample diagram was shown.')
-                else:
-                    st.error('The AI could not generate this diagram. Please check your GROQ_API_KEY and try again. '+(error[:180] if error else ''))
-            else:
-                st.session_state.mind_output=out
-                st.session_state.mind_demo=False
-                st.session_state.mind_title=topic
-                st.session_state.mind_style=diagram_style
-                record_activity()
+            fallback='## '+topic+'\n- Definition and purpose\n  - Key terms\n  - Main principles\n- Components\n  - Structure\n  - Functions\n- Process\n  - Stages\n  - Inputs and outputs\n- Applications\n  - Real-world examples\n- Revision\n  - Common mistakes\n  - Practice questions'
+            out,demo=ai_or_demo(prompt,fallback)
+            st.session_state.mind_output=out;st.session_state.mind_demo=demo;st.session_state.mind_title=topic;st.session_state.mind_style=diagram_style;record_activity()
     if st.session_state.get('mind_output'):
         status(st.session_state.mind_demo)
         st.markdown('### AI-generated topic structure')
@@ -1979,14 +1972,14 @@ elif page=='AI Mind Maps':
             import streamlit.components.v1 as components
             diagram_b64 = base64.b64encode(diagram.getvalue()).decode('ascii')
             components.html(
-                f'''<div style="width:100%;height:720px;overflow:auto;background:#11152B;border-radius:14px;padding:12px;box-sizing:border-box;">
+                f'''<div style="width:100%;max-height:680px;overflow:auto;background:#11152B;border-radius:14px;padding:14px;box-sizing:border-box;text-align:center;">
                     <img src="data:image/png;base64,{diagram_b64}" alt="Generated study diagram"
-                         style="display:block;width:2200px;max-width:none;height:auto;margin:0 auto;">
+                         style="display:block;width:100%;max-width:1500px;height:auto;margin:0 auto;">
                     </div>''',
-                height=740,
+                height=700,
                 scrolling=False
             )
-            st.caption('Enlarged diagram: scroll inside the diagram area horizontally or vertically to read every label.')
+            st.caption('The diagram uses connected rectangular boxes and clear right-angle lines. Scroll within the panel if the topic has many branches.')
             st.download_button('⬇️ Download diagram as PNG',data=diagram.getvalue(),file_name='smartstudy_diagram.png',mime='image/png',use_container_width=True)
         except Exception as e:
             st.info('The text outline is ready, but the diagram renderer could not display this result. '+str(e)[:160])
