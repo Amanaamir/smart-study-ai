@@ -106,6 +106,9 @@ DB='smartstudy_users.db'
 def init_db():
     with sqlite3.connect(DB) as c:
         c.execute('CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY, full_name TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL)')
+        c.execute('''CREATE TABLE IF NOT EXISTS assistant_chats(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, title TEXT NOT NULL,
+            messages_json TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)''')
         c.execute("CREATE TABLE IF NOT EXISTS study_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, session_date TEXT NOT NULL, minutes INTEGER NOT NULL, subject TEXT NOT NULL DEFAULT 'General')")
         c.execute('CREATE TABLE IF NOT EXISTS quiz_results(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, topic TEXT NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, result_date TEXT NOT NULL)')
         c.execute('''CREATE TABLE IF NOT EXISTS user_pictures(
@@ -129,6 +132,7 @@ def delete_account_data(username):
         c.execute('DELETE FROM study_sessions WHERE username=?', (username,))
         c.execute('DELETE FROM quiz_results WHERE username=?', (username,))
         c.execute('DELETE FROM user_pictures WHERE username=?', (username,))
+        c.execute('DELETE FROM assistant_chats WHERE username=?', (username,))
         c.execute('DELETE FROM users WHERE username=?', (username,))
     # Prevent cached records from remaining visible after deletion.
     try:
@@ -136,6 +140,40 @@ def delete_account_data(username):
         load_user_pictures.clear()
     except Exception:
         pass
+
+def create_assistant_chat(username):
+    now=datetime.now().isoformat(timespec='seconds')
+    with sqlite3.connect(DB) as c:
+        cur=c.execute("INSERT INTO assistant_chats(username,title,messages_json,created_at,updated_at) VALUES(?,?,?,?,?)",
+                      (username, 'New chat', '[]', now, now))
+        return cur.lastrowid
+
+def load_assistant_chats(username):
+    with sqlite3.connect(DB) as c:
+        rows=c.execute("SELECT id,title,messages_json,updated_at FROM assistant_chats WHERE username=? ORDER BY updated_at DESC,id DESC",(username,)).fetchall()
+    chats=[]
+    for chat_id,title,raw,updated in rows:
+        try: messages=json.loads(raw or '[]')
+        except (TypeError,ValueError): messages=[]
+        chats.append({'id':chat_id,'title':title,'messages':messages,'updated_at':updated})
+    return chats
+
+def save_assistant_chat(username, chat_id, messages):
+    if not chat_id:return
+    title='New chat'
+    for who,msg in messages:
+        if who=='user':
+            title=' '.join(str(msg).strip().split())[:52] or 'New chat'
+            if len(' '.join(str(msg).strip().split()))>52:title+='…'
+            break
+    now=datetime.now().isoformat(timespec='seconds')
+    with sqlite3.connect(DB) as c:
+        c.execute("UPDATE assistant_chats SET title=?,messages_json=?,updated_at=? WHERE id=? AND username=?",
+                  (title,json.dumps(messages,ensure_ascii=False),now,int(chat_id),username))
+
+def delete_assistant_chat(username, chat_id):
+    with sqlite3.connect(DB) as c:
+        c.execute('DELETE FROM assistant_chats WHERE id=? AND username=?',(int(chat_id),username))
 
 def digest(p,s):return hashlib.pbkdf2_hmac('sha256',p.encode(),bytes.fromhex(s),180000).hex()
 def signup(n,u,p):
@@ -380,7 +418,7 @@ def search_commons_images(query, limit=8):
     return results
 
 def render_topic_diagram(markdown_text, title, style='Mind map'):
-    """Render spacious, subject-aware mind maps, flowcharts and concept diagrams."""
+    """Render readable, type-specific study diagrams from a nested AI outline."""
     import matplotlib.pyplot as plt
     import networkx as nx
     import textwrap
@@ -401,6 +439,7 @@ def render_topic_diagram(markdown_text, title, style='Mind map'):
     graph = nx.DiGraph()
     graph.add_node(0, label=root, depth=0, kind='root')
     stack = [(0, 0)]
+    top_level_previous = 0
     next_id = 1
     for raw in (markdown_text or '').splitlines():
         if not raw.strip() or raw.lstrip().startswith('#'):
@@ -410,115 +449,132 @@ def render_topic_diagram(markdown_text, title, style='Mind map'):
             continue
         indent = len(match.group(1).replace('\t', '    '))
         depth = max(1, indent // 2 + 1)
-        label = re.sub(r'\*\*|__|`', '', match.group(2)).strip()
-        label = re.sub(r'\s+', ' ', label)
-        if not label:
-            continue
-        while len(stack) > 1 and stack[-1][1] >= depth:
-            stack.pop()
-        parent = stack[-1][0]
-        upper = label.upper()
+        original = re.sub(r'\s+', ' ', match.group(2)).strip()
+        edge_label = ''
+        branch = re.match(r'^\[(YES|NO|TRUE|FALSE)\]\s*', original, flags=re.I)
+        if branch:
+            edge_label = branch.group(1).upper()
+            original = original[branch.end():].strip()
+        upper = original.upper()
         kind = ('start' if upper.startswith('[START]') or upper.startswith('START:') else
                 'end' if upper.startswith('[END]') or upper.startswith('END:') else
                 'decision' if upper.startswith('[DECISION]') or upper.startswith('DECISION:') else
                 'input' if upper.startswith('[INPUT]') or upper.startswith('INPUT:') else 'process')
-        label = re.sub(r'^\[(?:START|END|DECISION|INPUT)\]\s*|^(?:START|END|DECISION|INPUT):\s*', '', label, flags=re.I)
-        graph.add_node(next_id, label=label[:78], depth=depth, kind=kind)
-        graph.add_edge(parent, next_id)
-        stack.append((next_id, depth))
+        label = re.sub(r'^\[(?:START|END|DECISION|INPUT)\]\s*|^(?:START|END|DECISION|INPUT):\s*', '', original, flags=re.I).strip()
+        if not label:
+            continue
+        # In flowcharts, top-level entries are a sequence; indented entries are branches.
+        if style == 'Flowchart' and depth == 1:
+            parent = top_level_previous
+            top_level_previous = next_id
+        else:
+            while len(stack) > 1 and stack[-1][1] >= depth:
+                stack.pop()
+            parent = stack[-1][0]
+        graph.add_node(next_id, label=label[:96], depth=depth, kind=kind)
+        graph.add_edge(parent, next_id, branch=edge_label)
+        if style != 'Flowchart' or depth > 1:
+            stack.append((next_id, depth))
         next_id += 1
-    children = {n: list(graph.successors(n)) for n in graph.nodes}
-    if len(graph) < 4 or len(children[0]) < 2:
+    if len(graph) < 3:
         raise ValueError('The AI outline was too small. Please regenerate with a more specific topic.')
 
-    # Position nodes by the width of their complete subtrees to prevent crowded columns.
-    pos = {}
-    if style == 'Flowchart':
-        leaf_cursor = [0.0]
-        def place_subtree(node, depth=0):
+    children = {n: list(graph.successors(n)) for n in graph.nodes}
+    if style == 'Mind map':
+        # Allocate angular space by subtree size so large branches do not collide.
+        leaves = {}
+        def leaf_count(node):
+            kids = children.get(node, [])
+            leaves[node] = max(1, sum(leaf_count(k) for k in kids)) if kids else 1
+            return leaves[node]
+        leaf_count(0)
+        pos = {0: (0.0, 0.0)}
+        def place(node, a0, a1, radius):
             kids = children.get(node, [])
             if not kids:
-                x = leaf_cursor[0]
-                leaf_cursor[0] += 3.5
+                return
+            total = sum(leaves[k] for k in kids)
+            cursor = a0
+            for child in kids:
+                span = (a1-a0) * leaves[child] / total
+                angle = cursor + span/2
+                pos[child] = (radius*math.cos(angle), radius*math.sin(angle))
+                place(child, cursor + span*.08, cursor + span*.92, radius + (3.0 if radius < 5 else 2.5))
+                cursor += span
+        place(0, -math.pi, math.pi, 4.2)
+    elif style == 'Flowchart':
+        # Hierarchical tree layout; branch children are spread horizontally at each level.
+        pos = {}
+        leaf_x = [0.0]
+        def flow_place(node, depth=0):
+            kids = children.get(node, [])
+            if not kids:
+                x = leaf_x[0]; leaf_x[0] += 4.8
             else:
-                child_x = [place_subtree(k, depth + 1) for k in kids]
-                x = sum(child_x) / len(child_x)
-            pos[node] = (x, -depth * 2.8)
+                xs = [flow_place(k, depth+1) for k in kids]
+                x = sum(xs) / len(xs)
+            pos[node] = (x, -depth*3.4)
             return x
-        place_subtree(0)
-        # Center the entire chart around its midpoint.
-        xs = [v[0] for v in pos.values()]
-        midpoint = (min(xs) + max(xs)) / 2
-        pos = {n: (x - midpoint, y) for n, (x, y) in pos.items()}
-    elif style == 'Diagram':
+        flow_place(0)
+        mid = (min(x for x, _ in pos.values()) + max(x for x, _ in pos.values())) / 2
+        pos = {n: (x-mid, y) for n, (x, y) in pos.items()}
+    else:
         levels = {}
         for node, data in graph.nodes(data=True):
             levels.setdefault(data['depth'], []).append(node)
         for depth, nodes in levels.items():
-            # Wider spacing for long rows; stagger alternate levels for visual grouping.
-            step = max(3.8, 34.0 / max(1, len(nodes) - 1))
+            step = max(4.5, 38.0 / max(1, len(nodes)-1))
             for i, node in enumerate(nodes):
-                pos[node] = ((i - (len(nodes) - 1) / 2) * step + (depth % 2) * .45, -depth * 3.1)
-    else:
-        pos[0] = (0.0, 0.0)
-        main = children[0]
-        for i, branch in enumerate(main):
-            angle = (2 * math.pi * i / len(main)) - math.pi / 2
-            bx, by = 5.0 * math.cos(angle), 5.0 * math.sin(angle)
-            pos[branch] = (bx, by)
-            subs = children.get(branch, [])
-            spread = min(.72, 2.0 / max(1, len(subs)))
-            for j, sub in enumerate(subs):
-                a = angle + (j - (len(subs) - 1) / 2) * spread
-                pos[sub] = (bx + 3.6 * math.cos(a), by + 3.6 * math.sin(a))
-                leaves = children.get(sub, [])
-                for k, leaf in enumerate(leaves):
-                    la = a + (k - (len(leaves) - 1) / 2) * .16
-                    pos[leaf] = (pos[sub][0] + 2.6 * math.cos(la), pos[sub][1] + 2.6 * math.sin(la))
+                pos[node] = ((i-(len(nodes)-1)/2)*step, -depth*3.8)
 
     light = st.session_state.get('theme', 'Dark') == 'Light'
     bg = '#F8FAFC' if light else '#171431'
     fg = '#172554' if light else '#FFFFFF'
-    max_x = max(x for x, _ in pos.values()) - min(x for x, _ in pos.values())
-    max_y = max(y for _, y in pos.values()) - min(y for _, y in pos.values())
-    width = max(13, min(27, 9 + max_x * .72))
-    height = max(8, min(22, 5 + max_y * .72))
+    xs = [v[0] for v in pos.values()]; ys = [v[1] for v in pos.values()]
+    span_x = max(xs)-min(xs) if xs else 1
+    span_y = max(ys)-min(ys) if ys else 1
+    width = max(14, min(32, 11 + span_x*.62))
+    height = max(8, min(24, 6 + span_y*.62))
     fig, ax = plt.subplots(figsize=(width, height))
     fig.patch.set_facecolor(bg); ax.set_facecolor(bg)
 
-    # Draw edges first; flowcharts use clear arrowheads and orthogonal-looking spacing.
-    if style == 'Mind map':
-        nx.draw_networkx_edges(graph, pos, ax=ax, edge_color=palette[0], width=1.8,
-                               arrows=False, node_size=2600)
-    else:
-        nx.draw_networkx_edges(graph, pos, ax=ax, edge_color=palette[0], width=1.8,
-                               arrows=True, arrowsize=17,
-                               connectionstyle='arc3,rad=0.025', min_source_margin=22,
-                               min_target_margin=22, node_size=2600)
+    # Draw arrows first. Branch labels are attached to the correct outgoing edge.
+    for u, v, data in graph.edges(data=True):
+        x1, y1 = pos[u]; x2, y2 = pos[v]
+        ax.annotate('', xy=(x2, y2), xytext=(x1, y1),
+                    arrowprops=dict(arrowstyle='-|>' if style != 'Mind map' else '-',
+                                    color=palette[0], lw=1.8, shrinkA=25, shrinkB=27,
+                                    connectionstyle='arc3,rad=0.0'))
+        if style == 'Flowchart' and data.get('branch'):
+            ax.text((x1+x2)/2, (y1+y2)/2, data['branch'], color=fg,
+                    fontsize=9, fontweight='bold', ha='center', va='center',
+                    bbox=dict(boxstyle='round,pad=.22', fc=bg, ec='none'))
+
     for node, data in graph.nodes(data=True):
         depth, kind = data['depth'], data.get('kind', 'process')
         label = data['label']
-        wrapped = '\n'.join(textwrap.wrap(label, width=16 if style != 'Flowchart' else 18))
+        wrap_width = 19 if style == 'Flowchart' else 22 if style == 'Diagram' else 20
+        wrapped = '\n'.join(textwrap.wrap(label, width=wrap_width))
         if style == 'Flowchart':
-            shape = {'start': 'o', 'end': 'o', 'decision': 'D', 'input': 's', 'process': 's', 'root': 'o'}.get(kind, 's')
-            face = '#DCFCE7' if kind in ('start', 'end') else '#FEF3C7' if kind == 'decision' else palette[min(depth, 3)]
-            size = 5200 if kind == 'decision' else 4400
+            shape = {'start':'o', 'end':'o', 'decision':'D', 'input':'s', 'process':'s', 'root':'o'}.get(kind, 's')
+            face = '#DCFCE7' if kind in ('start','end') else '#FEF3C7' if kind == 'decision' else '#E0F2FE' if kind == 'input' else palette[min(depth,3)]
+            size = 6100 if kind == 'decision' else 5000
         elif style == 'Diagram':
             shape = 'o' if depth == 0 else ('s' if depth == 1 else 'o')
-            face = palette[min(depth, 3)]; size = 5200 if depth == 0 else 4400
+            face = palette[min(depth,3)]; size = 5600 if depth == 0 else 4700
         else:
-            shape = 'o'; face = palette[min(depth, 3)]
-            size = 5600 if depth == 0 else 4600 if depth == 1 else 3700
+            shape = 'o'; face = palette[min(depth,3)]
+            size = 6200 if depth == 0 else 4900 if depth == 1 else 3900
         nx.draw_networkx_nodes(graph, pos, nodelist=[node], node_shape=shape,
                                node_color=[face], edgecolors=palette[0], linewidths=2.0,
                                node_size=size, ax=ax)
         ax.text(pos[node][0], pos[node][1], wrapped, ha='center', va='center',
-                fontsize=10.5 if style == 'Flowchart' else 10.8,
-                fontweight='bold', color=fg, linespacing=1.25, zorder=5)
-    ax.set_title(root, fontsize=18, fontweight='bold', color=fg, pad=24)
-    ax.margins(x=.12, y=.16); ax.axis('off'); fig.tight_layout(pad=2.2)
+                fontsize=9.5 if style == 'Flowchart' else 10,
+                fontweight='bold', color='#172554', linespacing=1.2, zorder=5)
+    ax.set_title(root, fontsize=19, fontweight='bold', color=fg, pad=28)
+    ax.margins(x=.13, y=.18); ax.axis('off'); fig.tight_layout(pad=2.5)
     output = BytesIO()
-    fig.savefig(output, format='png', dpi=190, bbox_inches='tight', facecolor=fig.get_facecolor())
+    fig.savefig(output, format='png', dpi=210, bbox_inches='tight', facecolor=fig.get_facecolor())
     plt.close(fig); output.seek(0)
     return output
 
@@ -1207,6 +1263,23 @@ elif page=='Student Profile':
 # -------------------- AI Study Assistant --------------------
 elif page=='AI Study Assistant':
     page_header('AI Study Assistant','Ask questions, work through problems, and learn from your mistakes.','🤖')
+    username=st.session_state.username
+    if st.session_state.get('assistant_owner') != username:
+        st.session_state.assistant_owner=username
+        st.session_state.assistant_chat_id=None
+        st.session_state.chat_history=[]
+    if 'assistant_chat_id' not in st.session_state:
+        st.session_state.assistant_chat_id=None
+    chats=load_assistant_chats(username)
+    selected_id=st.session_state.assistant_chat_id
+    if selected_id and not any(c['id']==selected_id for c in chats):
+        st.session_state.assistant_chat_id=None
+        st.session_state.chat_history=[]
+        selected_id=None
+    if selected_id and not st.session_state.get('assistant_chat_loaded',False):
+        selected=next((c for c in chats if c['id']==selected_id),None)
+        st.session_state.chat_history=selected['messages'] if selected else []
+        st.session_state.assistant_chat_loaded=True
     response_style=st.radio('Answer length',['Brief','Balanced','Detailed'],horizontal=True,index=0,key='assistant_response_style',help='Choose how much explanation you want. You can change this at any time.')
     style_rules={
         'Brief':'Give a short, direct answer. Usually 1–4 sentences or a few concise bullets. Do not add background information unless essential.',
@@ -1216,54 +1289,76 @@ elif page=='AI Study Assistant':
     system=("You are SmartStudy AI, a careful and encouraging university tutor. Answer the exact question first. "
             +style_rules[response_style]+
             " When the student shares an attempted solution, working, code, or an answer they think is wrong, act as a mistake coach: inspect their attempt, identify the first incorrect step, explain briefly why it is wrong, show the corrected step, and invite them to try the next step. Do not simply give the final answer when guided learning is more useful. Use the conversation history to remember the problem and previous steps within this chat. Ask one concise clarification only when necessary. Do not invent facts or claim certainty when unsure.")
-    top_left,top_right=st.columns([5,1])
-    with top_left:
-        st.caption('Your conversation and previous steps stay available while this app session remains active. You can tell the AI exactly where you got stuck.')
-    with top_right:
-        if st.button('＋ New chat',key='new_main_chat',use_container_width=True):
+    history_col,chat_col=st.columns([1.15,3.4],gap='medium')
+    with history_col:
+        st.markdown('### Recent chats')
+        if st.button('＋ New chat',key='new_main_chat',use_container_width=True,type='primary'):
+            chat_id=create_assistant_chat(username)
+            st.session_state.assistant_chat_id=chat_id
+            st.session_state.assistant_chat_loaded=True
             st.session_state.chat_history=[]
             st.rerun()
-
-    with st.expander('🧩 Help me correct a mistake'):
-        st.write('Paste the question and your working or answer. SmartStudy AI will find the first incorrect step and help you fix it.')
-        mistake_question=st.text_area('Question or task',key='mistake_question',height=80)
-        mistake_attempt=st.text_area('My attempt / the step where I got stuck',key='mistake_attempt',height=100)
-        if st.button('Check my mistake',key='check_mistake_button',use_container_width=True):
-            if not mistake_question.strip() or not mistake_attempt.strip():
-                st.warning('Please enter both the question and your attempt.')
-            else:
-                st.session_state.chat_history.append(('user',f"Please check my mistake.\nQuestion: {mistake_question.strip()}\nMy attempt: {mistake_attempt.strip()}"))
-                with st.spinner('Checking your working...'):
-                    answer=ai_conversation(st.session_state.chat_history,system=system)
-                st.session_state.chat_history.append(('assistant',answer or 'I could not get an AI response just now. Please try again.'))
+        if not chats:
+            st.caption('Your conversations will appear here.')
+        for chat in chats:
+            label=chat['title'] or 'New chat'
+            if st.button(('● ' if chat['id']==selected_id else '　')+label,key=f"open_assistant_chat_{chat['id']}",use_container_width=True):
+                st.session_state.assistant_chat_id=chat['id']
+                st.session_state.chat_history=chat['messages']
+                st.session_state.assistant_chat_loaded=True
                 st.rerun()
-
-    if not st.session_state.chat_history:
-        st.markdown('''<div class="glass" style="max-width:780px;margin:1.2rem auto;text-align:center;padding:2rem 1.5rem">
-        <div style="font-size:2.3rem">🤖</div><h2 style="margin:.5rem 0">What can I help you with?</h2>
-        <p style="margin:0">Ask a question, understand a difficult concept, work through a problem, or correct a mistake.</p></div>''',unsafe_allow_html=True)
-
-    chat_area=st.container()
-    with chat_area:
+        if selected_id:
+            if st.button('Delete this chat',key='delete_current_assistant_chat',use_container_width=True):
+                delete_assistant_chat(username,selected_id)
+                st.session_state.assistant_chat_id=None
+                st.session_state.chat_history=[]
+                st.session_state.assistant_chat_loaded=True
+                st.rerun()
+    with chat_col:
+        st.caption('Choose a recent conversation or start a new chat. Your conversations are saved to your account database.')
+        with st.expander('🧩 Help me correct a mistake'):
+            st.write('Paste the question and your working or answer. SmartStudy AI will find the first incorrect step and help you fix it.')
+            mistake_question=st.text_area('Question or task',key='mistake_question',height=80)
+            mistake_attempt=st.text_area('My attempt / the step where I got stuck',key='mistake_attempt',height=100)
+            if st.button('Check my mistake',key='check_mistake_button',use_container_width=True):
+                if not mistake_question.strip() or not mistake_attempt.strip():
+                    st.warning('Please enter both the question and your attempt.')
+                else:
+                    if not st.session_state.assistant_chat_id:
+                        st.session_state.assistant_chat_id=create_assistant_chat(username)
+                    st.session_state.chat_history.append(('user',f"Please check my mistake.\nQuestion: {mistake_question.strip()}\nMy attempt: {mistake_attempt.strip()}"))
+                    with st.spinner('Checking your working...'):
+                        answer=ai_conversation(st.session_state.chat_history,system=system)
+                    st.session_state.chat_history.append(('assistant',answer or 'I could not get an AI response just now. Please try again.'))
+                    save_assistant_chat(username,st.session_state.assistant_chat_id,st.session_state.chat_history)
+                    st.session_state.assistant_chat_loaded=True
+                    st.rerun()
+        if not st.session_state.chat_history:
+            st.markdown("""<div class="glass" style="max-width:780px;margin:1.2rem auto;text-align:center;padding:2rem 1.5rem">
+            <div style="font-size:2.3rem">🤖</div><h2 style="margin:.5rem 0">What can I help you with?</h2>
+            <p style="margin:0">Ask a question, understand a difficult concept, work through a problem, or correct a mistake.</p></div>""",unsafe_allow_html=True)
         for who,msg in st.session_state.chat_history:
             with st.chat_message(who,avatar='🧑‍🎓' if who=='user' else '🤖'):
                 st.markdown(msg)
-
-    user_message=st.chat_input('Ask a question or tell me where you got stuck...')
-    if user_message:
-        st.session_state.chat_history.append(('user',user_message.strip()))
-        with st.spinner('Thinking...'):
-            answer=ai_conversation(st.session_state.chat_history,system=system)
-        if answer:
-            st.session_state.chat_history.append(('assistant',answer))
-        else:
-            if not api_key():
-                fallback='Live AI is unavailable because no API key is connected. Your message remains in this conversation; connect your Groq key to receive an AI-generated answer.'
+        user_message=st.chat_input('Ask a question or tell me where you got stuck...')
+        if user_message:
+            if not st.session_state.assistant_chat_id:
+                st.session_state.assistant_chat_id=create_assistant_chat(username)
+            st.session_state.chat_history.append(('user',user_message.strip()))
+            with st.spinner('Thinking...'):
+                answer=ai_conversation(st.session_state.chat_history,system=system)
+            if answer:
+                st.session_state.chat_history.append(('assistant',answer))
             else:
-                fallback='I could not get an AI response just now. Your message is still in this conversation; please try again.'
-            st.session_state.chat_history.append(('assistant',fallback))
-        st.rerun()
-    st.caption('SmartStudy AI · Powered by Groq when the API connection is active. Chat context is kept for this active session; it is not permanent memory.')
+                if not api_key():
+                    fallback='Live AI is unavailable because no API key is connected. Your message remains in this conversation; connect your Groq key to receive an AI-generated answer.'
+                else:
+                    fallback='I could not get an AI response just now. Your message is still in this conversation; please try again.'
+                st.session_state.chat_history.append(('assistant',fallback))
+            save_assistant_chat(username,st.session_state.assistant_chat_id,st.session_state.chat_history)
+            st.session_state.assistant_chat_loaded=True
+            st.rerun()
+        st.caption('SmartStudy AI · Powered by Groq when the API connection is active.')
 
 # -------------------- AI notes generator --------------------
 elif page=='AI Notes Generator':
@@ -1519,7 +1614,7 @@ elif page=='AI Mind Maps':
     if st.button('Generate visual diagram',use_container_width=True):
         if not topic.strip():st.warning('Enter a topic first.')
         else:
-            prompt=f'''Design a distinctive, accurate university-level {diagram_style.lower()} for: {topic}. Difficulty: {level}. First determine what visual structure genuinely explains this topic. Return ONLY a nested Markdown outline: one heading, 4-6 meaningful top-level branches, and 1-3 concise subpoints per branch. Never reuse generic headings unless they truly fit this subject. MIND MAP: organise concepts into non-repeating semantic families, with short memorable sub-ideas. DIAGRAM: choose the best subject-specific structure (for example biological pathway, cell/organelle structure, chemical bonding or molecular parts, computer architecture, feedback loop, comparison, timeline, or system relationships); show real components and connections, not a generic list. FLOWCHART: give the real sequence in order; include [START] and [END] as top-level first/last steps when a process has them, and mark actual questions as [DECISION] followed by clearly labelled Yes/No branches. Use [INPUT] only for genuine input/output steps. Do not invent decisions for a simple linear process. Keep each node short, precise, and unique. Use indentation consistently (two spaces per nesting level).'''
+            prompt=f'''Design a distinctive, accurate university-level {diagram_style.lower()} for: {topic}. Difficulty: {level}. First determine what visual structure genuinely explains this topic. Return ONLY a nested Markdown outline: one heading, 4-6 meaningful top-level branches, and 1-3 concise subpoints per branch. Never reuse generic headings unless they truly fit this subject. MIND MAP: organise concepts into non-repeating semantic families, with short memorable sub-ideas. DIAGRAM: choose the best subject-specific structure (for example biological pathway, cell/organelle structure, chemical bonding or molecular parts, computer architecture, feedback loop, comparison, timeline, or system relationships); show real components and connections, not a generic list. FLOWCHART: give the real sequence in order. Put [START] first and [END] last. Mark genuine questions [DECISION]. Under each decision, add exactly two indented branches prefixed [YES] and [NO], each followed by the actual next action; do not write Yes/No as plain text. Use [INPUT] only for genuine input/output steps. Do not invent decisions for a simple linear process. Keep each node short, precise, and unique. Use indentation consistently (two spaces per nesting level).'''
             fallback='## '+topic+'\n- Definition and purpose\n  - Key terms\n  - Main principles\n- Components\n  - Structure\n  - Functions\n- Process\n  - Stages\n  - Inputs and outputs\n- Applications\n  - Real-world examples\n- Revision\n  - Common mistakes\n  - Practice questions'
             out,demo=ai_or_demo(prompt,fallback)
             st.session_state.mind_output=out;st.session_state.mind_demo=demo;st.session_state.mind_title=topic;st.session_state.mind_style=diagram_style;record_activity()
