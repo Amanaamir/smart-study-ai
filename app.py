@@ -38,7 +38,7 @@ div[data-testid="stPopover"] button{position:relative!important;z-index:100000!i
 
 # -------------------- AI service --------------------
 # Groq's current recommended replacement for the retired Llama 3.3 70B model.
-MODEL='openai/gpt-oss-120b'
+MODEL='openai/gpt-oss-20b'
 def api_key():
     try:
         k=st.secrets.get('GROQ_API_KEY','')
