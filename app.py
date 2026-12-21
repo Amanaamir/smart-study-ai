@@ -558,19 +558,19 @@ def render_topic_diagram(markdown_text, title, style='Mind map'):
         if style == 'Flowchart':
             shape = {'start':'o', 'end':'o', 'decision':'D', 'input':'s', 'process':'s', 'root':'o'}.get(kind, 's')
             face = '#DCFCE7' if kind in ('start','end') else '#FEF3C7' if kind == 'decision' else '#E0F2FE' if kind == 'input' else palette[min(depth,3)]
-            size = 7600 if kind == 'decision' else 6500
+            size = 6100 if kind == 'decision' else 5000
         elif style == 'Diagram':
             shape = 'o' if depth == 0 else ('s' if depth == 1 else 'o')
-            face = palette[min(depth,3)]; size = 7600 if depth == 0 else 6200
+            face = palette[min(depth,3)]; size = 5600 if depth == 0 else 4700
         else:
             shape = 'o'; face = palette[min(depth,3)]
-            size = 7600 if depth == 0 else 6500 if depth == 1 else 5400
+            size = 6200 if depth == 0 else 4900 if depth == 1 else 3900
         nx.draw_networkx_nodes(graph, pos, nodelist=[node], node_shape=shape,
                                node_color=[face], edgecolors=palette[0], linewidths=2.0,
                                node_size=size, ax=ax)
         ax.text(pos[node][0], pos[node][1], wrapped, ha='center', va='center',
-                fontsize=11 if style == 'Flowchart' else 12,
-                fontweight='bold', color=('#FFFFFF' if (depth == 0 or (style == 'Flowchart' and kind == 'process' and depth == 0)) else '#172554'), linespacing=1.2, zorder=5)
+                fontsize=9.5 if style == 'Flowchart' else 10,
+                fontweight='bold', color='#172554', linespacing=1.2, zorder=5)
     ax.set_title(root, fontsize=19, fontweight='bold', color=fg, pad=28)
     ax.margins(x=.13, y=.18); ax.axis('off'); fig.tight_layout(pad=2.5)
     output = BytesIO()
