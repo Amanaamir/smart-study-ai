@@ -467,6 +467,7 @@ def render_topic_diagram(markdown_text, title, style='Mind map'):
         if style == 'Flowchart' and depth == 1:
             parent = top_level_previous
             top_level_previous = next_id
+            stack = [(0, 0), (next_id, 1)]
         else:
             while len(stack) > 1 and stack[-1][1] >= depth:
                 stack.pop()
@@ -479,102 +480,72 @@ def render_topic_diagram(markdown_text, title, style='Mind map'):
     if len(graph) < 3:
         raise ValueError('The AI outline was too small. Please regenerate with a more specific topic.')
 
+    # Lay out full rectangular text boxes, not fixed-size circular markers.
+    # Each subtree reserves its own horizontal space to prevent overlap.
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
+    import textwrap
     children = {n: list(graph.successors(n)) for n in graph.nodes}
-    if style == 'Mind map':
-        # Allocate angular space by subtree size so large branches do not collide.
-        leaves = {}
-        def leaf_count(node):
-            kids = children.get(node, [])
-            leaves[node] = max(1, sum(leaf_count(k) for k in kids)) if kids else 1
-            return leaves[node]
-        leaf_count(0)
-        pos = {0: (0.0, 0.0)}
-        def place(node, a0, a1, radius):
-            kids = children.get(node, [])
-            if not kids:
-                return
-            total = sum(leaves[k] for k in kids)
-            cursor = a0
-            for child in kids:
-                span = (a1-a0) * leaves[child] / total
-                angle = cursor + span/2
-                pos[child] = (radius*math.cos(angle), radius*math.sin(angle))
-                place(child, cursor + span*.08, cursor + span*.92, radius + (3.0 if radius < 5 else 2.5))
-                cursor += span
-        place(0, -math.pi, math.pi, 4.2)
-    elif style == 'Flowchart':
-        # Hierarchical tree layout; branch children are spread horizontally at each level.
-        pos = {}
-        leaf_x = [0.0]
-        def flow_place(node, depth=0):
-            kids = children.get(node, [])
-            if not kids:
-                x = leaf_x[0]; leaf_x[0] += 4.8
-            else:
-                xs = [flow_place(k, depth+1) for k in kids]
-                x = sum(xs) / len(xs)
-            pos[node] = (x, -depth*3.4)
-            return x
-        flow_place(0)
-        mid = (min(x for x, _ in pos.values()) + max(x for x, _ in pos.values())) / 2
-        pos = {n: (x-mid, y) for n, (x, y) in pos.items()}
-    else:
-        levels = {}
-        for node, data in graph.nodes(data=True):
-            levels.setdefault(data['depth'], []).append(node)
-        for depth, nodes in levels.items():
-            step = max(4.5, 38.0 / max(1, len(nodes)-1))
-            for i, node in enumerate(nodes):
-                pos[node] = ((i-(len(nodes)-1)/2)*step, -depth*3.8)
-
     light = st.session_state.get('theme', 'Dark') == 'Light'
     bg = '#F8FAFC' if light else '#171431'
     fg = '#172554' if light else '#FFFFFF'
-    xs = [v[0] for v in pos.values()]; ys = [v[1] for v in pos.values()]
-    span_x = max(xs)-min(xs) if xs else 1
-    span_y = max(ys)-min(ys) if ys else 1
-    width = max(14, min(32, 11 + span_x*.62))
-    height = max(8, min(24, 6 + span_y*.62))
-    fig, ax = plt.subplots(figsize=(width, height))
-    fig.patch.set_facecolor(bg); ax.set_facecolor(bg)
-
-    # Draw arrows first. Branch labels are attached to the correct outgoing edge.
-    for u, v, data in graph.edges(data=True):
-        x1, y1 = pos[u]; x2, y2 = pos[v]
-        ax.annotate('', xy=(x2, y2), xytext=(x1, y1),
-                    arrowprops=dict(arrowstyle='-|>' if style != 'Mind map' else '-',
-                                    color=palette[0], lw=1.8, shrinkA=25, shrinkB=27,
-                                    connectionstyle='arc3,rad=0.0'))
-        if style == 'Flowchart' and data.get('branch'):
-            ax.text((x1+x2)/2, (y1+y2)/2, data['branch'], color=fg,
-                    fontsize=9, fontweight='bold', ha='center', va='center',
-                    bbox=dict(boxstyle='round,pad=.22', fc=bg, ec='none'))
-
-    for node, data in graph.nodes(data=True):
-        depth, kind = data['depth'], data.get('kind', 'process')
+    sizes, labels, widths, pos = {}, {}, {}, {}
+    for n, data in graph.nodes(data=True):
         label = data['label']
-        wrap_width = 19 if style == 'Flowchart' else 22 if style == 'Diagram' else 20
-        wrapped = '\n'.join(textwrap.wrap(label, width=wrap_width))
-        if style == 'Flowchart':
-            shape = {'start':'o', 'end':'o', 'decision':'D', 'input':'s', 'process':'s', 'root':'o'}.get(kind, 's')
-            face = '#DCFCE7' if kind in ('start','end') else '#FEF3C7' if kind == 'decision' else '#E0F2FE' if kind == 'input' else palette[min(depth,3)]
-            size = 6100 if kind == 'decision' else 5000
-        elif style == 'Diagram':
-            shape = 'o' if depth == 0 else ('s' if depth == 1 else 'o')
-            face = palette[min(depth,3)]; size = 5600 if depth == 0 else 4700
-        else:
-            shape = 'o'; face = palette[min(depth,3)]
-            size = 6200 if depth == 0 else 4900 if depth == 1 else 3900
-        nx.draw_networkx_nodes(graph, pos, nodelist=[node], node_shape=shape,
-                               node_color=[face], edgecolors=palette[0], linewidths=2.0,
-                               node_size=size, ax=ax)
-        ax.text(pos[node][0], pos[node][1], wrapped, ha='center', va='center',
-                fontsize=9.5 if style == 'Flowchart' else 10,
-                fontweight='bold', color='#172554', linespacing=1.2, zorder=5)
-    ax.set_title(root, fontsize=19, fontweight='bold', color=fg, pad=28)
-    ax.margins(x=.13, y=.18); ax.axis('off'); fig.tight_layout(pad=2.5)
-    output = BytesIO()
-    fig.savefig(output, format='png', dpi=210, bbox_inches='tight', facecolor=fig.get_facecolor())
+        wrapped = textwrap.wrap(label, width=22, break_long_words=True) or ['Topic']
+        labels[n] = '\n'.join(wrapped)
+        sizes[n] = (max(2.6, min(4.5, max(map(len, wrapped)) * .145 + .65)),
+                    max(1.05, len(wrapped) * .32 + .48))
+    gap = .65
+    def measure(n):
+        kids = children[n]
+        total = sum(measure(k) for k in kids) + gap * max(0, len(kids)-1)
+        widths[n] = max(sizes[n][0], total)
+        return widths[n]
+    measure(0)
+    levels = {}
+    def levels_for(n, d=0):
+        levels[n] = d
+        for k in children[n]: levels_for(k, d+1)
+    levels_for(0)
+    maxdepth = max(levels.values())
+    heights = [max(sizes[n][1] for n in levels if levels[n] == d) for d in range(maxdepth+1)]
+    ys = [0.0]
+    for d in range(1, maxdepth+1): ys.append(ys[-1] - heights[d-1]/2 - heights[d]/2 - 1.15)
+    def place(n, left):
+        pos[n] = (left + widths[n]/2, ys[levels[n]])
+        kids = children[n]
+        total = sum(widths[k] for k in kids) + gap * max(0,len(kids)-1)
+        x = left + (widths[n]-total)/2
+        for k in kids:
+            place(k,x); x += widths[k]+gap
+    place(0,0)
+    w, h = widths[0]+1.0, -ys[-1]+heights[0]/2+heights[-1]/2+1.0
+    # Preserve aspect ratio and export at high resolution for zooming.
+    fig, ax = plt.subplots(figsize=(max(7,w),max(4,h)))
+    fig.patch.set_facecolor(bg); ax.set_facecolor(bg)
+    for u,v,edge in graph.edges(data=True):
+        x1,y1=pos[u]; x2,y2=pos[v]
+        top=y1-sizes[u][1]/2; bottom=y2+sizes[v][1]/2
+        mid=(top+bottom)/2
+        ax.plot([x1,x1,x2],[top,mid,mid],color=palette[0],lw=2,zorder=1)
+        ax.add_patch(FancyArrowPatch((x2,mid),(x2,bottom),arrowstyle='-|>',
+                     mutation_scale=16,color=palette[0],lw=2,zorder=2))
+        if edge.get('branch'):
+            ax.text(x2,(mid+bottom)/2,edge['branch'],ha='left',va='center',
+                    fontsize=10,color=fg,bbox=dict(fc=bg,ec='none',pad=1),zorder=4)
+    for n,data in graph.nodes(data=True):
+        x,y=pos[n]; bw,bh=sizes[n]; depth=levels[n]
+        face=palette[0] if depth==0 else palette[2] if depth==1 else '#FFFFFF'
+        color='#FFFFFF' if depth==0 else '#172554'
+        ax.add_patch(FancyBboxPatch((x-bw/2,y-bh/2),bw,bh,
+            boxstyle='round,pad=0.04,rounding_size=0.16',facecolor=face,
+            edgecolor=palette[0],linewidth=2,zorder=3))
+        ax.text(x,y,labels[n],ha='center',va='center',fontsize=12,
+                fontweight='bold',color=color,linespacing=1.15,zorder=4)
+    ax.set_xlim(-.4,w-.6); ax.set_ylim(ys[-1]-heights[-1]/2-.5,heights[0]/2+.5)
+    ax.set_aspect('equal'); ax.axis('off'); fig.subplots_adjust(left=.01,right=.99,top=.99,bottom=.01)
+    output=BytesIO(); fig.savefig(output,format='png',dpi=150,facecolor=bg,bbox_inches='tight')
     plt.close(fig); output.seek(0)
     return output
 
