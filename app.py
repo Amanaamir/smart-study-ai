@@ -668,11 +668,11 @@ def _render_topic_diagram_fallback(markdown_text, title, style='Mind map'):
         ax.add_patch(FancyBboxPatch((x-bw/2,y-bh/2),bw,bh,
             boxstyle='round,pad=0.04,rounding_size=0.16',facecolor=face,
             edgecolor=palette[0],linewidth=2,zorder=3))
-        ax.text(x,y,labels[n],ha='center',va='center',fontsize=15,
+        ax.text(x,y,labels[n],ha='center',va='center',fontsize=21,
                 fontweight='bold',color=color,linespacing=1.15,zorder=4)
     ax.set_xlim(-.4,w-.6); ax.set_ylim(ys[-1]-heights[-1]/2-.5,heights[0]/2+.5)
     ax.set_aspect('equal'); ax.axis('off'); fig.subplots_adjust(left=.01,right=.99,top=.99,bottom=.01)
-    output=BytesIO(); fig.savefig(output,format='png',dpi=150,facecolor=bg,bbox_inches='tight')
+    output=BytesIO(); fig.savefig(output,format='png',dpi=220,facecolor=bg,bbox_inches='tight')
     plt.close(fig); output.seek(0)
     return output
 
@@ -747,16 +747,16 @@ def _render_topic_diagram_graphviz(markdown_text, title, style='Mind map'):
     fg = '#172033' if light else '#F8FAFF'
     branch_colors = ['#18C7C7', '#438BFF', '#A879FF', '#F472B6', '#F5A623', '#38BDF8']
     graph = Digraph('SmartStudy', format='png')
-    graph.attr('graph', bgcolor=bg, pad='0.22', nodesep='0.24', ranksep='0.48',
+    graph.attr('graph', bgcolor=bg, pad='0.35', nodesep='0.48', ranksep='0.82',
                splines='ortho', outputorder='edgesfirst', fontname='Arial',
                rankdir='TB' if style == 'Flowchart' else 'LR',
-               dpi='150', ratio='compress')
+               dpi='240')
     # Larger text and compact spacing keep the complete flowchart readable
     # when Streamlit scales it to the available page width.
-    graph.attr('node', fontname='Arial', fontsize='17', style='filled,rounded',
-               penwidth='1.8', margin='0.24,0.18', color='#64748B')
-    graph.attr('edge', color='#27C5D2', penwidth='2.0', arrowsize='0.85',
-               fontname='Arial', fontsize='13', fontcolor=fg)
+    graph.attr('node', fontname='Arial', fontsize='25', style='filled,rounded',
+               penwidth='2.2', margin='0.34,0.26', color='#64748B')
+    graph.attr('edge', color='#27C5D2', penwidth='2.5', arrowsize='1.0',
+               fontname='Arial', fontsize='18', fontcolor=fg)
 
     for node in nodes:
         depth = node['depth']
@@ -1956,7 +1956,18 @@ elif page=='AI Mind Maps':
         try:
             diagram=render_topic_diagram(st.session_state.mind_output,st.session_state.get('mind_title',topic or 'Study topic'),st.session_state.get('mind_style','Mind map'))
             st.markdown('### Visual ' + st.session_state.get('mind_style','Mind map'))
-            st.image(diagram,use_container_width=True)
+            import base64
+            import streamlit.components.v1 as components
+            diagram_b64 = base64.b64encode(diagram.getvalue()).decode('ascii')
+            components.html(
+                f'''<div style="width:100%;height:720px;overflow:auto;background:#11152B;border-radius:14px;padding:12px;box-sizing:border-box;">
+                    <img src="data:image/png;base64,{diagram_b64}" alt="Generated study diagram"
+                         style="display:block;width:2200px;max-width:none;height:auto;margin:0 auto;">
+                    </div>''',
+                height=740,
+                scrolling=False
+            )
+            st.caption('Enlarged diagram: scroll inside the diagram area horizontally or vertically to read every label.')
             st.download_button('⬇️ Download diagram as PNG',data=diagram.getvalue(),file_name='smartstudy_diagram.png',mime='image/png',use_container_width=True)
         except Exception as e:
             st.info('The text outline is ready, but the diagram renderer could not display this result. '+str(e)[:160])
