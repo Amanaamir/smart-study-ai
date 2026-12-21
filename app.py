@@ -1094,7 +1094,6 @@ div[data-testid="stPopover"] button { position: relative !important; z-index: 10
 
 menu_items = [
     ("🏠", "Dashboard"),
-    ("✨", "AI Study Studio"),
     ("🤖", "AI Study Assistant"),
     ("📝", "Assignment Helper"),
     ("📚", "AI Notes Generator"),
@@ -1144,25 +1143,6 @@ if page in ("Question Bank", "Quiz Generator", "Exam Paper Generator"):
     st.session_state.page = page
 
 # -------------------- Dashboard --------------------
-if page=='AI Study Studio':
-    page_header('AI Study Studio','Your central workspace for creating study materials, practising, and revising.','✨')
-    st.markdown('### Choose a study tool')
-    studio_tools=[
-        ('📚','AI Notes Generator','Create structured notes and export them as PDF.'),
-        ('🗺️','AI Mind Maps','Turn complex topics into visual diagrams and flowcharts.'),
-        ('🃏','Smart Flashcards','Build active-recall cards for important concepts.'),
-        ('🧠','Smart Revision Mode','Create focused revision packs and recall questions.'),
-        ('📝','Practice & Exams','Generate quizzes and full exam papers.'),
-        ('✅','Quiz Checker','Check your answers and upload papers for marking.'),
-    ]
-    for start in range(0,len(studio_tools),3):
-        cols=st.columns(3)
-        for col,(icon,label,desc) in zip(cols,studio_tools[start:start+3]):
-            with col:
-                st.markdown(f'<div class="tool-tile"><div style="font-size:1.8rem">{icon}</div><b>{label}</b><p>{desc}</p></div>',unsafe_allow_html=True)
-                if st.button('Open '+label,key='studio_'+label,use_container_width=True):
-                    st.session_state.page=label;st.rerun()
-
 if page=='Dashboard':
     first_name = st.session_state.full_name.split()[0]
     page_header(f'Welcome back, {first_name}!', 'Here is your learning overview — every number updates from your recorded activity.', '🏠')
@@ -1252,8 +1232,7 @@ if page=='Dashboard':
     metric_data = [
         ('📊', 'Overall performance', f'{average_pct:.1f}%' if average_pct is not None else '—', 'average quiz marks'),
         ('📝', 'Quizzes attempted', str(total_quiz_attempts), 'total attempts'),
-        ('📄', 'Notes created', str(notes_count), 'saved generated notes'),
-        ('⏱️', 'Study hours', f'{total_minutes / 60:.1f}', 'completed focus sessions'),
+        ('⏱️', 'Study hours', f'{total_minutes / 60:.1f}', 'recorded focus sessions'),
         ('🔥', 'Study streak', f'{active_streak} days', 'consecutive active days'),
         ('💪', 'Strongest subject', strongest_subject, 'best average quiz score'),
         ('🎯', 'Weakest subject', weakest_subject, 'area to practise next'),
@@ -1344,8 +1323,8 @@ if page=='Dashboard':
             left.markdown(f"**{a['subject']}** · {a['title']}  \n<small>{a.get('due') or 'No due date'}</small>", unsafe_allow_html=True)
             if a.get('done'):
                 right.caption('Completed')
-            elif right.button('Done', key=f'dashboard_done_{a.get("id",i)}'):
-                complete_assignment(st.session_state.username, a['id'])
+            elif right.button('Done', key=f'dashboard_done_{i}'):
+                st.session_state.assignments[i]['done'] = True
                 record_activity()
                 st.rerun()
     else:
@@ -1358,8 +1337,8 @@ if page=='Dashboard':
             ok = st.form_submit_button('Add assignment')
         if ok:
             if sub.strip() and title.strip():
-                add_assignment(st.session_state.username, sub.strip(), title.strip(), due.strip() or 'Not set')
-                st.success('Assignment saved to your account.')
+                st.session_state.assignments.append({'subject': sub.strip(), 'title': title.strip(), 'due': due.strip() or 'Not set', 'done': False})
+                st.success('Assignment added.')
                 st.rerun()
             else:
                 st.warning('Enter both a subject and assignment title.')
@@ -1375,153 +1354,148 @@ elif page=='Student Profile':
     st.markdown('### Learning snapshot')
     profile_study,profile_quizzes=load_progress(st.session_state.username)
     profile_minutes=sum(int(row[1]) for row in profile_study)
-    x,y,z=st.columns(3);x.metric('Activities this session',st.session_state.activities);y.metric('Quiz attempts',len(profile_quizzes));z.metric('Focus minutes',profile_minutes)
+    x,y,z=st.columns(3);x.metric('Activities',st.session_state.activities);y.metric('Quiz attempts',len(profile_quizzes));z.metric('Focus minutes',profile_minutes)
 
 # -------------------- AI Study Assistant --------------------
 elif page=='AI Study Assistant':
-    page_header('AI Study Assistant','Ask questions, work through problems, and learn from your mistakes.','🤖')
     username=st.session_state.username
     if st.session_state.get('assistant_owner') != username:
         st.session_state.assistant_owner=username
         st.session_state.assistant_chat_id=None
         st.session_state.chat_history=[]
+        st.session_state.assistant_chat_loaded=False
     if 'assistant_chat_id' not in st.session_state:
         st.session_state.assistant_chat_id=None
+
     chats=load_assistant_chats(username)
     selected_id=st.session_state.assistant_chat_id
     if selected_id and not any(c['id']==selected_id for c in chats):
         st.session_state.assistant_chat_id=None
         st.session_state.chat_history=[]
+        st.session_state.assistant_chat_loaded=False
         selected_id=None
     if selected_id and not st.session_state.get('assistant_chat_loaded',False):
         selected=next((c for c in chats if c['id']==selected_id),None)
         st.session_state.chat_history=selected['messages'] if selected else []
         st.session_state.assistant_chat_loaded=True
-    response_style=st.radio('Answer length',['Brief','Balanced','Detailed'],horizontal=True,index=0,key='assistant_response_style',help='Choose how much explanation you want. You can change this at any time.')
-    style_rules={
-        'Brief':'Give a short, direct answer. Usually 1–4 sentences or a few concise bullets. Do not add background information unless essential.',
-        'Balanced':'Answer directly with enough explanation and one useful example when it helps. Avoid unrelated details.',
-        'Detailed':'Give a thorough, well-structured explanation with steps and examples when useful, while staying focused on the question.'
-    }
-    system=("You are SmartStudy AI, a careful and encouraging university tutor. Answer the exact question first. "
-            +style_rules[response_style]+
-            " When the student shares an attempted solution, working, code, or an answer they think is wrong, act as a mistake coach: inspect their attempt, identify the first incorrect step, explain briefly why it is wrong, show the corrected step, and invite them to try the next step. Do not simply give the final answer when guided learning is more useful. Use the conversation history to remember the problem and previous steps within this chat. Ask one concise clarification only when necessary. Do not invent facts or claim certainty when unsure.")
-    history_col,chat_col=st.columns([1.15,3.4],gap='medium')
+
+    # Keep the assistant visually simple: a title, recent conversations, messages and one input.
+    st.markdown("## 🤖 AI Study Assistant")
+    st.caption("Ask anything, understand a topic, or share your working. Your conversations are saved to your account.")
+    history_col,chat_col=st.columns([1,3.5],gap='large')
     with history_col:
-        st.markdown('### Recent chats')
         if st.button('＋ New chat',key='new_main_chat',use_container_width=True,type='primary'):
             chat_id=create_assistant_chat(username)
             st.session_state.assistant_chat_id=chat_id
             st.session_state.assistant_chat_loaded=True
             st.session_state.chat_history=[]
+            st.session_state.pop('assistant_attachment_context',None)
+            st.session_state.pop('assistant_attachment_name',None)
+            st.session_state.pop('assistant_voice_text_widget',None)
             st.rerun()
+        st.markdown('**Recent chats**')
         if not chats:
-            st.caption('Your conversations will appear here.')
+            st.caption('No conversations yet.')
         for chat in chats:
-            label=chat['title'] or 'New chat'
-            if st.button(('● ' if chat['id']==selected_id else '　')+label,key=f"open_assistant_chat_{chat['id']}",use_container_width=True):
+            label=(chat['title'] or 'New chat').strip()
+            if len(label)>34:
+                label=label[:31]+'…'
+            if st.button(('● ' if chat['id']==selected_id else '')+label,
+                         key=f"open_assistant_chat_{chat['id']}",use_container_width=True,
+                         type='secondary' if chat['id']!=selected_id else 'primary'):
                 st.session_state.assistant_chat_id=chat['id']
                 st.session_state.chat_history=chat['messages']
                 st.session_state.assistant_chat_loaded=True
                 st.rerun()
-        if selected_id:
-            if st.button('Delete this chat',key='delete_current_assistant_chat',use_container_width=True):
-                delete_assistant_chat(username,selected_id)
-                st.session_state.assistant_chat_id=None
-                st.session_state.chat_history=[]
-                st.session_state.assistant_chat_loaded=True
-                st.rerun()
+        if selected_id and st.button('Delete chat',key='delete_current_assistant_chat',use_container_width=True):
+            delete_assistant_chat(username,selected_id)
+            st.session_state.assistant_chat_id=None
+            st.session_state.chat_history=[]
+            st.session_state.assistant_chat_loaded=True
+            st.rerun()
+
     with chat_col:
-        st.caption('Choose a recent conversation or start a new chat. Your conversations are saved to your account database.')
-        assistant_upload=st.file_uploader('Attach a study file (PDF, DOCX, TXT, MD)',type=['pdf','docx','txt','md'],key='assistant_file_upload')
-        if assistant_upload:
-            try:
-                assistant_file_text=extract_uploaded_text(assistant_upload)
-                if assistant_file_text.strip():
-                    st.session_state.assistant_attachment_context=assistant_file_text[:18000]
-                    st.session_state.assistant_attachment_name=assistant_upload.name
-                    st.success(f'Attached and read: {assistant_upload.name}')
-                else:
-                    st.warning('No readable text was found in this file. Scanned PDFs need OCR before they can be read.')
-            except Exception as exc:
-                st.error('Could not read this file: '+str(exc)[:160])
-        if st.session_state.get('assistant_attachment_name'):
-            st.caption('Current attachment: '+st.session_state.assistant_attachment_name)
-            if st.button('Remove attachment',key='remove_assistant_attachment'):
-                st.session_state.pop('assistant_attachment_context',None);st.session_state.pop('assistant_attachment_name',None);st.rerun()
-        voice_send=False
-        audio_input=getattr(st,'audio_input',None)
-        if callable(audio_input):
-            voice_recording=audio_input('Record a voice question',key='assistant_voice_recording')
-            if voice_recording:
-                voice_fingerprint=hashlib.sha256(voice_recording.getvalue()).hexdigest()
-                if voice_fingerprint != st.session_state.get('assistant_voice_fingerprint'):
-                    st.session_state.assistant_voice_fingerprint=voice_fingerprint
-                    if not api_key():
-                        st.warning('Connect your Groq API key to transcribe voice questions.')
-                    else:
-                        try:
-                            from groq import Groq
-                            with st.spinner('Transcribing your voice question...'):
-                                voice_client=Groq(api_key=api_key(),timeout=45,max_retries=1)
-                                transcription=voice_client.audio.transcriptions.create(
-                                    file=(getattr(voice_recording,'name',None) or 'voice.wav',voice_recording.getvalue()),
-                                    model='whisper-large-v3')
-                                st.session_state.assistant_voice_text_widget=transcription.text.strip()
-                        except Exception as exc:
-                            st.error('Voice transcription failed: '+str(exc)[:180])
-            if st.session_state.get('assistant_voice_text_widget'):
-                st.text_area('Voice transcription — edit if needed',key='assistant_voice_text_widget',height=90)
-                voice_send=st.button('Send voice question',key='send_assistant_voice',use_container_width=True)
-        with st.expander('🧩 Help me correct a mistake'):
-            st.write('Paste the question and your working or answer. SmartStudy AI will find the first incorrect step and help you fix it.')
-            mistake_question=st.text_area('Question or task',key='mistake_question',height=80)
-            mistake_attempt=st.text_area('My attempt / the step where I got stuck',key='mistake_attempt',height=100)
-            if st.button('Check my mistake',key='check_mistake_button',use_container_width=True):
-                if not mistake_question.strip() or not mistake_attempt.strip():
-                    st.warning('Please enter both the question and your attempt.')
-                else:
-                    if not st.session_state.assistant_chat_id:
-                        st.session_state.assistant_chat_id=create_assistant_chat(username)
-                    st.session_state.chat_history.append(('user',f"Please check my mistake.\nQuestion: {mistake_question.strip()}\nMy attempt: {mistake_attempt.strip()}"))
-                    with st.spinner('Checking your working...'):
-                        answer=ai_conversation(st.session_state.chat_history,system=system)
-                    st.session_state.chat_history.append(('assistant',answer or 'I could not get an AI response just now. Please try again.'))
-                    save_assistant_chat(username,st.session_state.assistant_chat_id,st.session_state.chat_history)
-                    st.session_state.assistant_chat_loaded=True
-                    st.rerun()
         if not st.session_state.chat_history:
-            st.markdown("""<div class="glass" style="max-width:780px;margin:1.2rem auto;text-align:center;padding:2rem 1.5rem">
-            <div style="font-size:2.3rem">🤖</div><h2 style="margin:.5rem 0">What can I help you with?</h2>
-            <p style="margin:0">Ask a question, understand a difficult concept, work through a problem, or correct a mistake.</p></div>""",unsafe_allow_html=True)
+            st.markdown("""<div style="min-height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem 1rem">
+            <div style="font-size:2.7rem">🤖</div><h2 style="margin:.5rem 0">What can I help you with?</h2>
+            <p style="color:var(--ss-muted);margin:0">Ask a question, explain a difficult concept, or get help with your notes.</p></div>""",unsafe_allow_html=True)
         for who,msg in st.session_state.chat_history:
             with st.chat_message(who,avatar='🧑‍🎓' if who=='user' else '🤖'):
                 st.markdown(msg)
-        user_message=st.chat_input('Ask a question or tell me where you got stuck...')
+
+        # Optional tools stay tucked away so the chat itself remains uncluttered.
+        with st.expander('＋ Attach a file or ask by voice',expanded=False):
+            assistant_upload=st.file_uploader('Attach notes or a document',type=['pdf','docx','txt','md'],key='assistant_file_upload')
+            if assistant_upload:
+                try:
+                    assistant_file_text=extract_uploaded_text(assistant_upload)
+                    if assistant_file_text.strip():
+                        st.session_state.assistant_attachment_context=assistant_file_text[:18000]
+                        st.session_state.assistant_attachment_name=assistant_upload.name
+                        st.success('Attached: '+assistant_upload.name)
+                    else:
+                        st.warning('No readable text was found in this file. Scanned PDFs need OCR.')
+                except Exception as exc:
+                    st.error('Could not read this file: '+str(exc)[:160])
+            if st.session_state.get('assistant_attachment_name'):
+                st.caption('Attached: '+st.session_state.assistant_attachment_name)
+                if st.button('Remove attachment',key='remove_assistant_attachment'):
+                    st.session_state.pop('assistant_attachment_context',None)
+                    st.session_state.pop('assistant_attachment_name',None)
+                    st.rerun()
+
+            audio_input=getattr(st,'audio_input',None)
+            voice_send=False
+            if callable(audio_input):
+                voice_recording=audio_input('Record a voice question',key='assistant_voice_recording')
+                if voice_recording:
+                    voice_fingerprint=hashlib.sha256(voice_recording.getvalue()).hexdigest()
+                    if voice_fingerprint != st.session_state.get('assistant_voice_fingerprint'):
+                        st.session_state.assistant_voice_fingerprint=voice_fingerprint
+                        if not api_key():
+                            st.warning('Voice transcription needs your Groq API key.')
+                        else:
+                            try:
+                                from groq import Groq
+                                with st.spinner('Transcribing voice...'):
+                                    voice_client=Groq(api_key=api_key(),timeout=45,max_retries=1)
+                                    transcription=voice_client.audio.transcriptions.create(
+                                        file=(getattr(voice_recording,'name',None) or 'voice.wav',voice_recording.getvalue()),
+                                        model='whisper-large-v3')
+                                    st.session_state.assistant_voice_text_widget=transcription.text.strip()
+                            except Exception as exc:
+                                st.error('Voice transcription failed: '+str(exc)[:160])
+            if st.session_state.get('assistant_voice_text_widget'):
+                st.text_area('Transcribed voice message',key='assistant_voice_text_widget',height=75)
+                voice_send=st.button('Send voice message',key='send_assistant_voice')
+            else:
+                voice_send=False
+
+        user_message=st.chat_input('Message SmartStudy AI…')
         if voice_send and st.session_state.get('assistant_voice_text_widget','').strip():
             user_message=st.session_state.assistant_voice_text_widget.strip()
         if user_message:
             if not st.session_state.assistant_chat_id:
                 st.session_state.assistant_chat_id=create_assistant_chat(username)
-            attachment_context=st.session_state.get('assistant_attachment_context','')
             message=user_message.strip()
+            attachment_context=st.session_state.get('assistant_attachment_context','')
             if attachment_context:
-                message += f'\n\nPlease use the attached file ({st.session_state.get("assistant_attachment_name","study file")}) as context. Extracted content:\n{attachment_context}'
+                message += f"\n\nUse the attached file ({st.session_state.get('assistant_attachment_name','study file')}) as context:\n{attachment_context}"
             st.session_state.chat_history.append(('user',message))
-            with st.spinner('Thinking...'):
+            system=("You are SmartStudy AI, a helpful university study assistant. Answer the student's question directly in clear, simple language. "
+                    "Explain difficult ideas step by step when useful, help improve notes, and carefully identify mistakes in the student's working. "
+                    "Use attached study material when provided. Keep answers focused and avoid unnecessary headings or long explanations unless requested. "
+                    "Remember the conversation context and never invent facts.")
+            with st.spinner('Thinking…'):
                 answer=ai_conversation(st.session_state.chat_history,system=system)
-            if answer:
-                st.session_state.chat_history.append(('assistant',answer))
-            else:
-                if not api_key():
-                    fallback='Live AI is unavailable because no API key is connected. Your message remains in this conversation; connect your Groq key to receive an AI-generated answer.'
-                else:
-                    fallback='I could not get an AI response just now. Your message is still in this conversation; please try again.'
-                st.session_state.chat_history.append(('assistant',fallback))
+            if not answer:
+                answer=('Live AI is unavailable because no API key is connected. Your message is saved; connect your Groq key to receive an AI-generated answer.'
+                        if not api_key() else 'I could not get an AI response just now. Please try again.')
+            st.session_state.chat_history.append(('assistant',answer))
             save_assistant_chat(username,st.session_state.assistant_chat_id,st.session_state.chat_history)
             st.session_state.assistant_chat_loaded=True
+            st.session_state.pop('assistant_voice_text_widget',None)
             st.rerun()
-        st.caption('SmartStudy AI · Powered by Groq when the API connection is active.')
 
 # -------------------- AI notes generator --------------------
 elif page=='AI Notes Generator':
