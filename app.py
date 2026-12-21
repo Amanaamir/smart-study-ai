@@ -417,18 +417,43 @@ def count_generated_notes(username):
     with sqlite3.connect(DB) as c:
         return c.execute('SELECT COUNT(*) FROM generated_notes WHERE username=?',(username,)).fetchone()[0]
 
+def ensure_assignments_table(connection):
+    # Automatically upgrade databases created by earlier app versions.
+    connection.execute('''CREATE TABLE IF NOT EXISTS assignments(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL,
+        subject TEXT NOT NULL DEFAULT 'General',
+        title TEXT NOT NULL,
+        due TEXT NOT NULL DEFAULT '',
+        done INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT ''
+    )''')
+    columns = {row[1] for row in connection.execute('PRAGMA table_info(assignments)').fetchall()}
+    if 'created_at' not in columns:
+        connection.execute("ALTER TABLE assignments ADD COLUMN created_at TEXT NOT NULL DEFAULT ''")
+    if 'done' not in columns:
+        connection.execute('ALTER TABLE assignments ADD COLUMN done INTEGER NOT NULL DEFAULT 0')
+    if 'due' not in columns:
+        connection.execute("ALTER TABLE assignments ADD COLUMN due TEXT NOT NULL DEFAULT ''")
+    if 'subject' not in columns:
+        connection.execute("ALTER TABLE assignments ADD COLUMN subject TEXT NOT NULL DEFAULT 'General'")
+    connection.commit()
+
 def load_assignments(username):
     with sqlite3.connect(DB) as c:
+        ensure_assignments_table(c)
         rows=c.execute('SELECT id,subject,title,due,done FROM assignments WHERE username=? ORDER BY id DESC',(username,)).fetchall()
     return [{'id':r[0],'subject':r[1],'title':r[2],'due':r[3],'done':bool(r[4])} for r in rows]
 
 def add_assignment(username, subject, title, due):
     with sqlite3.connect(DB) as c:
+        ensure_assignments_table(c)
         c.execute('INSERT INTO assignments(username,subject,title,due,done,created_at) VALUES(?,?,?,?,0,?)',
                   (username,subject,title,due,datetime.now().isoformat(timespec='seconds')))
 
 def complete_assignment(username, assignment_id):
     with sqlite3.connect(DB) as c:
+        ensure_assignments_table(c)
         c.execute('UPDATE assignments SET done=1 WHERE id=? AND username=?',(int(assignment_id),username))
 
 def save_study_plan(username, subject, plan_text):
