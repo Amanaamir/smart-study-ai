@@ -1741,16 +1741,26 @@ else:
 st.markdown(f"<style>{_component_css}</style>", unsafe_allow_html=True)
 
 
-# -------------------- Persistent watermark-free chatbot icon --------------------
+
+
+# -------------------- Final floating chatbot icon: theme-independent, no stock artwork --------------------
 st.markdown(r'''<style>
+/* The emoji is only the accessible button label. Hide it so it cannot show as a grey overlay. */
 div[data-testid="stPopover"] > button,
 div[data-testid="stPopover"] button {
-  background-color:#EAF6FF!important;
-  background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2264%22%20r%3D%2261%22%20fill%3D%22%23EAF6FF%22%2F%3E%3Cpath%20d%3D%22M64%2012v12%22%20stroke%3D%22%2312305A%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2210%22%20r%3D%227%22%20fill%3D%22%23FBBF24%22%20stroke%3D%22%2312305A%22%20stroke-width%3D%224%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2235%22%20width%3D%2288%22%20height%3D%2270%22%20rx%3D%2225%22%20fill%3D%22%2338BDF8%22%20stroke%3D%22%2312305A%22%20stroke-width%3D%227%22%2F%3E%3Crect%20x%3D%2230%22%20y%3D%2245%22%20width%3D%2268%22%20height%3D%2249%22%20rx%3D%2218%22%20fill%3D%22%23FFFFFF%22%20stroke%3D%22%2312305A%22%20stroke-width%3D%224%22%2F%3E%3Ccircle%20cx%3D%2249%22%20cy%3D%2266%22%20r%3D%225.5%22%20fill%3D%22%2312305A%22%2F%3E%3Ccircle%20cx%3D%2279%22%20cy%3D%2266%22%20r%3D%225.5%22%20fill%3D%22%2312305A%22%2F%3E%3Cpath%20d%3D%22M51%2081q13%2011%2026%200%22%20fill%3D%22none%22%20stroke%3D%22%2312305A%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2257%22%20width%3D%2212%22%20height%3D%2225%22%20rx%3D%226%22%20fill%3D%22%23F472B6%22%20stroke%3D%22%2312305A%22%20stroke-width%3D%224%22%2F%3E%3Crect%20x%3D%22107%22%20y%3D%2257%22%20width%3D%2212%22%20height%3D%2225%22%20rx%3D%226%22%20fill%3D%22%23F472B6%22%20stroke%3D%22%2312305A%22%20stroke-width%3D%224%22%2F%3E%3Ccircle%20cx%3D%2238%22%20cy%3D%2285%22%20r%3D%224%22%20fill%3D%22%23F9A8D4%22%2F%3E%3Ccircle%20cx%3D%2290%22%20cy%3D%2285%22%20r%3D%224%22%20fill%3D%22%23F9A8D4%22%2F%3E%3C%2Fsvg%3E")!important;
-  background-repeat:no-repeat!important;
-  background-position:center!important;
-  background-size:92% 92%!important;
+  width:58px!important;height:58px!important;min-width:58px!important;
+  border-radius:50%!important;padding:0!important;font-size:0!important;
+  color:transparent!important;-webkit-text-fill-color:transparent!important;
+  background-color:#F2F8FF!important;
+  background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2264%22%20r%3D%2261%22%20fill%3D%22%23F2F8FF%22%2F%3E%3Cpath%20d%3D%22M64%2013v13%22%20stroke%3D%22%2317345E%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2211%22%20r%3D%227%22%20fill%3D%22%23F7B84B%22%20stroke%3D%22%2317345E%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M23%2043Q23%2029%2038%2029h52q15%200%2015%2014v43q0%2015-15%2015H54l-17%2012v-12q-14-2-14-15z%22%20fill%3D%22%2338BDF8%22%20stroke%3D%22%2317345E%22%20stroke-width%3D%226%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%2234%22%20y%3D%2243%22%20width%3D%2260%22%20height%3D%2248%22%20rx%3D%2216%22%20fill%3D%22%23FFFFFF%22%20stroke%3D%22%2317345E%22%20stroke-width%3D%224%22%2F%3E%3Ccircle%20cx%3D%2251%22%20cy%3D%2263%22%20r%3D%225%22%20fill%3D%22%2317345E%22%2F%3E%3Ccircle%20cx%3D%2277%22%20cy%3D%2263%22%20r%3D%225%22%20fill%3D%22%2317345E%22%2F%3E%3Cpath%20d%3D%22M51%2076q13%2012%2026%200%22%20fill%3D%22none%22%20stroke%3D%22%2317345E%22%20stroke-width%3D%224.5%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2227%22%20cy%3D%2267%22%20r%3D%224%22%20fill%3D%22%23F59AB8%22%2F%3E%3Ccircle%20cx%3D%22101%22%20cy%3D%2267%22%20r%3D%224%22%20fill%3D%22%23F59AB8%22%2F%3E%3C%2Fsvg%3E")!important;
+  background-repeat:no-repeat!important;background-position:center!important;
+  background-size:100% 100%!important;
   border:2px solid #38BDF8!important;
-  opacity:1!important;
+  box-shadow:0 7px 24px rgba(15,35,65,.28)!important;
+  opacity:1!important;filter:none!important;
 }
+div[data-testid="stPopover"] > button > *,
+div[data-testid="stPopover"] button > * {visibility:hidden!important;opacity:0!important;}
+div[data-testid="stPopover"] > button:hover,
+div[data-testid="stPopover"] button:hover {transform:translateY(-2px);box-shadow:0 9px 26px rgba(14,165,233,.38)!important;}
 </style>''', unsafe_allow_html=True)
