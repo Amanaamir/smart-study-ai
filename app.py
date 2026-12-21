@@ -78,38 +78,14 @@ def extract_uploaded_text(upload):
         return '\n'.join(page.extract_text() or '' for page in PdfReader(BytesIO(raw)).pages)
     if name.endswith(('.txt','.md')):
         return raw.decode('utf-8',errors='replace')
-    if name.endswith('.docx'):
-        from docx import Document
-        document=Document(BytesIO(raw))
-        paragraphs=[para.text for para in document.paragraphs if para.text.strip()]
-        for table in document.tables:
-            for row in table.rows:
-                paragraphs.append(' | '.join(cell.text.strip() for cell in row.cells))
-        return '\n'.join(paragraphs)
+    if name.endswith(('.png','.jpg','.jpeg','.webp')):
+        return ''  # Image OCR is not available in the free, Groq-only configuration.
     return ''
 
 def parse_quiz_upload_with_ai(paper_text, answers_text, subject='Uploaded paper'):
-    prompt=f'''You are an accurate university exam marker. Read this uploaded question paper and the student's submitted answers. Extract every question you can identify. Determine the correct answer independently when no official key is included, but clearly flag uncertain or ambiguous questions. Mark the student's responses. For each question, return integer marks_awarded and marks_available; use the question's printed mark value when available, award partial credit fairly for written answers, and use 1 mark when no mark value is stated. Return ONLY JSON with this schema: {{"title":"...","questions":[{{"number":1,"question":"...","correct_answer":"...","student_answer":"...","is_correct":true,"marks_awarded":1,"marks_available":1,"feedback":"...","confidence":"high|medium|low"}}],"summary":"..."}}. Never fabricate unreadable questions; omit them and mention them in summary. Paper text: {paper_text[:24000]} Student answers: {answers_text[:12000]}'''
+    prompt=f'''You are an accurate university exam marker. Read this uploaded question paper and the student's submitted answers. Extract every question you can identify. Determine the correct answer independently when no official key is included, but clearly flag uncertain or ambiguous questions. Mark the student's responses. Return ONLY JSON with this schema: {{"title":"...","questions":[{{"number":1,"question":"...","correct_answer":"...","student_answer":"...","is_correct":true,"feedback":"...","confidence":"high|medium|low"}}],"summary":"..."}}. Never fabricate unreadable questions; omit them and mention them in summary. Paper text: {paper_text[:24000]} Student answers: {answers_text[:12000]}'''
     raw=ai(prompt,system='You are a careful exam marker. Be fair, show uncertainty, and never invent unreadable content.')
     return safe_json(raw)
-
-def calculate_exam_score(questions):
-    """Prefer awarded/available marks; fall back to confidently marked questions."""
-    marked=[]
-    for question in questions or []:
-        if not isinstance(question,dict):
-            continue
-        try:
-            available=max(0,int(question.get('marks_available',0)))
-            awarded=max(0,min(available,int(question.get('marks_awarded',0))))
-            if available>0:
-                marked.append((awarded,available))
-        except (TypeError,ValueError):
-            continue
-    if marked:
-        return sum(x[0] for x in marked),sum(x[1] for x in marked),'marks'
-    bool_marked=[q for q in (questions or []) if isinstance(q,dict) and isinstance(q.get('is_correct'),bool)]
-    return sum(1 for q in bool_marked if q['is_correct']),len(bool_marked),'questions'
 
 def status(demo):
     if demo:st.markdown('<div class="warnbox">🟡 Demo Mode: live Groq AI is unavailable. Connect GROQ_API_KEY in Streamlit secrets to enable generated answers. Sample content is provided so the interface remains usable.</div>',unsafe_allow_html=True)
@@ -135,10 +111,6 @@ def init_db():
             messages_json TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)''')
         c.execute("CREATE TABLE IF NOT EXISTS study_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, session_date TEXT NOT NULL, minutes INTEGER NOT NULL, subject TEXT NOT NULL DEFAULT 'General')")
         c.execute('CREATE TABLE IF NOT EXISTS quiz_results(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, topic TEXT NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, result_date TEXT NOT NULL)')
-        c.execute('CREATE TABLE IF NOT EXISTS generated_notes(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, title TEXT NOT NULL, created_at TEXT NOT NULL)')
-        c.execute('CREATE TABLE IF NOT EXISTS assignments(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, subject TEXT NOT NULL, title TEXT NOT NULL, due TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)')
-        c.execute('CREATE TABLE IF NOT EXISTS study_plans(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, subject TEXT NOT NULL, plan_text TEXT NOT NULL, created_at TEXT NOT NULL)')
-        c.execute('CREATE TABLE IF NOT EXISTS exam_results(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, topic TEXT NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, result_date TEXT NOT NULL)')
         c.execute('''CREATE TABLE IF NOT EXISTS user_pictures(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             username TEXT NOT NULL,
@@ -159,10 +131,6 @@ def delete_account_data(username):
     with sqlite3.connect(DB) as c:
         c.execute('DELETE FROM study_sessions WHERE username=?', (username,))
         c.execute('DELETE FROM quiz_results WHERE username=?', (username,))
-        c.execute('DELETE FROM generated_notes WHERE username=?', (username,))
-        c.execute('DELETE FROM assignments WHERE username=?', (username,))
-        c.execute('DELETE FROM study_plans WHERE username=?', (username,))
-        c.execute('DELETE FROM exam_results WHERE username=?', (username,))
         c.execute('DELETE FROM user_pictures WHERE username=?', (username,))
         c.execute('DELETE FROM assistant_chats WHERE username=?', (username,))
         c.execute('DELETE FROM users WHERE username=?', (username,))
@@ -218,7 +186,7 @@ def login(u,p):
     with sqlite3.connect(DB) as c:r=c.execute('SELECT salt,password_hash,full_name FROM users WHERE username=?',(u.lower().strip(),)).fetchone()
     return r if r and secrets.compare_digest(digest(p,r[0]),r[1]) else None
 init_db()
-for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[],'activities':0,'chat_history':[],'flashcards':[],'last_topic':'','notes_output':'','notes_demo':False,'notes_title':'','practice_output':'','practice_demo':False,'practice_title':'','planner_output':'','planner_demo':False,'planner_subject':'','focus_running':False,'focus_paused':False,'focus_started_at':None,'focus_elapsed_seconds':0,'focus_duration':25}.items():
+for k,v in {'logged':False,'auth_mode':'Login','theme':'Dark','page':'Dashboard','assignments':[], 'study_minutes':0,'activities':0,'quiz_history':[],'chat_history':[],'floating_chat':[],'flashcards':[],'quiz':None,'quiz_result':None,'last_topic':'','streak_days':[],'study_sessions':[],'uploaded_pdf_names':set(),'notes_output':'','notes_demo':False,'notes_title':'','practice_output':'','practice_demo':False,'practice_title':'','pdf_output':'','pdf_demo':False,'pdf_output_title':'','focus_running':False,'focus_started_at':None,'focus_duration':25}.items():
     if k not in st.session_state:st.session_state[k]=v
 # Keep the selected appearance separate from the Settings radio widget.
 # Streamlit cleans up widget state when its page is not rendered, so the
@@ -324,26 +292,6 @@ if st.session_state.theme=='Light':
     div[data-testid="stPopover"] button{background:linear-gradient(135deg,#2563EB,#06B6D4)!important;color:#fff!important}
     </style>''',unsafe_allow_html=True)
 
-def clear_user_session():
-    user_keys = [
-        'username','full_name','assignments','activities','chat_history','flashcards','last_topic',
-        'notes_output','notes_demo','notes_title','practice_output','practice_demo',
-        'practice_title','planner_output','planner_demo','planner_subject','focus_running','focus_paused',
-        'focus_started_at','focus_elapsed_seconds','focus_duration','generated_quiz','exam_result',
-        'exam_submitted','exam_saved','uploaded_exam_text','uploaded_exam_name','uploaded_exam_result',
-        'uploaded_exam_saved','uploaded_exam_answers','uploaded_exam_fingerprint','manual_check_result','assistant_chat_id',
-        'assistant_chat_loaded','revision_output','revision_demo','mind_output','mind_demo','mind_title',
-        'mind_style','flash_topic','flash_demo','focus_subject_input','focus_length_widget',
-        'assistant_attachment_context','assistant_attachment_name','assistant_file_upload',
-        'assistant_voice_recording','assistant_voice_fingerprint','assistant_voice_text_widget',
-        'video_recommendations','video_demo','video_topic','assignment_helper_upload'
-    ]
-    for key in user_keys:
-        st.session_state.pop(key, None)
-    st.session_state.logged = False
-    st.session_state.page = 'Dashboard'
-    st.session_state.auth_mode = 'Login'
-
 # -------------------- Authentication --------------------
 if not st.session_state.logged:
     st.markdown('<div style="max-width:560px;margin:6vh auto 1rem;text-align:center"><div style="font-size:3rem">🎓</div><div class="brand" style="font-size:2.2rem">SmartStudy <span>AI</span></div><p>Your personal AI-powered university study space</p></div>',unsafe_allow_html=True)
@@ -356,9 +304,7 @@ if not st.session_state.logged:
                     u=st.text_input('Username');p=st.text_input('Password',type='password');go=st.form_submit_button('Login',use_container_width=True)
                 if go:
                     r=login(u,p)
-                    if r:
-                        if st.session_state.get('username') != u.lower().strip(): clear_user_session()
-                        st.session_state.logged=True;st.session_state.full_name=r[2];st.session_state.username=u.lower().strip();st.rerun()
+                    if r:st.session_state.logged=True;st.session_state.full_name=r[2];st.session_state.username=u.lower().strip();st.rerun()
                     else:st.error('Incorrect username or password.')
                 if st.button('New student? Create an account',use_container_width=True):st.session_state.auth_mode='Sign Up';st.rerun()
             else:
@@ -369,25 +315,19 @@ if not st.session_state.logged:
                     elif not re.fullmatch(r'[A-Za-z0-9_.-]{3,24}',u.strip()):st.warning('Username must be 3–24 letters, numbers, dots, _ or -.')
                     elif len(p)<6:st.warning('Use at least 6 characters for your password.')
                     elif p!=p2:st.warning('Passwords do not match.')
-                    elif signup(n.strip(),u.strip(),p):
-                        clear_user_session();st.session_state.logged=True;st.session_state.full_name=n.strip();st.session_state.username=u.lower().strip();st.rerun()
+                    elif signup(n.strip(),u.strip(),p):st.session_state.logged=True;st.session_state.full_name=n.strip();st.session_state.username=u.lower().strip();st.rerun()
                     else:st.error('That username is already taken.')
                 if st.button('Already registered? Login',use_container_width=True):st.session_state.auth_mode='Login';st.rerun()
     st.markdown('<div class="footer">Built with Streamlit + AI</div>',unsafe_allow_html=True);st.stop()
 
 # -------------------- Shared helpers --------------------
 def record_activity():
-    st.session_state.activities+=1
-def streak(username=None):
-    username=username or st.session_state.get('username','')
-    study_rows,quiz_rows=load_progress(username) if username else ([],[])
-    days={str(r[0]) for r in study_rows}
-    days.update(str(r[3]) for r in quiz_rows)
-    d=date.today() if date.today().isoformat() in days else date.today()-timedelta(days=1)
-    count=0
-    while d.isoformat() in days:
-        count+=1;d-=timedelta(days=1)
-    return count
+    st.session_state.activities+=1;d=date.today().isoformat()
+    if d not in st.session_state.streak_days:st.session_state.streak_days.append(d)
+def streak():
+    days=set(st.session_state.streak_days);d=date.today();d=d if d.isoformat() in days else d-timedelta(days=1);n=0
+    while d.isoformat() in days:n+=1;d-=timedelta(days=1)
+    return n
 def page_header(title,subtitle,icon='✨'):
     st.markdown(f'<div class="glass"><h1 style="margin:.3rem 0">{icon} {title}</h1><p style="margin:0">{subtitle}</p></div>',unsafe_allow_html=True)
 def topic_controls(key='topic'):
@@ -408,78 +348,11 @@ def save_quiz_result(username, item):
                   (username, item.get('topic','Quiz'), int(item['score']), int(item['total']), item.get('date',date.today().isoformat())))
     load_progress.clear()
 
-def save_generated_note(username, title):
-    with sqlite3.connect(DB) as c:
-        c.execute('INSERT INTO generated_notes(username,title,created_at) VALUES(?,?,?)',
-                  (username, title or 'Study notes', datetime.now().isoformat(timespec='seconds')))
-
-def count_generated_notes(username):
-    with sqlite3.connect(DB) as c:
-        return c.execute('SELECT COUNT(*) FROM generated_notes WHERE username=?',(username,)).fetchone()[0]
-
-def ensure_assignments_table(connection):
-    # Automatically upgrade databases created by earlier app versions.
-    connection.execute('''CREATE TABLE IF NOT EXISTS assignments(
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT NOT NULL,
-        subject TEXT NOT NULL DEFAULT 'General',
-        title TEXT NOT NULL,
-        due TEXT NOT NULL DEFAULT '',
-        done INTEGER NOT NULL DEFAULT 0,
-        created_at TEXT NOT NULL DEFAULT ''
-    )''')
-    columns = {row[1] for row in connection.execute('PRAGMA table_info(assignments)').fetchall()}
-    if 'created_at' not in columns:
-        connection.execute("ALTER TABLE assignments ADD COLUMN created_at TEXT NOT NULL DEFAULT ''")
-    if 'done' not in columns:
-        connection.execute('ALTER TABLE assignments ADD COLUMN done INTEGER NOT NULL DEFAULT 0')
-    if 'due' not in columns:
-        connection.execute("ALTER TABLE assignments ADD COLUMN due TEXT NOT NULL DEFAULT ''")
-    if 'subject' not in columns:
-        connection.execute("ALTER TABLE assignments ADD COLUMN subject TEXT NOT NULL DEFAULT 'General'")
-    connection.commit()
-
-def load_assignments(username):
-    with sqlite3.connect(DB) as c:
-        ensure_assignments_table(c)
-        rows=c.execute('SELECT id,subject,title,due,done FROM assignments WHERE username=? ORDER BY id DESC',(username,)).fetchall()
-    return [{'id':r[0],'subject':r[1],'title':r[2],'due':r[3],'done':bool(r[4])} for r in rows]
-
-def add_assignment(username, subject, title, due):
-    with sqlite3.connect(DB) as c:
-        ensure_assignments_table(c)
-        c.execute('INSERT INTO assignments(username,subject,title,due,done,created_at) VALUES(?,?,?,?,0,?)',
-                  (username,subject,title,due,datetime.now().isoformat(timespec='seconds')))
-
-def complete_assignment(username, assignment_id):
-    with sqlite3.connect(DB) as c:
-        ensure_assignments_table(c)
-        c.execute('UPDATE assignments SET done=1 WHERE id=? AND username=?',(int(assignment_id),username))
-
-def save_study_plan(username, subject, plan_text):
-    with sqlite3.connect(DB) as c:
-        c.execute('INSERT INTO study_plans(username,subject,plan_text,created_at) VALUES(?,?,?,?)',
-                  (username,subject,plan_text,datetime.now().isoformat(timespec='seconds')))
-
-def load_study_plans(username, limit=10):
-    with sqlite3.connect(DB) as c:
-        return c.execute('SELECT subject,plan_text,created_at FROM study_plans WHERE username=? ORDER BY id DESC LIMIT ?',
-                         (username,int(limit))).fetchall()
-
-st.session_state.assignments = load_assignments(st.session_state.username)
-
-def save_exam_result(username, topic, score, total):
-    with sqlite3.connect(DB) as c:
-        c.execute('INSERT INTO exam_results(username,topic,score,total,result_date) VALUES(?,?,?,?,?)',
-                  (username,topic,int(score),int(total),date.today().isoformat()))
-    load_progress.clear()
-
-
 @st.cache_data(ttl=15, show_spinner=False)
 def load_progress(username):
     with sqlite3.connect(DB) as c:
         study=c.execute('SELECT session_date,minutes,subject FROM study_sessions WHERE username=? ORDER BY session_date', (username,)).fetchall()
-        quizzes=c.execute("SELECT topic,score,total,result_date FROM quiz_results WHERE username=? AND topic NOT IN ('AI Answer Checker','Answer check') ORDER BY result_date", (username,)).fetchall()
+        quizzes=c.execute('SELECT topic,score,total,result_date FROM quiz_results WHERE username=? ORDER BY result_date', (username,)).fetchall()
     return study, quizzes
 
 def save_user_picture(username, filename, mime_type, image_data=None, image_url=None,
@@ -1102,7 +975,6 @@ menu_items = [
     ("📝", "Practice & Exams"),
     ("✅", "Quiz Checker"),
     ("🧠", "Smart Revision Mode"),
-    ("🃏", "Smart Flashcards"),
     ("📅", "Study Planner"),
     ("⏱️", "Focus Mode"),
 ]
@@ -1134,7 +1006,8 @@ with st.sidebar:
         st.session_state.page="Settings"
         st.rerun()
     if st.button('↪ Log out',key='sidebar_logout',use_container_width=True):
-        clear_user_session()
+        st.session_state.logged=False
+        st.session_state.auth_mode='Login'
         st.rerun()
 
 page=st.session_state.page
@@ -1173,7 +1046,8 @@ if page=='Dashboard':
     strongest_subject = max(subject_averages, key=subject_averages.get) if subject_averages else '—'
     weakest_subject = min(subject_averages, key=subject_averages.get) if subject_averages else '—'
 
-    notes_count = count_generated_notes(st.session_state.username)
+    notes_uploaded = st.session_state.get('uploaded_pdf_names', set())
+    notes_count = len(notes_uploaded)
     # XP is awarded only for recorded activity: 5 per completed focus session and
     # 10 per submitted quiz. It is intentionally transparent and deterministic.
     xp = len(dashboard_study) * 5 + total_quiz_attempts * 10
@@ -1232,7 +1106,8 @@ if page=='Dashboard':
     metric_data = [
         ('📊', 'Overall performance', f'{average_pct:.1f}%' if average_pct is not None else '—', 'average quiz marks'),
         ('📝', 'Quizzes attempted', str(total_quiz_attempts), 'total attempts'),
-        ('⏱️', 'Study hours', f'{total_minutes / 60:.1f}', 'recorded focus sessions'),
+        ('📄', 'Notes uploaded', str(notes_count), 'PDF notes · this session'),
+        ('⏱️', 'Study hours', f'{total_minutes / 60:.1f}', 'focus + quizzes'),
         ('🔥', 'Study streak', f'{active_streak} days', 'consecutive active days'),
         ('💪', 'Strongest subject', strongest_subject, 'best average quiz score'),
         ('🎯', 'Weakest subject', weakest_subject, 'area to practise next'),
@@ -1358,144 +1233,103 @@ elif page=='Student Profile':
 
 # -------------------- AI Study Assistant --------------------
 elif page=='AI Study Assistant':
+    page_header('AI Study Assistant','Ask questions, work through problems, and learn from your mistakes.','🤖')
     username=st.session_state.username
     if st.session_state.get('assistant_owner') != username:
         st.session_state.assistant_owner=username
         st.session_state.assistant_chat_id=None
         st.session_state.chat_history=[]
-        st.session_state.assistant_chat_loaded=False
     if 'assistant_chat_id' not in st.session_state:
         st.session_state.assistant_chat_id=None
-
     chats=load_assistant_chats(username)
     selected_id=st.session_state.assistant_chat_id
     if selected_id and not any(c['id']==selected_id for c in chats):
         st.session_state.assistant_chat_id=None
         st.session_state.chat_history=[]
-        st.session_state.assistant_chat_loaded=False
         selected_id=None
     if selected_id and not st.session_state.get('assistant_chat_loaded',False):
         selected=next((c for c in chats if c['id']==selected_id),None)
         st.session_state.chat_history=selected['messages'] if selected else []
         st.session_state.assistant_chat_loaded=True
-
-    # Keep the assistant visually simple: a title, recent conversations, messages and one input.
-    st.markdown("## 🤖 AI Study Assistant")
-    st.caption("Ask anything, understand a topic, or share your working. Your conversations are saved to your account.")
-    history_col,chat_col=st.columns([1,3.5],gap='large')
+    response_style=st.radio('Answer length',['Brief','Balanced','Detailed'],horizontal=True,index=0,key='assistant_response_style',help='Choose how much explanation you want. You can change this at any time.')
+    style_rules={
+        'Brief':'Give a short, direct answer. Usually 1–4 sentences or a few concise bullets. Do not add background information unless essential.',
+        'Balanced':'Answer directly with enough explanation and one useful example when it helps. Avoid unrelated details.',
+        'Detailed':'Give a thorough, well-structured explanation with steps and examples when useful, while staying focused on the question.'
+    }
+    system=("You are SmartStudy AI, a careful and encouraging university tutor. Answer the exact question first. "
+            +style_rules[response_style]+
+            " When the student shares an attempted solution, working, code, or an answer they think is wrong, act as a mistake coach: inspect their attempt, identify the first incorrect step, explain briefly why it is wrong, show the corrected step, and invite them to try the next step. Do not simply give the final answer when guided learning is more useful. Use the conversation history to remember the problem and previous steps within this chat. Ask one concise clarification only when necessary. Do not invent facts or claim certainty when unsure.")
+    history_col,chat_col=st.columns([1.15,3.4],gap='medium')
     with history_col:
+        st.markdown('### Recent chats')
         if st.button('＋ New chat',key='new_main_chat',use_container_width=True,type='primary'):
             chat_id=create_assistant_chat(username)
             st.session_state.assistant_chat_id=chat_id
             st.session_state.assistant_chat_loaded=True
             st.session_state.chat_history=[]
-            st.session_state.pop('assistant_attachment_context',None)
-            st.session_state.pop('assistant_attachment_name',None)
-            st.session_state.pop('assistant_voice_text_widget',None)
             st.rerun()
-        st.markdown('**Recent chats**')
         if not chats:
-            st.caption('No conversations yet.')
+            st.caption('Your conversations will appear here.')
         for chat in chats:
-            label=(chat['title'] or 'New chat').strip()
-            if len(label)>34:
-                label=label[:31]+'…'
-            if st.button(('● ' if chat['id']==selected_id else '')+label,
-                         key=f"open_assistant_chat_{chat['id']}",use_container_width=True,
-                         type='secondary' if chat['id']!=selected_id else 'primary'):
+            label=chat['title'] or 'New chat'
+            if st.button(('● ' if chat['id']==selected_id else '　')+label,key=f"open_assistant_chat_{chat['id']}",use_container_width=True):
                 st.session_state.assistant_chat_id=chat['id']
                 st.session_state.chat_history=chat['messages']
                 st.session_state.assistant_chat_loaded=True
                 st.rerun()
-        if selected_id and st.button('Delete chat',key='delete_current_assistant_chat',use_container_width=True):
-            delete_assistant_chat(username,selected_id)
-            st.session_state.assistant_chat_id=None
-            st.session_state.chat_history=[]
-            st.session_state.assistant_chat_loaded=True
-            st.rerun()
-
+        if selected_id:
+            if st.button('Delete this chat',key='delete_current_assistant_chat',use_container_width=True):
+                delete_assistant_chat(username,selected_id)
+                st.session_state.assistant_chat_id=None
+                st.session_state.chat_history=[]
+                st.session_state.assistant_chat_loaded=True
+                st.rerun()
     with chat_col:
+        st.caption('Choose a recent conversation or start a new chat. Your conversations are saved to your account database.')
+        with st.expander('🧩 Help me correct a mistake'):
+            st.write('Paste the question and your working or answer. SmartStudy AI will find the first incorrect step and help you fix it.')
+            mistake_question=st.text_area('Question or task',key='mistake_question',height=80)
+            mistake_attempt=st.text_area('My attempt / the step where I got stuck',key='mistake_attempt',height=100)
+            if st.button('Check my mistake',key='check_mistake_button',use_container_width=True):
+                if not mistake_question.strip() or not mistake_attempt.strip():
+                    st.warning('Please enter both the question and your attempt.')
+                else:
+                    if not st.session_state.assistant_chat_id:
+                        st.session_state.assistant_chat_id=create_assistant_chat(username)
+                    st.session_state.chat_history.append(('user',f"Please check my mistake.\nQuestion: {mistake_question.strip()}\nMy attempt: {mistake_attempt.strip()}"))
+                    with st.spinner('Checking your working...'):
+                        answer=ai_conversation(st.session_state.chat_history,system=system)
+                    st.session_state.chat_history.append(('assistant',answer or 'I could not get an AI response just now. Please try again.'))
+                    save_assistant_chat(username,st.session_state.assistant_chat_id,st.session_state.chat_history)
+                    st.session_state.assistant_chat_loaded=True
+                    st.rerun()
         if not st.session_state.chat_history:
-            st.markdown("""<div style="min-height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem 1rem">
-            <div style="font-size:2.7rem">🤖</div><h2 style="margin:.5rem 0">What can I help you with?</h2>
-            <p style="color:var(--ss-muted);margin:0">Ask a question, explain a difficult concept, or get help with your notes.</p></div>""",unsafe_allow_html=True)
+            st.markdown("""<div class="glass" style="max-width:780px;margin:1.2rem auto;text-align:center;padding:2rem 1.5rem">
+            <div style="font-size:2.3rem">🤖</div><h2 style="margin:.5rem 0">What can I help you with?</h2>
+            <p style="margin:0">Ask a question, understand a difficult concept, work through a problem, or correct a mistake.</p></div>""",unsafe_allow_html=True)
         for who,msg in st.session_state.chat_history:
             with st.chat_message(who,avatar='🧑‍🎓' if who=='user' else '🤖'):
                 st.markdown(msg)
-
-        # Optional tools stay tucked away so the chat itself remains uncluttered.
-        with st.expander('＋ Attach a file or ask by voice',expanded=False):
-            assistant_upload=st.file_uploader('Attach notes or a document',type=['pdf','docx','txt','md'],key='assistant_file_upload')
-            if assistant_upload:
-                try:
-                    assistant_file_text=extract_uploaded_text(assistant_upload)
-                    if assistant_file_text.strip():
-                        st.session_state.assistant_attachment_context=assistant_file_text[:18000]
-                        st.session_state.assistant_attachment_name=assistant_upload.name
-                        st.success('Attached: '+assistant_upload.name)
-                    else:
-                        st.warning('No readable text was found in this file. Scanned PDFs need OCR.')
-                except Exception as exc:
-                    st.error('Could not read this file: '+str(exc)[:160])
-            if st.session_state.get('assistant_attachment_name'):
-                st.caption('Attached: '+st.session_state.assistant_attachment_name)
-                if st.button('Remove attachment',key='remove_assistant_attachment'):
-                    st.session_state.pop('assistant_attachment_context',None)
-                    st.session_state.pop('assistant_attachment_name',None)
-                    st.rerun()
-
-            audio_input=getattr(st,'audio_input',None)
-            voice_send=False
-            if callable(audio_input):
-                voice_recording=audio_input('Record a voice question',key='assistant_voice_recording')
-                if voice_recording:
-                    voice_fingerprint=hashlib.sha256(voice_recording.getvalue()).hexdigest()
-                    if voice_fingerprint != st.session_state.get('assistant_voice_fingerprint'):
-                        st.session_state.assistant_voice_fingerprint=voice_fingerprint
-                        if not api_key():
-                            st.warning('Voice transcription needs your Groq API key.')
-                        else:
-                            try:
-                                from groq import Groq
-                                with st.spinner('Transcribing voice...'):
-                                    voice_client=Groq(api_key=api_key(),timeout=45,max_retries=1)
-                                    transcription=voice_client.audio.transcriptions.create(
-                                        file=(getattr(voice_recording,'name',None) or 'voice.wav',voice_recording.getvalue()),
-                                        model='whisper-large-v3')
-                                    st.session_state.assistant_voice_text_widget=transcription.text.strip()
-                            except Exception as exc:
-                                st.error('Voice transcription failed: '+str(exc)[:160])
-            if st.session_state.get('assistant_voice_text_widget'):
-                st.text_area('Transcribed voice message',key='assistant_voice_text_widget',height=75)
-                voice_send=st.button('Send voice message',key='send_assistant_voice')
-            else:
-                voice_send=False
-
-        user_message=st.chat_input('Message SmartStudy AI…')
-        if voice_send and st.session_state.get('assistant_voice_text_widget','').strip():
-            user_message=st.session_state.assistant_voice_text_widget.strip()
+        user_message=st.chat_input('Ask a question or tell me where you got stuck...')
         if user_message:
             if not st.session_state.assistant_chat_id:
                 st.session_state.assistant_chat_id=create_assistant_chat(username)
-            message=user_message.strip()
-            attachment_context=st.session_state.get('assistant_attachment_context','')
-            if attachment_context:
-                message += f"\n\nUse the attached file ({st.session_state.get('assistant_attachment_name','study file')}) as context:\n{attachment_context}"
-            st.session_state.chat_history.append(('user',message))
-            system=("You are SmartStudy AI, a helpful university study assistant. Answer the student's question directly in clear, simple language. "
-                    "Explain difficult ideas step by step when useful, help improve notes, and carefully identify mistakes in the student's working. "
-                    "Use attached study material when provided. Keep answers focused and avoid unnecessary headings or long explanations unless requested. "
-                    "Remember the conversation context and never invent facts.")
-            with st.spinner('Thinking…'):
+            st.session_state.chat_history.append(('user',user_message.strip()))
+            with st.spinner('Thinking...'):
                 answer=ai_conversation(st.session_state.chat_history,system=system)
-            if not answer:
-                answer=('Live AI is unavailable because no API key is connected. Your message is saved; connect your Groq key to receive an AI-generated answer.'
-                        if not api_key() else 'I could not get an AI response just now. Please try again.')
-            st.session_state.chat_history.append(('assistant',answer))
+            if answer:
+                st.session_state.chat_history.append(('assistant',answer))
+            else:
+                if not api_key():
+                    fallback='Live AI is unavailable because no API key is connected. Your message remains in this conversation; connect your Groq key to receive an AI-generated answer.'
+                else:
+                    fallback='I could not get an AI response just now. Your message is still in this conversation; please try again.'
+                st.session_state.chat_history.append(('assistant',fallback))
             save_assistant_chat(username,st.session_state.assistant_chat_id,st.session_state.chat_history)
             st.session_state.assistant_chat_loaded=True
-            st.session_state.pop('assistant_voice_text_widget',None)
             st.rerun()
+        st.caption('SmartStudy AI · Powered by Groq when the API connection is active.')
 
 # -------------------- AI notes generator --------------------
 elif page=='AI Notes Generator':
@@ -1518,7 +1352,6 @@ elif page=='AI Notes Generator':
             st.session_state.notes_output=out
             st.session_state.notes_demo=demo
             st.session_state.notes_title=topic
-            save_generated_note(st.session_state.username, topic)
             record_activity()
     if st.session_state.get('notes_output'):
         status(st.session_state.notes_demo)
@@ -1548,19 +1381,13 @@ elif page=='Assignment Helper':
     page_header('Assignment Helper','Understand the task, build a strong outline, improve your writing, and learn how to develop your own answer.','📝')
     with st.form('assignment_form'):
         subject=st.text_input('Subject');prompt=st.text_area('Paste your assignment question or instructions',height=140,placeholder='Paste the full assignment brief here...')
-        assignment_upload=st.file_uploader('Optional: attach your assignment brief or draft (PDF, DOCX, TXT, MD)',type=['pdf','docx','txt','md'],key='assignment_helper_upload')
         task=st.selectbox('How should AI help?',['Explain what the question is asking','Create a detailed outline','Develop a step-by-step solution approach','Draft a sample response for me to learn from','Review and improve my own draft','Suggest research questions and key points'])
         level=st.selectbox('Academic level',['Undergraduate','Advanced undergraduate','Postgraduate']);go=st.form_submit_button('Help me with this assignment',use_container_width=True)
     if go:
-        attachment_text=''
-        if assignment_upload:
-            try: attachment_text=extract_uploaded_text(assignment_upload)
-            except Exception as exc: st.error('Could not read the attachment: '+str(exc)[:160])
-        if not prompt.strip() and not attachment_text.strip():st.warning('Paste your assignment instructions or attach a readable file.')
+        if not prompt.strip():st.warning('Paste your assignment question first.')
         else:
-            assignment_context=prompt.strip() + ('\n\nAttached document content:\n'+attachment_text[:18000] if attachment_text else '')
             with st.spinner('Working through your assignment...'):
-                out,demo=ai_or_demo(f'Subject: {subject}. Academic level: {level}. Student needs: {task}. Assignment instructions and source document:\n{assignment_context}\nGive structured guidance, explain reasoning, flag where sources are needed, do not fabricate references. Encourage original work and course policy compliance.','## Assignment guidance\n\n1. Identify the task verb and expected output.\n2. Break the prompt into smaller requirements.\n3. Build an outline with an introduction, main sections, evidence, and conclusion.\n4. Use your own course sources and cite them accurately.')
+                out,demo=ai_or_demo(f'Subject: {subject}. Academic level: {level}. Student needs: {task}. Assignment instructions:\n{prompt}\nGive structured guidance, explain reasoning, flag where sources are needed, do not fabricate references. Encourage original work and course policy compliance.','## Assignment guidance\n\n1. Identify the task verb and expected output.\n2. Break the prompt into smaller requirements.\n3. Build an outline with an introduction, main sections, evidence, and conclusion.\n4. Use your own course sources and cite them accurately.')
             status(demo);st.markdown(out);record_activity()
 
 # -------------------- Smart revision --------------------
@@ -1597,9 +1424,6 @@ elif page=='Practice & Exams':
         elif assessment_type=='Quiz':
             with st.spinner('Generating your interactive quiz...'):
                 qs,demo=make_quiz(topic.strip(),level,number)
-            for choice_index in range(30):
-                st.session_state.pop(f'generated_quiz_choice_{choice_index}',None)
-            st.session_state.pop('quiz_solution_toggle',None)
             st.session_state.generated_quiz={'topic':topic.strip(),'questions':qs,'demo':demo,'submitted':False,'answers':{}}
             st.session_state.practice_output='';st.session_state.practice_demo=demo
             record_activity()
@@ -1629,18 +1453,15 @@ elif page=='Practice & Exams':
                 if chosen==correct:score+=1
             st.markdown(f"### Result: {score} / {len(qs)} ({round(score/len(qs)*100)}%)")
             st.progress(score/len(qs))
-            show_quiz_solutions=st.checkbox('Show correct answers and explanations',value=True,key='quiz_solution_toggle')
             for i,q in enumerate(qs):
                 chosen=answers.get(str(i));correct=q['options'][q['answer']]
                 st.markdown(f"**Q{i+1}. {q['question']}**")
                 st.write('Your answer: '+(chosen or 'Not answered'))
-                st.write('✅ Correct' if chosen==correct else '❌ Incorrect')
-                if show_quiz_solutions:
-                    st.write('Correct answer: '+correct)
-                    st.caption(q.get('explanation',''))
+                st.write(('✅ Correct' if chosen==correct else '❌ Incorrect')+' · Correct answer: '+correct)
+                st.caption(q.get('explanation',''))
             item={'topic':quiz['topic'],'score':score,'total':len(qs),'date':date.today().isoformat()}
             if not quiz.get('saved'):
-                save_quiz_result(st.session_state.username,item);record_activity();quiz['saved']=True;st.session_state.generated_quiz=quiz
+                st.session_state.quiz_history.append(item);save_quiz_result(st.session_state.username,item);record_activity();quiz['saved']=True;st.session_state.generated_quiz=quiz
             if st.button('Generate another quiz',key='new_generated_quiz'):
                 st.session_state.generated_quiz=None;st.rerun()
     if assessment_type=='Exam' and st.session_state.get('practice_output'):
@@ -1662,24 +1483,19 @@ elif page=='Practice & Exams':
                     if marked:
                         st.session_state.exam_result=marked
                         st.session_state.exam_submitted=True
-                        st.session_state.exam_saved=False
                         st.rerun()
                     else:
                         st.error('The exam could not be marked. Please try submitting again.')
         else:
             result=st.session_state.get('exam_result') or {}
             questions=result.get('questions',[])
-            correct,total,score_unit=calculate_exam_score(questions)
+            correct=sum(1 for q in questions if q.get('is_correct'))
+            total=len(questions)
             st.markdown('### Your exam result')
             if total:
-                st.metric('Marks awarded' if score_unit=='marks' else 'Questions marked correctly',f'{correct} / {total}')
+                st.metric('Questions marked correctly',f'{correct} / {total}')
                 st.progress(correct/total)
             st.write(result.get('summary','Your submitted answers have been reviewed.'))
-            marked_questions=[q for q in questions if isinstance(q,dict) and isinstance(q.get('is_correct'),bool)]
-            if marked_questions and not st.session_state.get('exam_saved'):
-                exam_score,exam_total,_=calculate_exam_score(questions)
-                save_exam_result(st.session_state.username, st.session_state.get('practice_title','Generated exam'), exam_score, exam_total)
-                st.session_state.exam_saved=True
             for q in questions:
                 st.markdown(f"**Question {q.get('number','')}: {q.get('question','')}**")
                 st.write('Your answer: '+str(q.get('student_answer','Not identified')))
@@ -1711,7 +1527,14 @@ elif page=='Quiz Checker':
                 st.error('AI could not check the answer. Please check your Groq connection and try again.')
             else:
                 st.session_state.manual_check_result={'question':manual_q,'answer':manual_a,'result':result}
-                record_activity()
+                try:
+                    score=max(0,min(10,int(result['score'])))
+                    item={'topic':'AI Answer Checker','score':score,'total':10,'date':date.today().isoformat()}
+                    save_quiz_result(st.session_state.username,item)
+                    st.session_state.quiz_history.append(item)
+                    record_activity()
+                except (KeyError,TypeError,ValueError):
+                    pass
     checked=st.session_state.get('manual_check_result')
     if checked:
         result=checked['result']
@@ -1727,7 +1550,7 @@ elif page=='Quiz Checker':
     st.divider()
     st.markdown('### Upload a quiz or exam')
     st.info('You can upload a paper created by SmartStudy AI or one from your own files. It does not have to be generated here.')
-    uploaded=st.file_uploader('Upload your quiz or exam paper (PDF, DOCX, TXT, MD)',type=['pdf','docx','txt','md'],key='exam_checker_upload')
+    uploaded=st.file_uploader('Upload your quiz or exam paper (PDF, TXT, PNG, JPG)',type=['pdf','txt','md'],key='exam_checker_upload')
     if uploaded:
         try:
             with st.spinner('Reading your uploaded paper...'):
@@ -1735,21 +1558,15 @@ elif page=='Quiz Checker':
             if paper_text.strip():
                 st.success(f'Read your paper: {uploaded.name}')
                 with st.expander('Preview extracted questions'):st.text(paper_text[:5000])
-                upload_fingerprint=hashlib.sha256(uploaded.getvalue()).hexdigest()
-                if st.session_state.get('uploaded_exam_fingerprint') != upload_fingerprint:
-                    st.session_state.pop('uploaded_exam_result',None)
-                    st.session_state.pop('uploaded_exam_saved',None)
-                    st.session_state.pop('uploaded_exam_answers',None)
                 st.session_state.uploaded_exam_text=paper_text
                 st.session_state.uploaded_exam_name=uploaded.name
-                st.session_state.uploaded_exam_fingerprint=upload_fingerprint
             else:st.warning('No readable text was found. Scanned PDFs need OCR before upload; try a text-based PDF or TXT file.')
         except Exception as exc:st.error('Could not read this upload: '+str(exc)[:220])
     paper_text=st.session_state.get('uploaded_exam_text','')
     if paper_text:
         st.markdown('### Submit your answers')
         st.caption('You can type answers, or upload a completed answer sheet as a second file.')
-        answer_upload=st.file_uploader('Optional: upload your completed answer sheet (PDF, DOCX, TXT, MD)',type=['pdf','docx','txt','md'],key='exam_answer_sheet_upload')
+        answer_upload=st.file_uploader('Optional: upload your completed answer sheet (PDF, TXT, PNG, JPG)',type=['pdf','txt','md'],key='exam_answer_sheet_upload')
         uploaded_answer_text=''
         if answer_upload:
             try:
@@ -1768,7 +1585,6 @@ elif page=='Quiz Checker':
                     st.error('The AI could not reliably mark this paper. Check that your paper text is readable and try again.')
                 else:
                     st.session_state.uploaded_exam_result=marked
-                    st.session_state.pop('uploaded_exam_saved',None)
                     record_activity()
         result=st.session_state.get('uploaded_exam_result')
         if result:
@@ -1776,12 +1592,8 @@ elif page=='Quiz Checker':
             st.markdown(result.get('summary','Review the question-by-question feedback below.'))
             qs=result.get('questions',[]);marked_q=[q for q in qs if isinstance(q,dict) and isinstance(q.get('is_correct'),bool)]
             if marked_q:
-                score,total_score,score_unit=calculate_exam_score(qs)
-                st.metric('AI-estimated marks' if score_unit=='marks' else 'AI-estimated question score',f'{score} / {total_score}')
-                st.progress(score/total_score if total_score else 0)
-                if not st.session_state.get('uploaded_exam_saved'):
-                    save_exam_result(st.session_state.username, st.session_state.get('uploaded_exam_name','Uploaded paper'), score, total_score)
-                    st.session_state.uploaded_exam_saved=True
+                score=sum(q['is_correct'] for q in marked_q);st.metric('AI-estimated MCQ / answer score',f'{score} / {len(marked_q)}')
+                st.progress(score/len(marked_q))
             for q in qs:
                 st.markdown(f"**Question {q.get('number','?')}: {q.get('question','')}")
                 st.write('Your answer: '+str(q.get('student_answer','Not detected')))
@@ -1839,135 +1651,65 @@ elif page=='Study Planner':
         if not subject.strip() or not topics.strip():st.warning('Enter your subject and topics.')
         else:
             out,demo=ai_or_demo(f'Create a practical {days}-day plan for {subject}. Topics: {topics}. Available: {hours} hours/day. Include day-by-day tasks, active recall, breaks, revision, and a final self-test.','## Study plan\n\n1. Divide the topic list into manageable sections.\n2. Study one section each day and write concise notes.\n3. Practise retrieval questions after each section.\n4. Reserve the final sessions for mixed practice and revision.')
-            st.session_state.planner_output=out;st.session_state.planner_demo=demo;st.session_state.planner_subject=subject.strip()
-            save_study_plan(st.session_state.username,subject.strip(),out)
-            record_activity()
-    if st.session_state.get('planner_output'):
-        status(st.session_state.planner_demo);st.markdown(st.session_state.planner_output)
-    st.markdown('### Saved study plans')
-    saved_plans=load_study_plans(st.session_state.username)
-    if saved_plans:
-        for saved_subject,saved_text,saved_at in saved_plans:
-            with st.expander(f'{saved_subject} · {saved_at[:10]}'):
-                st.markdown(saved_text)
-    else:st.caption('Your generated study plans will appear here after you create one.')
+            status(demo);st.markdown(out);record_activity()
 
 # -------------------- Focus --------------------
 elif page=='Focus Mode':
     import time
     from streamlit_autorefresh import st_autorefresh
-    page_header('Focus Mode','Run a timed study block, pause or resume it, and save completed study time.','⏱️')
+    page_header('Focus Mode','Run a timed study block, pause or finish it, and save completed study time.','⏱️')
     focus_subject=st.text_input('Study subject',placeholder='e.g. Biology, Mathematics, Computer Science',key='focus_subject_input')
+    minutes=st.select_slider('Focus session length',options=[15,20,25,30,45,60],value=25,format_func=lambda x:f'{x} minutes',key='focus_length_widget')
     if not st.session_state.get('focus_running'):
-        minutes=st.select_slider('Focus session length',options=[15,20,25,30,45,60],value=25,format_func=lambda x:f'{x} minutes',key='focus_length_widget')
-        st.info('Choose a duration and start your session. You can pause and resume while it is running.')
+        st.info('Choose a duration and start your session. Keep this page open while studying.')
         if st.button('▶ Start focus session',use_container_width=True):
-            st.session_state.focus_running=True
-            st.session_state.focus_paused=False
-            st.session_state.focus_started_at=time.time()
-            st.session_state.focus_elapsed_seconds=0
-            st.session_state.focus_duration=minutes
-            st.rerun()
+            st.session_state.focus_running=True;st.session_state.focus_started_at=time.time();st.session_state.focus_duration=minutes;st.rerun()
     else:
-        paused=st.session_state.get('focus_paused',False)
-        if not paused:
-            st_autorefresh(interval=1000,key='focus_countdown_refresh')
-            elapsed=int(st.session_state.get('focus_elapsed_seconds',0)+max(0,time.time()-st.session_state.focus_started_at))
-        else:
-            elapsed=int(st.session_state.get('focus_elapsed_seconds',0))
-        remaining=max(0,int(st.session_state.focus_duration*60-elapsed))
-        state_label='PAUSED' if paused else 'FOCUS SESSION'
-        st.markdown(f'<div class="glass" style="text-align:center"><div class="eyebrow">{state_label}</div><div style="font-size:3.5rem;font-weight:800;color:#22D3EE">{remaining//60:02d}:{remaining%60:02d}</div><p>{"Timer paused — resume when you are ready." if paused else "Stay focused. The countdown updates every second."}</p></div>',unsafe_allow_html=True)
+        st_autorefresh(interval=1000,key='focus_countdown_refresh')
+        elapsed=max(0,int(time.time()-st.session_state.focus_started_at));remaining=max(0,int(st.session_state.focus_duration*60-elapsed))
+        st.markdown(f'<div class="glass" style="text-align:center"><div class="eyebrow">FOCUS SESSION</div><div style="font-size:3.5rem;font-weight:800;color:#22D3EE">{remaining//60:02d}:{remaining%60:02d}</div><p>Stay on this page. The countdown updates every second.</p></div>',unsafe_allow_html=True)
         if remaining==0:
-            st.success('Your focus block is complete! Finish and save your session.')
-        a,b,c=st.columns(3)
+            st.success('Your focus block is complete!')
+        a,b=st.columns(2)
         with a:
-            if not paused and remaining>0 and st.button('Ⅱ Pause',use_container_width=True):
-                st.session_state.focus_elapsed_seconds=elapsed
-                st.session_state.focus_paused=True
-                st.session_state.focus_started_at=None
-                st.rerun()
-            elif paused and st.button('▶ Resume',use_container_width=True):
-                st.session_state.focus_paused=False
-                st.session_state.focus_started_at=time.time()
-                st.rerun()
+            if st.button('✓ Finish & save session',use_container_width=True):
+                completed=min(st.session_state.focus_duration,max(1,elapsed//60))
+                subject=focus_subject.strip() or 'General'
+                st.session_state.study_minutes+=completed;st.session_state.study_sessions.append({'date':date.today().isoformat(),'minutes':completed,'subject':subject})
+                save_study_session(st.session_state.username,completed,subject);record_activity()
+                st.session_state.focus_running=False;st.session_state.focus_started_at=None
+                st.success(f'{completed} minutes saved to your study record.');st.rerun()
         with b:
-            if st.button('✓ Finish & save',use_container_width=True):
-                completed=min(st.session_state.focus_duration,max(0,elapsed//60))
-                if completed>0:
-                    subject=focus_subject.strip() or 'General'
-                    save_study_session(st.session_state.username,completed,subject)
-                    record_activity()
-                    st.success(f'{completed} minutes saved to your study record.')
-                else:
-                    st.info('No complete study minutes to save yet.')
-                st.session_state.focus_running=False;st.session_state.focus_paused=False
-                st.session_state.focus_started_at=None;st.session_state.focus_elapsed_seconds=0
-                st.rerun()
-        with c:
             if st.button('End without saving',use_container_width=True):
-                st.session_state.focus_running=False;st.session_state.focus_paused=False
-                st.session_state.focus_started_at=None;st.session_state.focus_elapsed_seconds=0
-                st.rerun()
-    st.caption('The timer runs while this page is open. You can pause it if you leave your study session.')
+                st.session_state.focus_running=False;st.session_state.focus_started_at=None;st.rerun()
+    st.caption('Note: Streamlit reruns update the timer; this page does not block other apps or websites.')
 
 # -------------------- Videos --------------------
 elif page=='Video Recommendations':
-    page_header('Video Recommendations','Get AI-curated learning searches matched to your topic and study level.','🎬')
-    topic=st.text_input('What topic do you want to learn?',value=st.session_state.last_topic,key='video_topic_input')
-    level=st.selectbox('Your level',['Beginner','Intermediate','University'],key='video_level')
-    if st.button('Recommend learning videos',use_container_width=True):
-        if not topic.strip():
-            st.warning('Enter a topic first.')
-        else:
-            prompt=f'''Recommend 5 useful YouTube learning-video searches for the topic {topic}, suitable for a {level} student. Return ONLY JSON: {{"recommendations":[{{"title":"short descriptive title","search_terms":"specific YouTube search query","why":"why this kind of video is useful","format":"lecture|visual explanation|worked examples|revision"}}]}}. Use different teaching approaches, do not invent video URLs, channel names, or claim a particular video exists.'''
-            raw=ai(prompt,system='You are a careful study resource curator. Suggest search phrases, never fabricated video links.')
-            data=safe_json(raw)
-            recs=data.get('recommendations') if isinstance(data,dict) else None
-            if not isinstance(recs,list) or not recs:
-                recs=[
-                    {'title':'Beginner-friendly overview','search_terms':f'{topic} beginner explanation animation','why':'Build a clear foundation before studying details.','format':'visual explanation'},
-                    {'title':'University lecture','search_terms':f'{topic} university lecture full lesson','why':'Connect the topic to a university-level explanation.','format':'lecture'},
-                    {'title':'Worked examples','search_terms':f'{topic} solved examples step by step','why':'See how the ideas are applied to problems.','format':'worked examples'},
-                    {'title':'Visual explanation','search_terms':f'{topic} visual explanation diagram','why':'Use diagrams and visual demonstrations to strengthen understanding.','format':'visual explanation'},
-                    {'title':'Quick exam revision','search_terms':f'{topic} exam revision summary practice questions','why':'Review key ideas and test recall before an assessment.','format':'revision'}]
-                st.session_state.video_demo=True
-            else:
-                st.session_state.video_demo=False
-            st.session_state.video_recommendations=recs[:5]
-            st.session_state.video_topic=topic.strip()
-    if st.session_state.get('video_recommendations'):
-        status(st.session_state.get('video_demo',False))
-        st.markdown('### Recommended ways to learn '+st.session_state.get('video_topic',topic))
-        for index,item in enumerate(st.session_state.video_recommendations,1):
-            title=str(item.get('title') or f'Recommendation {index}')
-            terms=str(item.get('search_terms') or st.session_state.get('video_topic',topic))
-            st.markdown(f'**{index}. {title}**')
-            st.caption(str(item.get('format','Learning resource')).title()+' · '+str(item.get('why','A useful way to explore this topic.')))
-            url='https://www.youtube.com/results?search_query='+urllib.parse.quote_plus(terms)
-            st.link_button('Find videos for this recommendation ↗',url,use_container_width=True)
-    else:
-        st.info('Enter a topic and ask SmartStudy AI to suggest different types of learning videos. Links open YouTube search results, not unverified individual videos.')
+    page_header('Video Recommendations','Find topic-specific learning videos on YouTube without using fabricated video links.','🎬')
+    topic=st.text_input('What topic do you want to learn?',value=st.session_state.last_topic)
+    kind=st.selectbox('Video style',['Beginner explanation','University lecture','Worked examples','Quick revision'])
+    if topic.strip():
+        q=urllib.parse.quote_plus(topic+' '+kind+' educational');st.link_button('Search learning videos on YouTube ↗',f'https://www.youtube.com/results?search_query={q}',use_container_width=True)
+        st.info('Choose reputable educators or university channels and check that the video matches your course syllabus.')
+    else:st.info('Enter a topic to create a YouTube search.')
 
 # -------------------- Analytics --------------------
 elif page=='My Performance & Analytics':
     import matplotlib.pyplot as plt
     page_header('My Progress','Explore your real study time, quiz results, consistency and assignment completion.','📊')
     study_rows,quiz_rows=load_progress(st.session_state.username)
-    with sqlite3.connect(DB) as c:
-        exam_rows=c.execute('SELECT topic,score,total,result_date FROM exam_results WHERE username=? ORDER BY result_date',(st.session_state.username,)).fetchall()
     today=date.today();last7=[(today-timedelta(days=i)).isoformat() for i in range(6,-1,-1)]
     daily_minutes={d:0 for d in last7}
     for day_value,mins,subject_value in study_rows:
         if day_value in daily_minutes:daily_minutes[day_value]+=mins
     total_minutes=sum(int(r[1]) for r in study_rows)
     total_quizzes=len(quiz_rows)
-    avg_score=(sum(int(r[1]) for r in quiz_rows if r[2]) / max(1,sum(int(r[2]) for r in quiz_rows if r[2]))) if quiz_rows else 0
+    avg_score=(sum((r[1]/r[2]) for r in quiz_rows if r[2]) / max(1,len([r for r in quiz_rows if r[2]]))) if quiz_rows else 0
     assignments=st.session_state.assignments
     done_count=sum(1 for a in assignments if a.get('done'))
     a,b,c,d=st.columns(4)
-    a.metric('Study streak',f'{streak(st.session_state.username)} days');b.metric('Recorded study time',f'{total_minutes//60}h {total_minutes%60}m');c.metric('Quiz attempts',total_quizzes);d.metric('Average quiz score',f'{avg_score*100:.0f}%' if quiz_rows else '—')
-    st.caption(f'Exam papers marked: {len(exam_rows)} · Exam records are tracked separately from quiz attempts.')
+    a.metric('Study streak',f'{streak()} days');b.metric('Recorded study time',f'{total_minutes//60}h {total_minutes%60}m');c.metric('Quiz attempts',total_quizzes);d.metric('Average quiz score',f'{avg_score*100:.0f}%' if quiz_rows else '—')
 
     st.markdown('### Weekly study activity')
     if any(daily_minutes.values()):
@@ -1991,7 +1733,7 @@ elif page=='My Performance & Analytics':
             fig,ax=plt.subplots(figsize=(6,3.2));fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
             ax.bar(['Completed','Pending'],[done_count,len(assignments)-done_count],color=['#10B981','#F59E0B'],width=.55)
             ax.set_ylabel('Assignments',color='#475569' if st.session_state.theme=='Light' else '#CBD5E1');chart_style(ax);fig.tight_layout();st.pyplot(fig,use_container_width=True);plt.close(fig)
-            st.caption(f'{done_count} of {len(assignments)} assignments completed and saved to your account.')
+            st.caption(f'{done_count} of {len(assignments)} assignments completed in this session.')
         else:st.caption('Add assignments on the Dashboard to see completion progress.')
 
     st.markdown('### Subject-wise study time')
@@ -2019,12 +1761,7 @@ elif page=='My Performance & Analytics':
             for topic_value,score_value,total_value,date_value in reversed(quiz_rows[-30:]):
                 st.write(f'**{topic_value}** — {score_value}/{total_value} ({round(score_value/total_value*100)}%) · {date_value}')
         else:st.caption('No quiz results recorded yet.')
-    with st.expander('View recorded exam results'):
-        if exam_rows:
-            for topic_value,score_value,total_value,date_value in reversed(exam_rows[-30:]):
-                st.write(f'**{topic_value}** — {score_value}/{total_value} score {score_value}/{total_value} · {date_value}')
-        else: st.caption('No exam papers have been marked yet.')
-    st.caption('Study sessions, quiz results, exam results, generated-note counts, and assignments are saved in this app’s local SQLite database. On Streamlit Cloud, local database files may reset after a rebuild or restart; durable cloud backup requires an external database.')
+    st.caption('Study sessions and quiz results are saved in this app’s local SQLite database. Assignment status is tracked for the active session. On Streamlit Cloud, local database files may reset after a rebuild or restart; durable cloud backup would require an external database.')
 
 # -------------------- Settings --------------------
 elif page=='Settings':
@@ -2040,7 +1777,7 @@ elif page=='Settings':
     st.markdown('### Account management')
     st.caption('You can permanently remove your account and the study data saved under it.')
     with st.expander('Delete my account permanently'):
-        st.warning('This action cannot be undone. It permanently deletes your account, chats, assignments, generated-note records, study sessions, quiz and exam results, and saved pictures.')
+        st.warning('This action cannot be undone. It permanently deletes your account, recorded study sessions, quiz results, and pictures saved in this app.')
         st.caption('Type DELETE below and confirm to continue.')
         with st.form('permanent_account_deletion_form'):
             delete_confirmation = st.text_input('Type DELETE to confirm', placeholder='DELETE')
@@ -2051,7 +1788,14 @@ elif page=='Settings':
             else:
                 current_username = st.session_state.username
                 delete_account_data(current_username)
-                clear_user_session()
+                # Preserve appearance preferences, but clear all account/session data.
+                keep_keys = {'theme', 'theme_widget', 'accent_choice', 'accent_dot_widget'}
+                for state_key in list(st.session_state.keys()):
+                    if state_key not in keep_keys:
+                        del st.session_state[state_key]
+                st.session_state.logged = False
+                st.session_state.auth_mode = 'Login'
+                st.session_state.page = 'Dashboard'
                 st.success('Your account and its saved study data have been deleted.')
                 st.rerun()
 
