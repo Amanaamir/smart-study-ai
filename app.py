@@ -364,57 +364,107 @@ def search_commons_images(query, limit=8):
     return results
 
 def render_topic_diagram(markdown_text, title, style='Mind map'):
-    """Turn a nested AI outline into a downloadable NetworkX diagram."""
+    """Render the AI's topic-specific outline with a layout suited to the selected diagram."""
     import matplotlib.pyplot as plt
     import networkx as nx
-    lines=[ln.rstrip() for ln in (markdown_text or '').splitlines() if ln.strip()]
-    root=title.strip() or 'Main topic'
-    graph=nx.DiGraph(); graph.add_node(0,label=root,depth=0)
-    stack=[(0,-1)]; next_id=1
-    for raw in lines:
-        stripped=raw.strip()
-        if stripped.startswith('#'):
-            candidate=stripped.lstrip('#').strip()
-            if candidate and len(candidate)<90: root=candidate
+    import textwrap
+
+    root = (title or 'Main topic').strip()[:72]
+    graph = nx.DiGraph()
+    graph.add_node(0, label=root, depth=0)
+    stack = [(0, 0)]
+    next_id = 1
+    for raw in (markdown_text or '').splitlines():
+        if not raw.strip() or raw.lstrip().startswith('#'):
             continue
-        match=re.match(r'^(\s*)(?:[-*+]\s+|\d+[.)]\s+)(.+)$',raw)
+        match = re.match(r'^(\s*)(?:[-*+]\s+|\d+[.)]\s+)(.+)$', raw)
         if not match:
             continue
-        indent=len(match.group(1).replace('\t','    ')); label=match.group(2).strip()
-        label=re.sub(r'\*\*|__|`','',label)
-        if not label: continue
-        depth=max(1, indent//2+1)
-        while len(stack)>1 and stack[-1][1]>=depth: stack.pop()
-        parent=stack[-1][0]
-        graph.add_node(next_id,label=label[:58],depth=depth)
-        graph.add_edge(parent,next_id);stack.append((next_id,depth));next_id+=1
-    graph.nodes[0]['label']=root[:58]
-    if graph.number_of_nodes()==1:
-        for idx,label in enumerate(['Definition','Key concepts','Examples','Applications','Revision'],1):
-            graph.add_node(idx,label=label,depth=1);graph.add_edge(0,idx)
-    fig,ax=plt.subplots(figsize=(12, max(6, min(10, graph.number_of_nodes()*.34))))
-    fig.patch.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-    ax.set_facecolor('#F8FAFC' if st.session_state.theme=='Light' else '#171431')
-    if style=='Flowchart':
-        # Arrange the outline as a readable top-to-bottom process.
-        pos=nx.multipartite_layout(graph,subset_key='depth',align='vertical',scale=2)
-        nx.draw_networkx_edges(graph,pos,ax=ax,edge_color='#8B5CF6',width=1.8,arrows=True,arrowsize=17,node_size=2600)
-        for depth in sorted({d['depth'] for _,d in graph.nodes(data=True)}):
-            nodes=[n for n,d in graph.nodes(data=True) if d['depth']==depth]
-            nx.draw_networkx_nodes(graph,pos,nodelist=nodes,node_shape='s',node_color='#DDD6FE' if depth else '#7C3AED',edgecolors='#8B5CF6',linewidths=1.5,node_size=2600,ax=ax)
+        indent = len(match.group(1).replace('\t', '    '))
+        depth = max(1, indent // 2 + 1)
+        label = re.sub(r'\*\*|__|`', '', match.group(2)).strip()
+        label = re.sub(r'\s+', ' ', label)
+        if not label:
+            continue
+        while len(stack) > 1 and stack[-1][1] >= depth:
+            stack.pop()
+        parent = stack[-1][0]
+        graph.add_node(next_id, label=label[:78], depth=depth)
+        graph.add_edge(parent, next_id)
+        stack.append((next_id, depth))
+        next_id += 1
+
+    children = {n: list(graph.successors(n)) for n in graph.nodes}
+    if len(graph) < 4 or len(children[0]) < 2:
+        raise ValueError('The AI outline was too small. Please regenerate with a more specific topic.')
+
+    # Use a real hierarchy layout rather than a generic spring layout for every diagram.
+    pos = {}
+    if style == 'Flowchart':
+        ordered = list(nx.dfs_preorder_nodes(graph, source=0))
+        # Flowcharts are deliberately sequential: each main step is a clear stage.
+        pos[0] = (0, 0)
+        for i, node in enumerate(ordered[1:], 1):
+            pos[node] = (0, -i * 1.55)
+    elif style == 'Concept map':
+        levels = {}
+        for node, data in graph.nodes(data=True):
+            levels.setdefault(data['depth'], []).append(node)
+        max_depth = max(levels)
+        for depth, nodes in levels.items():
+            count = len(nodes)
+            for i, node in enumerate(nodes):
+                pos[node] = ((i - (count - 1) / 2) * max(2.25, 12 / max(1, count)), -depth * 2.35)
     else:
-        pos=nx.spring_layout(graph,seed=17,k=1.25,iterations=120)
-        nx.draw_networkx_edges(graph,pos,ax=ax,edge_color='#A78BFA',width=1.5,arrows=True,arrowsize=15,alpha=.9)
-        for depth in sorted({d['depth'] for _,d in graph.nodes(data=True)}):
-            nodes=[n for n,d in graph.nodes(data=True) if d['depth']==depth]
-            nx.draw_networkx_nodes(graph,pos,nodelist=nodes,node_color=('#7C3AED' if depth==0 else '#C4B5FD' if depth==1 else '#EDE9FE'),edgecolors='#8B5CF6',linewidths=1.4,node_size=2400 if depth==0 else 1850,ax=ax)
-    labels={n:d['label'] for n,d in graph.nodes(data=True)}
-    text_color='#FFFFFF' if st.session_state.theme=='Dark' else '#312E81'
-    if style=='Flowchart': text_color='#312E81'
-    nx.draw_networkx_labels(graph,pos,labels=labels,font_size=8,font_weight='bold',font_color=text_color,ax=ax)
-    ax.set_title(title,fontsize=16,fontweight='bold',color=('#1E1B4B' if st.session_state.theme=='Light' else '#FFFFFF'),pad=18)
-    ax.axis('off');fig.tight_layout()
-    output=BytesIO();fig.savefig(output,format='png',dpi=190,bbox_inches='tight',facecolor=fig.get_facecolor());plt.close(fig);output.seek(0)
+        # Radial mind map: major branches radiate from the central topic;
+        # their own details sit on smaller spokes around each branch.
+        import math
+        pos[0] = (0, 0)
+        main = children[0]
+        for i, branch in enumerate(main):
+            angle = (2 * math.pi * i / max(1, len(main))) - math.pi / 2
+            bx, by = 3.3 * math.cos(angle), 3.3 * math.sin(angle)
+            pos[branch] = (bx, by)
+            subs = children.get(branch, [])
+            spread = min(1.0, 2.3 / max(1, len(subs)))
+            for j, sub in enumerate(subs):
+                offset = (j - (len(subs) - 1) / 2) * spread
+                a = angle + offset
+                pos[sub] = (bx + 2.25 * math.cos(a), by + 2.25 * math.sin(a))
+                for k, leaf in enumerate(children.get(sub, [])):
+                    la = a + (k - (len(children[sub]) - 1) / 2) * .22
+                    pos[leaf] = (pos[sub][0] + 1.45 * math.cos(la), pos[sub][1] + 1.45 * math.sin(la))
+
+    fig, ax = plt.subplots(figsize=(13, 8 if style != 'Flowchart' else max(8, min(15, len(graph) * .62))))
+    bg = '#F8FAFC' if st.session_state.theme == 'Light' else '#171431'
+    fig.patch.set_facecolor(bg); ax.set_facecolor(bg)
+    title_color = '#172554' if st.session_state.theme == 'Light' else '#FFFFFF'
+    edge_color = '#64748B' if style == 'Concept map' else '#8B5CF6'
+    nx.draw_networkx_edges(graph, pos, ax=ax, edge_color=edge_color, width=1.7,
+                           arrows=style == 'Flowchart', arrowsize=18,
+                           connectionstyle='arc3,rad=0.04')
+    for depth in sorted({d['depth'] for _, d in graph.nodes(data=True)}):
+        nodes = [n for n, d in graph.nodes(data=True) if d['depth'] == depth]
+        if style == 'Flowchart':
+            shape = 's'; size = 3000
+        elif style == 'Concept map':
+            shape = 's' if depth == 0 else 'o'; size = 3300 if depth == 0 else 2500
+        else:
+            shape = 'o'; size = 3700 if depth == 0 else 2600 if depth == 1 else 1900
+        colors = ['#4F46E5' if depth == 0 else '#C7D2FE' if depth == 1 else '#E0F2FE']
+        nx.draw_networkx_nodes(graph, pos, nodelist=nodes, node_shape=shape,
+                               node_color=colors, edgecolors='#6366F1', linewidths=1.8,
+                               node_size=size, ax=ax)
+    labels = {n: '\n'.join(textwrap.wrap(d['label'], width=20 if style == 'Flowchart' else 18))
+              for n, d in graph.nodes(data=True)}
+    label_color = '#FFFFFF' if st.session_state.theme == 'Dark' else '#172554'
+    nx.draw_networkx_labels(graph, pos, labels=labels, font_size=8, font_weight='bold',
+                            font_color=label_color, ax=ax)
+    ax.set_title(root, fontsize=16, fontweight='bold', color=title_color, pad=20)
+    ax.axis('off'); fig.tight_layout()
+    output = BytesIO()
+    fig.savefig(output, format='png', dpi=190, bbox_inches='tight', facecolor=fig.get_facecolor())
+    plt.close(fig); output.seek(0)
     return output
 
 def chart_style(ax):
@@ -838,9 +888,7 @@ menu_items = [
     ("🤖", "AI Study Assistant"),
     ("📝", "Assignment Helper"),
     ("📚", "AI Notes Generator"),
-    ("📄", "PDF Notes Reader"),
     ("🗺️", "AI Mind Maps"),
-    ("🖼️", "Add Pictures"),
     ("🎬", "Video Recommendations"),
     ("📝", "Practice & Exams"),
     ("✅", "Quiz Checker"),
@@ -1003,7 +1051,7 @@ if page=='Dashboard':
 
     st.markdown('### 🤖 AI daily recommendation')
     if not dashboard_quizzes and not notes_count:
-        recommendation = 'Upload your notes in **PDF Notes Reader**, revise them, then use **Practice & Exams** to test your knowledge. Your results will help personalise future recommendations.'
+        recommendation = 'Create notes in **AI Notes Generator**, download them as a PDF, then use **Practice & Exams** to test your knowledge. Your results will help personalise future recommendations.'
     elif weakest_subject != '—' and weakest_subject != strongest_subject:
         recommendation = f'Give **{weakest_subject}** some extra attention today. Review one topic, then complete a short practice quiz and compare your result.'
     elif average_pct is not None and average_pct < 80:
@@ -1101,142 +1149,44 @@ elif page=='Student Profile':
     profile_minutes=sum(int(row[1]) for row in profile_study)
     x,y,z=st.columns(3);x.metric('Activities',st.session_state.activities);y.metric('Quiz attempts',len(profile_quizzes));z.metric('Focus minutes',profile_minutes)
 
-# -------------------- Add Pictures --------------------
-elif page=='Add Pictures':
-    page_header('Add Pictures','Build your own study picture library with uploaded images and properly attributed educational pictures.','🖼️')
-    st.markdown('### 🔎 Find educational pictures')
-    st.caption('Search Wikimedia Commons. Each result shows its author, licence and original source before you add it to your library.')
-    picture_query = st.text_input('What picture are you looking for?', key='standalone_picture_query', placeholder='e.g. cell structure, photosynthesis, computer network topology')
-    if st.button('Search pictures', key='standalone_picture_search', use_container_width=True):
-        if not picture_query.strip():
-            st.warning('Enter a topic or picture description first.')
-        else:
-            try:
-                with st.spinner('Searching for pictures…'):
-                    st.session_state.standalone_picture_results = search_commons_images(picture_query.strip(), limit=12)
-                    st.session_state.standalone_picture_term = picture_query.strip()
-                if not st.session_state.standalone_picture_results:
-                    st.info('No matching pictures were found. Try a different search phrase.')
-            except Exception as e:
-                st.warning('Picture search is temporarily unavailable. Please try again. Details: ' + str(e)[:180])
-
-    if st.session_state.get('standalone_picture_results'):
-        st.caption('Results for: ' + st.session_state.get('standalone_picture_term', ''))
-        picture_cols = st.columns(2)
-        for idx, item in enumerate(st.session_state.standalone_picture_results):
-            with picture_cols[idx % 2]:
-                with st.container(border=True):
-                    st.image(item['image'], use_container_width=True, caption=item['title'])
-                    st.caption('Author: ' + item['artist'] + ' · Licence: ' + item['license'])
-                    st.markdown('[Open original source and licence](' + item['page'] + ')')
-                    if st.button('＋ Add to my pictures', key=f'add_commons_picture_{idx}', use_container_width=True):
-                        try:
-                            added = save_user_picture(
-                                st.session_state.username, item['title'], 'image/remote',
-                                image_url=item['image'], source_url=item['page'],
-                                artist=item['artist'], license_name=item['license'])
-                            if added:
-                                st.success('Picture added to your study picture library.')
-                            else:
-                                st.info('This picture is already in your library.')
-                        except Exception as e:
-                            st.error('Could not add this picture. Please try again. ' + str(e)[:140])
-
-    st.markdown('---')
-    st.markdown('### ⬆️ Upload your own pictures')
-    st.caption('You can select several images at once. Uploaded files are saved to your account picture library in the app database.')
-    uploaded_pictures = st.file_uploader('Choose image files', type=['png', 'jpg', 'jpeg', 'webp'], accept_multiple_files=True, key='standalone_picture_upload')
-    if uploaded_pictures:
-        st.caption(f'{len(uploaded_pictures)} image file(s) selected.')
-        upload_cols = st.columns(3)
-        for idx, uploaded_picture in enumerate(uploaded_pictures):
-            with upload_cols[idx % 3]:
-                st.image(uploaded_picture, caption=uploaded_picture.name, use_container_width=True)
-        if st.button('Save selected pictures to my library', key='save_uploaded_pictures', use_container_width=True):
-            saved_count = 0
-            duplicate_count = 0
-            failed_count = 0
-            for uploaded_picture in uploaded_pictures:
-                try:
-                    raw_image = uploaded_picture.getvalue()
-                    if not raw_image:
-                        failed_count += 1
-                        continue
-                    if len(raw_image) > 10 * 1024 * 1024:
-                        st.warning(f'{uploaded_picture.name} is larger than 10 MB and was skipped.')
-                        failed_count += 1
-                        continue
-                    mime_type = uploaded_picture.type or 'application/octet-stream'
-                    if not mime_type.startswith('image/'):
-                        failed_count += 1
-                        continue
-                    added = save_user_picture(
-                        st.session_state.username, uploaded_picture.name, mime_type,
-                        image_data=raw_image, artist='Uploaded by you',
-                        license_name='User-provided image')
-                    if added:
-                        saved_count += 1
-                    else:
-                        duplicate_count += 1
-                except Exception:
-                    failed_count += 1
-            if saved_count:
-                st.success(f'{saved_count} picture(s) saved to your library.')
-            if duplicate_count:
-                st.info(f'{duplicate_count} duplicate picture(s) were already saved.')
-            if failed_count:
-                st.warning(f'{failed_count} picture(s) could not be saved. Check file type and size, then try again.')
-
-    st.markdown('---')
-    st.markdown('### 🗂️ My study picture library')
-    saved_pictures = load_user_pictures(st.session_state.username)
-    if not saved_pictures:
-        st.info('Your picture library is empty. Search for an educational image above or upload your own pictures.')
-    else:
-        st.caption(f'{len(saved_pictures)} picture(s) saved to your account.')
-        library_cols = st.columns(2)
-        for idx, picture in enumerate(saved_pictures):
-            picture_id, filename, mime_type, image_data, image_url, source_url, artist, license_name, added_at = picture
-            with library_cols[idx % 2]:
-                with st.container(border=True):
-                    try:
-                        if image_data:
-                            st.image(bytes(image_data), caption=filename, use_container_width=True)
-                        elif image_url:
-                            st.image(image_url, caption=filename, use_container_width=True)
-                        else:
-                            st.warning('The image preview is unavailable.')
-                    except Exception:
-                        st.warning('This image preview could not be loaded. You can remove it and add it again.')
-                    st.caption(f'Author: {artist or "Not specified"} · Licence: {license_name or "Not specified"}')
-                    if source_url:
-                        st.markdown('[Open image source](' + source_url + ')')
-                    else:
-                        st.caption('Source: Uploaded by you')
-                    st.caption('Added: ' + (added_at or ''))
-                    if st.button('Remove from my pictures', key=f'remove_saved_picture_{picture_id}', use_container_width=True):
-                        if delete_user_picture(st.session_state.username, picture_id):
-                            st.success('Picture removed from your library.')
-                            st.rerun()
-                        else:
-                            st.error('This picture could not be removed. Refresh and try again.')
-
 # -------------------- AI Study Assistant --------------------
 elif page=='AI Study Assistant':
-    page_header('AI Study Assistant','A simple chat space for study help, explanations, and everyday questions.','🤖')
+    page_header('AI Study Assistant','Ask questions, work through problems, and learn from your mistakes.','🤖')
+    response_style=st.radio('Answer length',['Brief','Balanced','Detailed'],horizontal=True,index=0,key='assistant_response_style',help='Choose how much explanation you want. You can change this at any time.')
+    style_rules={
+        'Brief':'Give a short, direct answer. Usually 1–4 sentences or a few concise bullets. Do not add background information unless essential.',
+        'Balanced':'Answer directly with enough explanation and one useful example when it helps. Avoid unrelated details.',
+        'Detailed':'Give a thorough, well-structured explanation with steps and examples when useful, while staying focused on the question.'
+    }
+    system=("You are SmartStudy AI, a careful and encouraging university tutor. Answer the exact question first. "
+            +style_rules[response_style]+
+            " When the student shares an attempted solution, working, code, or an answer they think is wrong, act as a mistake coach: inspect their attempt, identify the first incorrect step, explain briefly why it is wrong, show the corrected step, and invite them to try the next step. Do not simply give the final answer when guided learning is more useful. Use the conversation history to remember the problem and previous steps within this chat. Ask one concise clarification only when necessary. Do not invent facts or claim certainty when unsure. If asked to create a picture, do not pretend an image was generated: this app currently supports educational diagrams in AI Mind Maps, while photo/illustration generation needs a separate image-generation API and key.")
     top_left,top_right=st.columns([5,1])
     with top_left:
-        st.caption('Ask anything. Your conversation stays available while this app session is active.')
+        st.caption('Your conversation and previous steps stay available while this app session remains active. You can tell the AI exactly where you got stuck.')
     with top_right:
         if st.button('＋ New chat',key='new_main_chat',use_container_width=True):
             st.session_state.chat_history=[]
             st.rerun()
 
+    with st.expander('🧩 Help me correct a mistake'):
+        st.write('Paste the question and your working or answer. SmartStudy AI will find the first incorrect step and help you fix it.')
+        mistake_question=st.text_area('Question or task',key='mistake_question',height=80)
+        mistake_attempt=st.text_area('My attempt / the step where I got stuck',key='mistake_attempt',height=100)
+        if st.button('Check my mistake',key='check_mistake_button',use_container_width=True):
+            if not mistake_question.strip() or not mistake_attempt.strip():
+                st.warning('Please enter both the question and your attempt.')
+            else:
+                st.session_state.chat_history.append(('user',f"Please check my mistake.\nQuestion: {mistake_question.strip()}\nMy attempt: {mistake_attempt.strip()}"))
+                with st.spinner('Checking your working...'):
+                    answer=ai_conversation(st.session_state.chat_history,system=system)
+                st.session_state.chat_history.append(('assistant',answer or 'I could not get an AI response just now. Please try again.'))
+                st.rerun()
+
     if not st.session_state.chat_history:
-        st.markdown('''<div class="glass" style="max-width:780px;margin:2rem auto 1.2rem;text-align:center;padding:2rem 1.5rem">
+        st.markdown('''<div class="glass" style="max-width:780px;margin:1.2rem auto;text-align:center;padding:2rem 1.5rem">
         <div style="font-size:2.3rem">🤖</div><h2 style="margin:.5rem 0">What can I help you with?</h2>
-        <p style="margin:0">Ask a question, understand a difficult concept, work through a problem, or explore an idea.</p></div>''',unsafe_allow_html=True)
-        st.markdown('''<div style="max-width:780px;margin:auto"><div class="tool-tile" style="min-height:0;margin-bottom:.6rem">💡 <b>Try asking:</b> Explain a difficult topic in simple words · Help me understand this code · Give me an example · Help me plan my revision</div></div>''',unsafe_allow_html=True)
+        <p style="margin:0">Ask a question, understand a difficult concept, work through a problem, or correct a mistake.</p></div>''',unsafe_allow_html=True)
 
     chat_area=st.container()
     with chat_area:
@@ -1244,21 +1194,21 @@ elif page=='AI Study Assistant':
             with st.chat_message(who,avatar='🧑‍🎓' if who=='user' else '🤖'):
                 st.markdown(msg)
 
-    user_message=st.chat_input('Message SmartStudy AI...')
+    user_message=st.chat_input('Ask a question or tell me where you got stuck...')
     if user_message:
         st.session_state.chat_history.append(('user',user_message.strip()))
         with st.spinner('Thinking...'):
-            answer=ai_conversation(st.session_state.chat_history)
+            answer=ai_conversation(st.session_state.chat_history,system=system)
         if answer:
             st.session_state.chat_history.append(('assistant',answer))
         else:
             if not api_key():
-                fallback='Live AI is temporarily unavailable. Your message is still in this conversation; please try again later.'
+                fallback='Live AI is unavailable because no API key is connected. Your message remains in this conversation; connect your Groq key to receive an AI-generated answer.'
             else:
-                fallback='I could not get an AI response just now. Your message is still in this conversation; please try again later.'
+                fallback='I could not get an AI response just now. Your message is still in this conversation; please try again.'
             st.session_state.chat_history.append(('assistant',fallback))
         st.rerun()
-    st.caption('SmartStudy AI · Powered by Groq when the API connection is active.')
+    st.caption('SmartStudy AI · Powered by Groq when the API connection is active. Chat context is kept for this active session; it is not permanent memory.')
 
 # -------------------- AI notes generator --------------------
 elif page=='AI Notes Generator':
@@ -1304,34 +1254,6 @@ elif page=='AI Notes Generator':
             SimpleDocTemplate(pdf_buffer,pagesize=A4,rightMargin=0.65*inch,leftMargin=0.65*inch,topMargin=0.65*inch,bottomMargin=0.65*inch).build(story)
             st.download_button('⬇️ Download notes as PDF',data=pdf_buffer.getvalue(),file_name='SmartStudy_Notes.pdf',mime='application/pdf',use_container_width=True)
         except Exception as e: st.info('PDF export is unavailable: '+str(e)[:120])
-
-# -------------------- PDF Notes Reader --------------------
-elif page=='PDF Notes Reader':
-    page_header('PDF Notes Reader','Upload lecture material and turn it into summaries, detailed notes, key terms, questions, and revision guides.','📄')
-    uploaded=st.file_uploader('Upload a text-based PDF',type=['pdf'])
-    if uploaded:
-        st.session_state.uploaded_pdf_names.add(uploaded.name)
-        try:
-            from pypdf import PdfReader
-            reader=PdfReader(uploaded);pdf_text='\n'.join(pg.extract_text() or '' for pg in reader.pages)
-            if not pdf_text.strip():st.warning('No selectable text was found. This may be a scanned PDF; OCR is not included in this version.')
-            else:
-                st.success(f'Read {len(reader.pages)} pages · {len(pdf_text):,} characters extracted.')
-                with st.expander('Preview extracted text'):st.text(pdf_text[:7000])
-                action=st.selectbox('What should AI create?',['Concise summary','Detailed structured notes','Important definitions and key points','Practice questions with answers','Revision sheet','Explain difficult sections'])
-                if st.button('Create from my PDF',use_container_width=True):
-                    with st.spinner('Reading and preparing your material...'):
-                        out,demo=ai_or_demo(f'Use ONLY the source text below. Task: {action}. Create accurate, well-organised university study material. If the source does not contain an answer, say so.\n\nSOURCE:\n{pdf_text[:24000]}','## PDF study material\n\n'+demo_summary(uploaded.name))
-                    st.session_state.pdf_output=out;st.session_state.pdf_demo=demo;st.session_state.pdf_output_title=uploaded.name
-                    record_activity()
-                    status(demo);st.markdown(out)
-                    st.download_button('⬇️ Download PDF study material',data=out.encode('utf-8'),file_name='SmartStudy_PDF_Notes.md',mime='text/markdown')
-        except Exception as e:st.error(f'Could not read this PDF: {e}')
-    else:st.info('Choose a PDF to begin. Text-based PDFs work best; scanned-image OCR is not included.')
-    if st.session_state.get('pdf_output') and not uploaded:
-        st.markdown('### Your previous PDF study material')
-        status(st.session_state.pdf_demo);st.markdown(st.session_state.pdf_output)
-        st.download_button('⬇️ Download previous study material',data=st.session_state.pdf_output.encode('utf-8'),file_name='SmartStudy_PDF_Notes.md',mime='text/markdown',key='download_previous_pdf_notes')
 
 # -------------------- Assignment helper --------------------
 elif page=='Assignment Helper':
@@ -1477,17 +1399,17 @@ elif page=='AI Mind Maps':
     if st.button('Generate visual diagram',use_container_width=True):
         if not topic.strip():st.warning('Enter a topic first.')
         else:
-            prompt=f'Create a university-level {diagram_style.lower()} outline about {topic}, difficulty {level}. Return a clean nested Markdown outline only. Use one top-level heading, 4-6 main branches, and 1-3 short subpoints under each. For a flowchart, order the steps from beginning to end. Keep labels concise and factually accurate.'
+            prompt=f'''Create a genuinely topic-specific {diagram_style.lower()} for the university topic: {topic}. Difficulty: {level}. Do NOT use generic repeated headings such as definition, components, process, applications, revision unless they are genuinely relevant. First identify the actual subject structure. Return ONLY a nested Markdown outline with one heading and 4-6 meaningful branches, each with 1-3 precise subpoints. For a Mind map, group related ideas into distinct branches radiating from the central topic. For a Concept map, show important concepts and meaningful relationships; use short linking phrases where possible. For a Flowchart, show the actual chronological/decision sequence with numbered steps and decision branches only where the topic requires them. Use subject-specific terminology, avoid duplicate ideas, and keep each node short enough to fit in a diagram. If the topic is a process, do not force it into a generic mind-map template.'''
             fallback='## '+topic+'\n- Definition and purpose\n  - Key terms\n  - Main principles\n- Components\n  - Structure\n  - Functions\n- Process\n  - Stages\n  - Inputs and outputs\n- Applications\n  - Real-world examples\n- Revision\n  - Common mistakes\n  - Practice questions'
             out,demo=ai_or_demo(prompt,fallback)
-            st.session_state.mind_output=out;st.session_state.mind_demo=demo;st.session_state.mind_title=topic;st.session_state.mind_style='Flowchart' if diagram_style=='Flowchart' else 'Mind map';record_activity()
+            st.session_state.mind_output=out;st.session_state.mind_demo=demo;st.session_state.mind_title=topic;st.session_state.mind_style=diagram_style;record_activity()
     if st.session_state.get('mind_output'):
         status(st.session_state.mind_demo)
-        st.markdown('### Diagram outline')
+        st.markdown('### Topic-specific structure')
         st.markdown(st.session_state.mind_output)
         try:
             diagram=render_topic_diagram(st.session_state.mind_output,st.session_state.get('mind_title',topic or 'Study topic'),st.session_state.get('mind_style','Mind map'))
-            st.markdown('### Visual diagram')
+            st.markdown('### Visual ' + st.session_state.get('mind_style','Mind map'))
             st.image(diagram,use_container_width=True)
             st.download_button('⬇️ Download diagram as PNG',data=diagram.getvalue(),file_name='smartstudy_diagram.png',mime='image/png',use_container_width=True)
         except Exception as e:
