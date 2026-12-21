@@ -1274,6 +1274,33 @@ if page in ("Question Bank", "Quiz Generator", "Exam Paper Generator"):
     st.session_state.page = page
 
 # -------------------- Dashboard --------------------
+# -------------------- Offline diagram fallback --------------------
+def offline_diagram_outline(topic, style):
+    """Create a usable, topic-aware diagram outline when the AI API is unavailable."""
+    key=re.sub(r'[^a-z0-9 ]+', ' ', (topic or '').lower()).strip()
+    known={
+        'water cycle': ['Evaporation — Sun heats water in oceans, lakes and rivers.', 'Condensation — Water vapour cools and forms clouds.', 'Precipitation — Water falls as rain, snow or hail.', 'Collection — Water gathers in rivers, lakes and oceans; the cycle repeats.'],
+        'photosynthesis': ['Light absorption — Chlorophyll captures sunlight.', 'Water uptake — Roots absorb water and transport it to leaves.', 'Carbon dioxide intake — CO₂ enters leaves through stomata.', 'Glucose production — Light energy helps convert water and CO₂ into glucose.', 'Oxygen release — Oxygen is released through the stomata.'],
+        'bohr theory': ['Central nucleus — Protons and neutrons form the dense centre.', 'Fixed energy levels — Electrons occupy specific shells around the nucleus.', 'Ground state — Electrons normally occupy the lowest available energy levels.', 'Absorption — An electron absorbs energy to move to a higher level.', 'Emission — An electron releases a photon when it returns to a lower level.'],
+        'bohr model': ['Central nucleus — Protons and neutrons form the dense centre.', 'Electron shells — Electrons occupy specific energy levels.', 'Ground state — Electrons occupy the lowest available levels.', 'Excitation — Absorbed energy moves an electron to a higher level.', 'Emission — A photon is released when an electron drops to a lower level.'],
+        'cell': ['Cell membrane — Controls what enters and leaves.', 'Cytoplasm — Fluid region where many reactions occur.', 'Nucleus — Stores DNA and controls cell activities.', 'Mitochondria — Release usable energy through respiration.', 'Ribosomes — Build proteins.'],
+    }
+    points=known.get(key)
+    if not points:
+        points=[f'Core idea — What {topic} means and its main purpose.', f'Main components — The important parts or concepts of {topic}.', f'How it works — The key process, stages or relationships in {topic}.', f'Key details — Important terms, rules or characteristics of {topic}.', f'Applications — Examples and why {topic} matters.']
+    if style=='Flowchart':
+        if key=='water cycle':
+            steps=['[START] Sun heats surface water','Evaporation — Water changes into vapour','Condensation — Vapour cools and forms clouds','Precipitation — Water falls to Earth','Collection — Water gathers in bodies of water','[END] Sun heats the water again; cycle repeats']
+        elif key in ('photosynthesis',):
+            steps=['[START] Plant receives sunlight','Roots absorb water','Leaves take in carbon dioxide','Chlorophyll captures light energy','Glucose and oxygen are produced','[END] Oxygen is released']
+        else:
+            steps=['[START] Introduce the topic','Identify the main components','Explain the key process or relationship','Show the result or outcome','[END] Summarise the main idea']
+        return '# '+topic+'\n'+'\n'.join(f'- {step}' for step in steps)
+    if style=='Diagram':
+        return '# '+topic+'\n'+'\n'.join(f'- {point.split(" — ",1)[0]}\n  - {point.split(" — ",1)[-1]}' for point in points)
+    return '# '+topic+'\n'+'\n'.join(f'- {point.split(" — ",1)[0]}\n  - {point.split(" — ",1)[-1]}' for point in points)
+
+
 if page=='Dashboard':
     first_name = st.session_state.full_name.split()[0]
     page_header(f'Welcome back, {first_name}!', 'Here is your learning overview — every number updates from your recorded activity.', '🏠')
@@ -1922,6 +1949,7 @@ elif page=='Quiz Checker':
             st.warning('AI marking is an estimate, especially for essays and questions without an official marking scheme. Review uncertain answers with your teacher.')
 # -------------------- Mind maps --------------------
 elif page=='AI Mind Maps':
+
     page_header('AI Mind Maps & Diagrams','Create visual mind maps, concept maps and step-by-step flowcharts from any study topic.','🗺️')
     topic,level=topic_controls('mind_topic')
     diagram_style=st.selectbox('Visual style',['Mind map','Flowchart','Diagram'],key='diagram_style')
@@ -1940,11 +1968,14 @@ elif page=='AI Mind Maps':
                 'Return only the requested nested Markdown outline.'
             ))
             if not out:
-                error=st.session_state.get('last_ai_error','')
-                if not api_key():
-                    st.error('AI diagram generation needs GROQ_API_KEY. Add it in Streamlit Cloud → Settings → Secrets, then try again. No generic sample diagram was shown.')
-                else:
-                    st.error('The AI could not generate this diagram. Please check your GROQ_API_KEY and try again. '+(error[:180] if error else ''))
+                # Keep the diagram tool usable during Groq outages and rate limits.
+                out=offline_diagram_outline(topic,diagram_style)
+                st.session_state.mind_output=out
+                st.session_state.mind_demo=True
+                st.session_state.mind_title=topic
+                st.session_state.mind_style=diagram_style
+                st.warning('Groq AI is temporarily rate-limited or unavailable. A built-in offline diagram has been created so you can continue your presentation.')
+                record_activity()
             else:
                 st.session_state.mind_output=out
                 st.session_state.mind_demo=False
